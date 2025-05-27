@@ -1,0 +1,12 @@
+{
+  "name": "api",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {},
+  "packageManager": "pnpm@10.11.0",
+  "dependencies": {
+    "hono": "^4.7.10",
+    "zod": "^3.25.28",
+    "zod-openapi": "^4.2.4"
+  }
+}
