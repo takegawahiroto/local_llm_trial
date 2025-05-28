@@ -13,6 +13,7 @@
     "zod-openapi": "^4.2.4"
   },
   "devDependencies": {
+    "@types/node": "^22.15.23",
     "drizzle-kit": "^0.31.1",
     "tsx": "^4.19.4"
   }
