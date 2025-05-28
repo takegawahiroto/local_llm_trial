@@ -1,158 +1,73 @@
-export type Token<T> = symbol & { readonly __type?: T };
+export type DependencyToken<T> = symbol & { readonly __type: T };
 
-export function createToken<T>(description: string): Token<T> {
-	return Symbol(description) as Token<T>;
+export function defineDependency<T>(description: string): DependencyToken<T> {
+  return Symbol(description) as DependencyToken<T>;
 }
 
-export type ValueProvider<T> = { useValue: T };
-export type FactoryProvider<T> = {
-	useFactory: (c: DIContainer) => T;
-	scope?: "transient" | "singleton";
-};
-export type Provider<T> = ValueProvider<T> | FactoryProvider<T>;
-
-// 複数実装をサポートするプロバイダー型
-export type ImplementationProvider<T> = {
-	implementations: Record<string, ValueProvider<T> | FactoryProvider<T>>;
-	default: string;
+export type DependencyImplementation<T, Deps extends Record<string, DependencyToken<any>>> = {
+  factory: (args: { [P in keyof Deps]: Deps[P]["__type"] }) => T;
+  scope?: "transient" | "singleton";
+  dependencies: Deps;
 };
 
-export type ExtendedProvider<T> = Provider<T> | ImplementationProvider<T>;
-
-// モジュール関連の型定義
-export type ModuleProvider<T = any> = {
-	token: Token<T>;
-} & ExtendedProvider<T>;
-
-export type Module<
-	Exports extends Record<string, Token<any>> = Record<string, Token<any>>,
-> = {
-	providers: ModuleProvider[];
-	exports: Exports;
-};
-
-export type ModuleRegistrationOptions = {
-	implementations?: Record<Token<any>, string>;
-};
-
-// モジュール設定の型安全性を確保
-export type ModuleImplementationConfig<M extends Module> = {
-	[K in M["providers"][number] as K["token"]]: K extends {
-		implementations: infer I;
-	}
-		? I extends Record<string, any>
-			? keyof I
-			: never
-		: never;
-};
-
-// 部分的な設定も許可
-export type PartialModuleConfig<M extends Module> = Partial<
-	ModuleImplementationConfig<M>
->;
-
-// createModule関数
-export function createModule<
-	Exports extends Record<string, Token<any>>,
->(config: {
-	providers: ModuleProvider[];
-	exports: Exports;
-}): Module<Exports> {
-	return config;
+export function defineImpl<T, Deps extends Record<string, DependencyToken<any>>>(
+  token: DependencyToken<T>,
+  implementation: DependencyImplementation<T, Deps>,
+) {
+  return {
+    token: token,
+    implementation,
+  };
 }
 
 export class DIContainer {
-	private providers = new Map<Token<any>, Provider<any>>();
-	private singletons = new Map<Token<any>, any>();
+  private impls = new Map<
+    DependencyToken<any>,
+    DependencyImplementation<any, Record<string, DependencyToken<any>>>
+  >();
+  private singletons = new Map<DependencyToken<any>, any>();
 
-	public constructor() {}
+  public constructor() {}
 
-	public register<T>(token: Token<T>, provider: Provider<T>): void {
-		if (this.providers.has(token)) {
-			throw new Error("Token already registered");
-		}
-		this.providers.set(token, provider);
-	}
+  public register<T>(token: DependencyToken<T>, impl: DependencyImplementation<T, any>): void {
+    if (this.impls.has(token)) {
+      throw new Error("Token already registered");
+    }
+    this.impls.set(token, impl);
+  }
 
-	// モジュール登録メソッド
-	public registerModule(
-		module: Module,
-		options?: ModuleRegistrationOptions,
-	): void {
-		for (const moduleProvider of module.providers) {
-			const { token, ...providerConfig } = moduleProvider;
+  public resolve<T>(token: DependencyToken<T>): T {
+    return this.resolveInternal(token, []);
+  }
 
-			if ("implementations" in providerConfig) {
-				// 複数実装がある場合
-				const selectedImpl =
-					options?.implementations?.[token] || providerConfig.default;
-				const selectedProvider = providerConfig.implementations[selectedImpl];
+  private resolveInternal<T>(token: DependencyToken<T>, chain: DependencyToken<any>[]): T {
+    if (chain.includes(token)) {
+      const printable = [...chain, token]
+        .map((t) => (t as symbol).description ?? "token")
+        .join(" -> ");
+      throw new Error(`Circular dependency detected: ${printable}`);
+    }
 
-				if (!selectedProvider) {
-					throw new Error(
-						`Implementation '${selectedImpl}' not found for token ${(token as symbol).description}. ` +
-							`Available: ${Object.keys(providerConfig.implementations).join(", ")}`,
-					);
-				}
+    if (this.singletons.has(token)) {
+      return this.singletons.get(token);
+    }
 
-				this.register(token, selectedProvider);
-			} else {
-				// 単一実装の場合
-				this.register(token, providerConfig as Provider<any>);
-			}
-		}
-	}
+    const impl = this.impls.get(token);
+    if (!impl) {
+      throw new Error(`No provider for token: ${(token as symbol).description}`);
+    }
 
-	// 実装選択肢を取得するヘルパーメソッド
-	public getAvailableImplementations(
-		module: Module,
-		token: Token<any>,
-	): string[] {
-		const provider = module.providers.find((p) => p.token === token);
-		if (provider && "implementations" in provider) {
-			return Object.keys(provider.implementations);
-		}
-		return [];
-	}
+    const nextChain = [...chain, token];
+    const args: Record<string, any> = {};
+    for (const [name, token] of Object.entries(impl.dependencies)) {
+      args[name] = this.resolveInternal(token, nextChain);
+    }
 
-	public resolve<T>(token: Token<T>): T {
-		return this.resolveInternal(token, []);
-	}
+    const instance = impl.factory(args);
+    if (impl.scope === "singleton" || impl.scope === undefined) {
+      this.singletons.set(token, instance);
+    }
 
-	private resolveInternal<T>(token: Token<T>, chain: Token<any>[]): T {
-		if (chain.includes(token)) {
-			const printable = [...chain, token]
-				.map((t) => (t as symbol).description ?? "token")
-				.join(" -> ");
-			throw new Error(`Circular dependency detected: ${printable}`);
-		}
-
-		if (this.singletons.has(token)) {
-			return this.singletons.get(token);
-		}
-
-		const provider = this.providers.get(token);
-		if (!provider) {
-			throw new Error(
-				`No provider for token: ${(token as symbol).description}`,
-			);
-		}
-
-		/* ValueProvider */
-		if ("useValue" in provider) {
-			return provider.useValue;
-		}
-
-		/* Factory / Singleton */
-		const nextChain = [...chain, token];
-		const proxy = Object.create(this) as DIContainer;
-		proxy.resolve = <U>(t: Token<U>) => this.resolveInternal(t, nextChain);
-
-		const instance = provider.useFactory(proxy);
-		if (provider.scope === "singleton" || provider.scope === undefined) {
-			this.singletons.set(token, instance);
-		}
-
-		return instance;
-	}
+    return instance;
+  }
 }

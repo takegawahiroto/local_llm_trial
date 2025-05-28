@@ -1,51 +1,35 @@
-import { createModule, createToken } from "../di";
+import { defineDependency, defineImpl } from "../di";
 import { DrizzleUserRepository } from "./infra/drizzle/user-repository";
 import { DrizzlePermissionRepository } from "./infra/drizzle/permission-repository";
-import { PermissionRepository, UserRepository } from "./domain/repository";
-import { ResourcePermissionDefaultPolicy } from "./domain/model";
-import { Database } from "./infra/drizzle/database";
+import { type AuthorizationUserCase, AuthorizationUseCaseImpl } from "./usecase/authn.ts";
+import type { ResourcePermissionDefaultPolicy } from "./domain/model";
+import { createPgliteDatabase } from "./infra/drizzle/database";
 
-const USER_REPOSITORY = createToken<UserRepository>("Authn.UserRepository");
-const PERMISSION_REPOSITORY = createToken<PermissionRepository>(
-	"Authn.PermissionRepository",
-);
-const RESOURCE_PERMISSION_DEFAULT_POLICY =
-	createToken<ResourcePermissionDefaultPolicy>(
-		"Authn.ResourcePermissionDefaultPolicy",
-	);
+export type Config = {
+  database: { type: "drizzle-pglite" } | { type: "drizzle-postgres"; databaseUrl: string };
+  urcePermissionDefaultPolicy;
+};
 
-const DRIZZLE_DATABASE = createToken<Database>("Authn.Database");
+export const Config = defineDependency<Config>("Authn.Config");
 
-export const AuthnModule = createModule({
-	providers: [
-		{
-			token: USER_REPOSITORY,
-			implementations: {
-				drizzle: {
-					useFactory: (c) =>
-						new DrizzleUserRepository(c.resolve(DRIZZLE_DATABASE)),
-				},
-			},
-			default: "drizzle",
-		},
-		{
-			token: PERMISSION_REPOSITORY,
-			implementations: {
-				drizzle: {
-					useFactory: (c) =>
-						new DrizzlePermissionRepository(c.resolve(DRIZZLE_DATABASE)),
-				},
-			},
-			default: "drizzle",
-		},
-		{
-			token: RESOURCE_PERMISSION_DEFAULT_POLICY,
-			useValue: (_) => ({ canRead: false, canWrite: false }),
-		},
-	],
-	exports: {
-		USER_REPOSITORY,
-		PERMISSION_REPOSITORY,
-		RESOURCE_PERMISSION_DEFAULT_POLICY,
-	},
+export const UseCase = defineImpl(defineDependency<AuthorizationUserCase>("Authn.Usecase"), {
+  dependencies: { Config },
+  factory: ({ Config }) => {
+    const drizzleDatabase = (() => {
+      switch (Config.database.type) {
+        case "drizzle-pglite":
+          return createPgliteDatabase();
+        case "drizzle-postgres":
+          return createPgliteDatabase(Config.database.databaseUrl);
+        default:
+          throw new Error("Unsupported database type");
+      }
+    })();
+
+    return new AuthorizationUseCaseImpl(
+      new DrizzleUserRepository(drizzleDatabase),
+      new DrizzlePermissionRepository(drizzleDatabase),
+      Config.permissionDefaultPolicy,
+    );
+  },
 });

@@ -1,6 +1,4 @@
-export type Result<T, E = Error> =
-  | { success: true; value: T }
-  | { success: false; error: E };
+export type Result<T, E = Error> = { success: true; value: T } | { success: false; error: E };
 
 export const Result = {
   ok: <T>(value: T): Result<T, never> => ({
@@ -18,8 +16,8 @@ export const Result = {
       return Result.ok(fn(result.value));
     }
     return Result.err(result.error);
-  }
-}
+  },
+};
 
 export const ok = <T>(value: T): Result<T, never> => ({
   success: true,
@@ -42,6 +40,5 @@ export function withResult<Fn extends (...args: readonly any[]) => any, E>(
     } catch (e) {
       return err(errorFn(e));
     }
-  }
+  };
 }
-

@@ -1,9 +1,9 @@
-import { eq, and, inArray } from 'drizzle-orm';
-import { Result } from '../../../commons';
-import { PermissionRepository, PermissionRepositoryError } from '../../domain/repository';
-import { UserId, ResourceModel, ResourcePermissionModel } from '../../domain/model';
-import { Database } from './database';
-import { resourcePermissions } from './schema';
+import { eq, and, inArray } from "drizzle-orm";
+import { Result } from "../../../commons";
+import { PermissionRepository, PermissionRepositoryError } from "../../domain/repository";
+import { UserId, ResourceModel, ResourcePermissionModel } from "../../domain/model";
+import { Database } from "./database";
+import { resourcePermissions } from "./schema";
 
 /**
  * Drizzle implementation of PermissionRepository
@@ -13,11 +13,11 @@ export class DrizzlePermissionRepository implements PermissionRepository {
 
   async getPermissions(
     userId: UserId,
-    resource: Record<string, ResourceModel>
+    resource: Record<string, ResourceModel>,
   ): Promise<Result<Record<string, ResourcePermissionModel> | null, PermissionRepositoryError>> {
     try {
-      const resourceIds = Object.values(resource).map(r => r.id);
-      
+      const resourceIds = Object.values(resource).map((r) => r.id);
+
       if (resourceIds.length === 0) {
         return Result.ok(null);
       }
@@ -29,18 +29,18 @@ export class DrizzlePermissionRepository implements PermissionRepository {
         .where(
           and(
             eq(resourcePermissions.userId, userId as string),
-            inArray(resourcePermissions.resourceId, resourceIds)
-          )
+            inArray(resourcePermissions.resourceId, resourceIds),
+          ),
         );
 
       const permissions: Record<string, ResourcePermissionModel> = {};
-      
+
       for (const row of result) {
         // Find the corresponding resource key
         const resourceKey = Object.keys(resource).find(
-          key => resource[key].id === row.resourceId
+          (key) => resource[key].id === row.resourceId,
         );
-        
+
         if (resourceKey) {
           const resourceModel = resource[resourceKey];
           const permissionResult = ResourcePermissionModel.create({
@@ -52,8 +52,8 @@ export class DrizzlePermissionRepository implements PermissionRepository {
 
           if (!permissionResult.success) {
             return Result.err({
-              type: 'InternalError',
-              message: `Invalid permission data in database: ${permissionResult.error.message}`
+              type: "InternalError",
+              message: `Invalid permission data in database: ${permissionResult.error.message}`,
             });
           }
 
@@ -64,13 +64,15 @@ export class DrizzlePermissionRepository implements PermissionRepository {
       return Result.ok(Object.keys(permissions).length > 0 ? permissions : null);
     } catch (error) {
       return Result.err({
-        type: 'InternalError',
-        message: `Failed to get permissions: ${error instanceof Error ? error.message : String(error)}`
+        type: "InternalError",
+        message: `Failed to get permissions: ${error instanceof Error ? error.message : String(error)}`,
       });
     }
   }
 
-  async savePermission(permission: ResourcePermissionModel): Promise<Result<ResourcePermissionModel, PermissionRepositoryError>> {
+  async savePermission(
+    permission: ResourcePermissionModel,
+  ): Promise<Result<ResourcePermissionModel, PermissionRepositoryError>> {
     try {
       const now = new Date();
       const permissionId = crypto.randomUUID();
@@ -100,8 +102,8 @@ export class DrizzlePermissionRepository implements PermissionRepository {
       return Result.ok(permission);
     } catch (error) {
       return Result.err({
-        type: 'InternalError',
-        message: `Failed to save permission: ${error instanceof Error ? error.message : String(error)}`
+        type: "InternalError",
+        message: `Failed to save permission: ${error instanceof Error ? error.message : String(error)}`,
       });
     }
   }
