@@ -12,20 +12,12 @@ export const users = pgTable('users', {
 });
 
 /**
- * Resources table schema
- */
-export const resources = pgTable('resources', {
-  id: text('id').primaryKey(),
-  type: text('type').notNull(),
-});
-
-/**
  * Resource permissions table schema
  */
 export const resourcePermissions = pgTable('resource_permissions', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  resourceId: text('resource_id').notNull().references(() => resources.id, { onDelete: 'cascade' }),
+  resourceId: text('resource_id').notNull(),
   resourceType: text('resource_type').notNull(),
   canRead: boolean('can_read'),
   canWrite: boolean('can_write'),

@@ -1,9 +1,9 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, and, inArray } from 'drizzle-orm';
 import { Result } from '../../../commons';
 import { PermissionRepository, PermissionRepositoryError } from '../../domain/repository';
 import { UserId, ResourceModel, ResourcePermissionModel } from '../../domain/model';
 import { Database } from './database';
-import { resources, resourcePermissions } from './schema';
+import { resourcePermissions } from './schema';
 
 /**
  * Drizzle implementation of PermissionRepository
@@ -22,17 +22,6 @@ export class DrizzlePermissionRepository implements PermissionRepository {
         return Result.ok(null);
       }
 
-      // First, ensure all resources exist in the database
-      for (const [key, res] of Object.entries(resource)) {
-        await this.db
-          .insert(resources)
-          .values({
-            id: res.id,
-            type: res.type,
-          })
-          .onConflictDoNothing();
-      }
-
       // Get permissions for the user and resources
       const result = await this.db
         .select()
@@ -40,7 +29,7 @@ export class DrizzlePermissionRepository implements PermissionRepository {
         .where(
           and(
             eq(resourcePermissions.userId, userId as string),
-            // Note: Using IN clause would be better but keeping it simple for now
+            inArray(resourcePermissions.resourceId, resourceIds)
           )
         );
 
@@ -86,16 +75,7 @@ export class DrizzlePermissionRepository implements PermissionRepository {
       const now = new Date();
       const permissionId = crypto.randomUUID();
 
-      // Ensure resource exists
-      await this.db
-        .insert(resources)
-        .values({
-          id: permission.resource.id,
-          type: permission.resource.type,
-        })
-        .onConflictDoNothing();
-
-      // Save permission
+      // Save permission directly without needing resources table
       await this.db
         .insert(resourcePermissions)
         .values({
