@@ -5,8 +5,15 @@
   "scripts": {},
   "packageManager": "pnpm@10.11.0",
   "dependencies": {
+    "@electric-sql/pglite": "^0.3.2",
+    "dotenv": "^16.5.0",
+    "drizzle-orm": "^0.43.1",
     "hono": "^4.7.10",
     "zod": "^3.25.28",
     "zod-openapi": "^4.2.4"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.1",
+    "tsx": "^4.19.4"
   }
 }
