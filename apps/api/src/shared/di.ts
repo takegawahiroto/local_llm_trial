@@ -91,6 +91,13 @@ export class DIContainer {
   >();
   private singletons = new Map<DependencyToken<unknown>, unknown>();
 
+  /**
+   * 既存のインスタンスをトークンに直接登録
+   *
+   * 外部で作成済みのインスタンス（設定値、データベース接続など）を
+   * DIコンテナに登録する際に使用します。登録されたインスタンスは
+   * シングルトンとして扱われ、resolve時に常に同じインスタンスが返されます。
+   */
   public registerValue<T>(token: DependencyToken<T>, value: T): void {
     this.impls.set(token, {
       dependencies: {},
@@ -98,6 +105,13 @@ export class DIContainer {
     });
   }
 
+  /**
+   * 依存関係を持つ実装をコンテナに登録
+   *
+   * defineImpl()で定義された実装定義をコンテナに登録します。
+   * 登録された実装は、resolve時に依存関係が自動的に注入されて
+   * インスタンス化されます。同一トークンの重複登録はエラーとなります。
+   */
   public registerImpl<T, Deps extends Record<string, DependencyToken<unknown>>>(
     impl: ReturnType<typeof defineImpl<T, Deps>>,
   ): void {
@@ -107,6 +121,14 @@ export class DIContainer {
     this.impls.set(impl.token, impl.implementation);
   }
 
+  /**
+   * トークンに対応するインスタンスを解決・取得
+   *
+   * 指定されたトークンに対応するインスタンスを取得します。
+   * 依存関係がある場合は再帰的に解決され、必要なすべての依存関係が
+   * 注入された状態でインスタンスが返されます。一度解決されたインスタンスは
+   * シングルトンとしてキャッシュされ、以降の呼び出しでは同じインスタンスが返されます。
+   */
   public resolve<T>(token: DependencyToken<T> | { token: DependencyToken<T> }): T {
     let tk: DependencyToken<T>;
     if (typeof token === "object" && "token" in token) {
@@ -148,4 +170,3 @@ export class DIContainer {
     return instance as T;
   }
 }
-
