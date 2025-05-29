@@ -4,34 +4,66 @@
  * このモジュールは型安全な依存性注入システムを提供します。基本的な使用パターン：
  *
  * 1. 依存関係トークンの定義
- *    - defineDependency()で型付きトークンを作成
- *    - トークンは型情報を保持し、実行時の識別子として機能
+ *    - コンテナへ依存登録・解決を一意に型安全に行うためのもの
+ *    - defineDependency()で型付きトークンを作成する
  *
  * 2. 実装の定義
- *    - defineImpl()で依存関係とファクトリ関数を指定
- *    - 依存関係は他のトークンへの参照として表現
+ *    - 利用側が依存の生成方法の詳細を直接知らなくても使えるようにするもの
+ *    - defineImpl()で依存関係とファクトリ関数を指定して作成し、コンテナを初期化する際に登録して利用する。
+ *    - 同一のトークンに対して、複数の実装を提供することも可能。この場合は、コンテナ初期化時に選択を行う。
  *
- * 3. コンテナでの解決
- *    - DIContainer.registerImpl()で実装を登録
- *    - DIContainer.resolve()で依存関係グラフを自動解決
- *    - 循環依存の検出とシングルトンライフサイクル管理を自動実行
+ * 3. コンテナへの登録・解決
+ *    - コンテナへのオブジェクト登録。以下いずれかの方法で行う
+ *      - DIContainer.registerImpl()でdefineImpl()で定義した実装を登録
+ *      - DIContainer.registerValue()でトークンと対応するインスタンスを登録
+ *    - DIContainer.resolve()でトークンに対応するインスタンスを取得
+ *    - resolve()は依存関係を自動的に解決し、必要なインスタンスを生成することが可能。(ただし循環依存はエラーとなる)
  *
  * 例：
+ * ```typescript: xxx/module.ts
+ * // データベースクライアントを依存として宣言
+ * export const db = defineDependency<Database>("Database"); // 外部から登録してもらう必要があるためexportする
+ * export const config = defineDependency<Config>("Config"); // 外部から登録してもらう必要があるためexportする
+ *
+ * // サービスインターフェースの実装リストを定義
+ * const serviceToken = defineDependency<Service>("Service"); // serviceが保持するのでexportなし
+ * export const service = {
+ *   token: serviceToken,
+ *   serviceImpl1: defineImpl(serviceToken, {
+ *     dependencies: { db },
+ *     factory: ({ db }) => new ServiceImpl1(db)
+ *   }),
+ *   serviceImpl2: defineImpl(serviceToken, {
+ *     dependencies: { db },
+ *     factory: ({ db }) => new ServiceImpl2(db)
+ *   });
+ * }
  * ```
- * const dbToken = defineDependency<Database>("Database");
- * const serviceToken = defineDependency<Service>("Service");
  *
- * const serviceImpl = defineImpl(serviceToken, {
- *   dependencies: { db: dbToken },
- *   factory: ({ db }) => new ServiceImpl(db)
+ * ```typescript: xxx/main.ts
+ *
+ * // DIコンテナの初期化と依存関係の登録
+ * const container = new DIContainer();
+ * container.registerValue(db, new Database());
+ * container.registerImpl(service.serviceImpl1) // serviceImpl1を登録
+ * // container.registerImpl(service.serviceImpl2) // serviceImpl2を使いたい場合はこちらを利用する
+ * ...
+ * ```
+ *
+ * ```typescript: handler.ts
+ *
+ * // 依存関係の解決と使用
+ * app.get("/endpoint", (req, res) => {
+ *   const container = ...; // DIコンテナのインスタンスを取得
+ *   const service = container.resolve(service); // serviceImpl1が返される, 型はService = defineDependency()に渡した型
+ *   ...
  * });
- *
- * container.registerValue(dbToken, new Database());
- * container.registerImpl(serviceImpl);
- * const service = container.resolve(serviceToken); // 依存関係が自動注入される
  * ```
  */
 
+/**
+ * 依存関係トークン型
+ */
 export type DependencyToken<T> = symbol & { readonly __type: T };
 
 /**
@@ -39,6 +71,9 @@ export type DependencyToken<T> = symbol & { readonly __type: T };
  *
  * トークンは実行時の識別子として機能し、TypeScriptの型システムを通じて
  * 依存関係の型安全性を保証します。
+ *
+ * @param description - トークンの説明。循環依存時のデバッグ用、同じ文字列を指定しても別々のトークンが生成されます。
+ * @return 依存関係トークン
  */
 export function defineDependency<T>(description: string): DependencyToken<T> {
   return Symbol(description) as DependencyToken<T>;
@@ -74,14 +109,6 @@ export function defineImpl<T, Deps extends Record<string, DependencyToken<unknow
 
 /**
  * 依存性注入コンテナ
- *
- * 登録された実装定義に基づいて依存関係グラフを構築し、
- * 要求されたトークンに対応するインスタンスを自動生成します。
- *
- * 主な機能：
- * - 依存関係の自動解決：必要な依存関係を再帰的に解決
- * - 循環依存の検出：無限ループを防ぐための安全機構
- * - シングルトン管理：一度生成されたインスタンスの再利用
  */
 export class DIContainer {
   private impls = new Map<
@@ -94,9 +121,8 @@ export class DIContainer {
   /**
    * 既存のインスタンスをトークンに直接登録
    *
-   * 外部で作成済みのインスタンス（設定値、データベース接続など）を
-   * DIコンテナに登録する際に使用します。登録されたインスタンスは
-   * シングルトンとして扱われ、resolve時に常に同じインスタンスが返されます。
+   * @param token - 登録するトークン
+   * @param value - トークンに対応するインスタンス
    */
   public registerValue<T>(token: DependencyToken<T>, value: T): void {
     this.impls.set(token, {
@@ -111,6 +137,9 @@ export class DIContainer {
    * defineImpl()で定義された実装定義をコンテナに登録します。
    * 登録された実装は、resolve時に依存関係が自動的に注入されて
    * インスタンス化されます。同一トークンの重複登録はエラーとなります。
+   *
+   * @param impl - 登録する実装定義
+   * @throws エラー - 同一トークンが既に登録されている場合
    */
   public registerImpl<T, Deps extends Record<string, DependencyToken<unknown>>>(
     impl: ReturnType<typeof defineImpl<T, Deps>>,
@@ -128,6 +157,9 @@ export class DIContainer {
    * 依存関係がある場合は再帰的に解決され、必要なすべての依存関係が
    * 注入された状態でインスタンスが返されます。一度解決されたインスタンスは
    * シングルトンとしてキャッシュされ、以降の呼び出しでは同じインスタンスが返されます。
+   *
+   * @param token - 解決したい依存関係のトークン
+   * @return トークンに対応するインスタンス
    */
   public resolve<T>(token: DependencyToken<T> | { token: DependencyToken<T> }): T {
     let tk: DependencyToken<T>;
