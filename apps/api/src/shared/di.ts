@@ -6,7 +6,7 @@ export function defineDependency<T>(description: string): DependencyToken<T> {
 
 export type DependencyImplementation<T, Deps extends Record<string, DependencyToken<unknown>>> = {
   factory: (args: { [P in keyof Deps]: Deps[P]["__type"] }) => T;
-  scope?: "transient" | "singleton";
+  // scope?: "transient" | "singleton";
   dependencies: Deps;
 };
 
@@ -23,7 +23,7 @@ export function defineImpl<T, Deps extends Record<string, DependencyToken<unknow
 export class DIContainer {
   private impls = new Map<
     DependencyToken<unknown>,
-    // biome-ignore lint/suspicious/noExplicitAny: 個別メソッドでは型変数が使われておりunknown, Recordなどでは第外出来ない
+    // biome-ignore lint/suspicious/noExplicitAny: 個別メソッドでは型変数が使われておりunknown, Recordなどでは代替え出来ないため
     DependencyImplementation<unknown, any>
   >();
   private singletons = new Map<DependencyToken<unknown>, unknown>();
@@ -78,9 +78,9 @@ export class DIContainer {
     }
 
     const instance = impl.factory(args);
-    if (impl.scope === "singleton") {
-      this.singletons.set(token, instance);
-    }
+    //if (impl.scope === "singleton") {
+    this.singletons.set(token, instance);
+    //}
 
     return instance as T;
   }
