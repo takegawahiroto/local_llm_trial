@@ -1,17 +1,19 @@
-import { eq, and, inArray } from "drizzle-orm";
-import { Result } from "../../../commons";
-import { PermissionRepository, PermissionRepositoryError } from "../../domain/repository";
-import { UserId, ResourceModel, ResourcePermissionModel } from "../../domain/model";
-import { Database } from "./database";
+import { and, eq, inArray } from "drizzle-orm";
+
+import { Result, type DrizzlePgTransaction } from "../../../shared";
 import { resourcePermissions } from "./schema";
+import { type ResourceModel, ResourcePermissionModel, type UserId } from "../../domain/model";
+import type { PermissionRepository, PermissionRepositoryError } from "../../domain/repository";
+import type { TransactionAdapter, Tx } from "../../../shared/transaction/types";
 
 /**
  * Drizzle implementation of PermissionRepository
  */
 export class DrizzlePermissionRepository implements PermissionRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly txContainer: TransactionAdapter<DrizzlePgTransaction>) {}
 
   async getPermissions(
+    tx: Tx,
     userId: UserId,
     resource: Record<string, ResourceModel>,
   ): Promise<Result<Record<string, ResourcePermissionModel> | null, PermissionRepositoryError>> {
@@ -21,9 +23,17 @@ export class DrizzlePermissionRepository implements PermissionRepository {
       if (resourceIds.length === 0) {
         return Result.ok(null);
       }
+      const res = this.txContainer.toNative(tx);
+      if (!res.success) {
+        return Result.err({
+          type: "InternalError",
+          message: `Invalid transaction handle: ${res.error.message}`,
+        });
+      }
+      const transaction = res.value;
 
       // Get permissions for the user and resources
-      const result = await this.db
+      const result = await transaction
         .select()
         .from(resourcePermissions)
         .where(
@@ -71,14 +81,24 @@ export class DrizzlePermissionRepository implements PermissionRepository {
   }
 
   async savePermission(
+    tx: Tx,
     permission: ResourcePermissionModel,
   ): Promise<Result<ResourcePermissionModel, PermissionRepositoryError>> {
     try {
       const now = new Date();
       const permissionId = crypto.randomUUID();
 
+      const res = this.txContainer.toNative(tx);
+      if (!res.success) {
+        return Result.err({
+          type: "InternalError",
+          message: `Invalid transaction handle: ${res.error.message}`,
+        });
+      }
+      const transaction = res.value;
+
       // Save permission directly without needing resources table
-      await this.db
+      await transaction
         .insert(resourcePermissions)
         .values({
           id: permissionId,

@@ -1,5 +1,5 @@
-import { Result } from "../../commons";
-import { UserId, UserModel, ResourcePermissionModel, ResourceModel } from "./model";
+import type { Result, Tx } from "../../shared";
+import type { UserId, UserModel, ResourcePermissionModel, ResourceModel } from "./model";
 
 /**
  * ユーザーリポジトリエラー型
@@ -24,7 +24,7 @@ export interface UserRepository {
    * @returns ユーザーIDの配列またはエラーを含むPromise<Result>
    *
    */
-  listUsers: () => Promise<Result<UserId[], UserRepositoryError>>;
+  listUsers: (tx: Tx) => Promise<Result<UserId[], UserRepositoryError>>;
 
   /**
    * 指定されたIDのユーザーを取得
@@ -36,7 +36,7 @@ export interface UserRepository {
    * @returns UserModelまたはnull、またはエラーを含むPromise<Result>
    *
    */
-  getUserById: (userId: UserId) => Promise<Result<UserModel | null, UserRepositoryError>>;
+  getUserById: (tx: Tx, userId: UserId) => Promise<Result<UserModel | null, UserRepositoryError>>;
 
   /**
    * ユーザーを保存（作成または更新）
@@ -48,7 +48,7 @@ export interface UserRepository {
    * @returns 保存されたUserModelまたはエラーを含むPromise<Result>
    *
    */
-  saveUser: (user: UserModel) => Promise<Result<UserModel, UserRepositoryError>>;
+  saveUser: (tx: Tx, user: UserModel) => Promise<Result<UserModel, UserRepositoryError>>;
 
   /**
    * 指定されたIDのユーザーを削除
@@ -60,15 +60,11 @@ export interface UserRepository {
    * @returns 削除成功時はvoid、エラー時はエラーを含むPromise<Result>
    *
    */
-  deleteUser: (userId: UserId) => Promise<Result<void, UserRepositoryError>>;
+  deleteUser: (tx: Tx, userId: UserId) => Promise<Result<void, UserRepositoryError>>;
 }
 
 /**
  * 権限リポジトリエラー型
- *
- * 権限リポジトリ操作で発生する可能性のあるエラーの種類を定義します。
- * 現在は内部エラーのみをサポートしていますが、将来的に権限固有の
- * エラー型を追加することができます。
  */
 export type PermissionRepositoryError = {
   type: "InternalError";
@@ -77,7 +73,6 @@ export type PermissionRepositoryError = {
 
 /**
  * 権限リポジトリインターフェース
- *
  */
 export interface PermissionRepository {
   /**
@@ -92,6 +87,7 @@ export interface PermissionRepository {
    *
    */
   getPermissions: (
+    tx: Tx,
     userId: UserId,
     resource: Record<string, ResourceModel>,
   ) => Promise<Result<Record<string, ResourcePermissionModel> | null, PermissionRepositoryError>>;
@@ -108,6 +104,7 @@ export interface PermissionRepository {
    *
    */
   savePermission: (
+    tx: Tx,
     permission: ResourcePermissionModel,
   ) => Promise<Result<ResourcePermissionModel, PermissionRepositoryError>>;
 }

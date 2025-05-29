@@ -1,19 +1,32 @@
 import { eq } from "drizzle-orm";
-import { Result } from "../../../commons";
-import { UserRepository, UserRepositoryError } from "../../domain/repository";
+import {
+  Result,
+  type Tx,
+  type TransactionAdapter,
+  type DrizzlePgTransaction,
+} from "../../../shared";
 import { UserId, UserModel } from "../../domain/model";
-import { Database } from "./database";
+import type { UserRepository, UserRepositoryError } from "../../domain/repository";
 import { users } from "./schema";
 
 /**
  * Drizzle implementation of UserRepository
  */
 export class DrizzleUserRepository implements UserRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly txContainer: TransactionAdapter<DrizzlePgTransaction>) {}
 
-  async listUsers(): Promise<Result<UserId[], UserRepositoryError>> {
+  async listUsers(tx: Tx): Promise<Result<UserId[], UserRepositoryError>> {
     try {
-      const result = await this.db.select({ id: users.id }).from(users);
+      const res = this.txContainer.toNative(tx);
+      if (!res.success) {
+        return Result.err({
+          type: "InternalError",
+          message: `Invalid transaction handle: ${res.error.message}`,
+        });
+      }
+      const transaction = res.value;
+
+      const result = await transaction.select({ id: users.id }).from(users);
 
       const userIds: UserId[] = [];
       for (const row of result) {
@@ -36,9 +49,21 @@ export class DrizzleUserRepository implements UserRepository {
     }
   }
 
-  async getUserById(userId: UserId): Promise<Result<UserModel | null, UserRepositoryError>> {
+  async getUserById(
+    tx: Tx,
+    userId: UserId,
+  ): Promise<Result<UserModel | null, UserRepositoryError>> {
     try {
-      const result = await this.db
+      const res = this.txContainer.toNative(tx);
+      if (!res.success) {
+        return Result.err({
+          type: "InternalError",
+          message: `Invalid transaction handle: ${res.error.message}`,
+        });
+      }
+      const transaction = res.value;
+
+      const result = await transaction
         .select()
         .from(users)
         .where(eq(users.id, userId as string))
@@ -52,6 +77,7 @@ export class DrizzleUserRepository implements UserRepository {
       const userModelResult = UserModel.fromObject({
         id: row.id,
         name: row.name || undefined,
+        roles: row.roles || ["default"],
         depertment: row.depertment || undefined,
       });
 
@@ -71,15 +97,24 @@ export class DrizzleUserRepository implements UserRepository {
     }
   }
 
-  async saveUser(user: UserModel): Promise<Result<UserModel, UserRepositoryError>> {
+  async saveUser(tx: Tx, user: UserModel): Promise<Result<UserModel, UserRepositoryError>> {
     try {
       const now = new Date();
+      const res = this.txContainer.toNative(tx);
+      if (!res.success) {
+        return Result.err({
+          type: "InternalError",
+          message: `Invalid transaction handle: ${res.error.message}`,
+        });
+      }
+      const transaction = res.value;
 
-      await this.db
+      await transaction
         .insert(users)
         .values({
           id: user.id as string,
           name: user.name || null,
+          roles: user.roles || null,
           depertment: user.depertment || null,
           createdAt: now,
           updatedAt: now,
@@ -88,6 +123,7 @@ export class DrizzleUserRepository implements UserRepository {
           target: users.id,
           set: {
             name: user.name || null,
+            roles: user.roles || null,
             depertment: user.depertment || null,
             updatedAt: now,
           },
@@ -102,9 +138,17 @@ export class DrizzleUserRepository implements UserRepository {
     }
   }
 
-  async deleteUser(userId: UserId): Promise<Result<void, UserRepositoryError>> {
+  async deleteUser(tx: Tx, userId: UserId): Promise<Result<void, UserRepositoryError>> {
     try {
-      await this.db.delete(users).where(eq(users.id, userId as string));
+      const res = this.txContainer.toNative(tx);
+      if (!res.success) {
+        return Result.err({
+          type: "InternalError",
+          message: `Invalid transaction handle: ${res.error.message}`,
+        });
+      }
+      const transaction = res.value;
+      await transaction.delete(users).where(eq(users.id, userId as string));
 
       return Result.ok(undefined);
     } catch (error) {

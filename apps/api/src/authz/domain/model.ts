@@ -1,28 +1,18 @@
 import { z } from "zod";
-import { Result } from "../../commons";
+import { Result } from "../../shared";
 
 /**
  * ユーザーID値オブジェクト
- *
- * ユニークなユーザー識別子を表すブランド型文字列。
- * 通常の文字列がユーザーIDとして誤って使用されることを防ぐため、
- * 型安全性を確保します。
  */
 export type UserId = z.infer<typeof userIdSchema>;
 
 /**
  * UserIDブランド型用のユニークシンボル宣言
- *
- * このシンボルは、型システムレベルでUserIdを通常の文字列と
- * 区別するブランド型を作成するために使用されます。
  */
 declare const userIdBrand: unique symbol;
 
 /**
  * UserIDのスキーマ定義（ブランド型）
- *
- * ブランド型により、型システム上でUserIdがstringと区別され、
- * 誤用を防ぎます。最小長1文字の制約があります。
  */
 const userIdSchema = z.string().min(1, "User ID cannot be empty").brand<typeof userIdBrand>();
 
@@ -37,16 +27,6 @@ export const UserId = {
    *
    * @param id - UserIdに変換する文字列
    * @returns 有効なUserIdまたはエラーを含むResult
-   *
-   * @example
-   * ```typescript
-   * const userIdResult = UserId.fromString("user123");
-   * if (userIdResult.success) {
-   *   console.log("有効なユーザーID:", userIdResult.value);
-   * } else {
-   *   console.error("無効なユーザーID:", userIdResult.error.message);
-   * }
-   * ```
    */
   fromString: (id: string): Result<UserId> => {
     const validation = userIdSchema.safeParse(id);
@@ -86,12 +66,14 @@ declare const userModelBrand: unique symbol;
  *
  * ユーザーデータの構造とバリデーションルールを定義：
  * - id: 必須のUserId（ブランド型文字列）
+ * - roles: オプションの文字列配列（デフォルトは["default"]）
  * - name: オプションの文字列（最小長1文字）
  * - depertment: オプションの文字列（最小長1文字）※互換性のためタイポを保持
  */
 const userModelSchema = z
   .object({
     id: userIdSchema,
+    roles: z.string().array().optional().default(["default"]), // TODO: Roleもモデルにする
     name: z.string().min(1, "Name is required").optional(),
     depertment: z.string().min(1, "Department is required").optional(),
   })
@@ -109,15 +91,6 @@ export const UserModel = {
    *
    * @param input - ユーザーデータを含む入力オブジェクト
    * @returns 有効なUserModelまたはエラーを含むResult
-   *
-   * @example
-   * ```typescript
-   * const userResult = UserModel.fromObject({
-   *   id: "user123",
-   *   name: "田中太郎",
-   *   depertment: "エンジニアリング"
-   * });
-   * ```
    */
   fromObject: (input: UserModelInput): Result<UserModel> => {
     const validation = userModelSchema.safeParse(input);
@@ -132,14 +105,6 @@ export const UserModel = {
    *
    * @param input - ID以外のユーザーデータ（IDは自動生成される）
    * @returns 生成されたIDを持つ新しいUserModelまたはエラーを含むResult
-   *
-   * @example
-   * ```typescript
-   * const newUserResult = UserModel.create({
-   *   name: "佐藤花子",
-   *   depertment: "マーケティング"
-   * });
-   * ```
    */
   create: (input: Omit<UserModelInput, "id">): Result<UserModel> => {
     const userData = { ...input, id: crypto.randomUUID() };
@@ -155,14 +120,6 @@ export const UserModel = {
    * @param user - 更新対象の既存UserModel
    * @param updates - 更新するフィールドの部分的なデータ
    * @returns 更新されたUserModelまたはエラーを含むResult
-   *
-   * @example
-   * ```typescript
-   * const updatedUserResult = UserModel.update(existingUser, {
-   *   name: "新しい名前",
-   *   depertment: "新しい部署"
-   * });
-   * ```
    */
   update: (user: UserModel, updates: Partial<Omit<UserModel, "id">>): Result<UserModel> => {
     const updatedUser = { ...user, ...updates, updatedAt: new Date() };
@@ -224,16 +181,8 @@ export const ResourceModel = {
    *
    * @param input - リソースデータを含む入力オブジェクト
    * @returns 有効なResourceModelまたはエラーを含むResult
-   *
-   * @example
-   * ```typescript
-   * const resourceResult = ResourceModel.create({
-   *   type: "document",
-   *   id: "doc123"
-   * });
-   * ```
    */
-  create: (input: ResourceModelInput): Result<ResourceModel> => {
+  fromObject: (input: ResourceModelInput): Result<ResourceModel> => {
     const validation = resourceSchema.safeParse(input);
     if (!validation.success) {
       return Result.err(new Error(`Invalid resource data: ${validation.error.message}`));
@@ -289,10 +238,14 @@ export type ResourcePermissionModelInput = z.input<typeof resourcePermissionSche
  * 特定のリソースに対するデフォルトの権限設定を決定する関数の型定義。
  * 明示的な権限設定がない場合に使用されます。
  *
+ * @param user - 権限を決定する対象のユーザー
  * @param resource - 権限を決定する対象のリソース
  * @returns デフォルトの読み取り・書き込み権限設定
  */
-export type ResourcePermissionDefaultPolicy = (resource: ResourceModel) => {
+export type ResourcePermissionDefaultPolicy = (
+  user: UserModel,
+  resource: ResourceModel,
+) => {
   canRead: boolean;
   canWrite: boolean;
 };
@@ -308,16 +261,6 @@ export const ResourcePermissionModel = {
    *
    * @param input - リソース権限データを含む入力オブジェクト
    * @returns 有効なResourcePermissionModelまたはエラーを含むResult
-   *
-   * @example
-   * ```typescript
-   * const permissionResult = ResourcePermissionModel.create({
-   *   userId: "user123",
-   *   resource: resourceModel,
-   *   canRead: true,
-   *   canWrite: false
-   * });
-   * ```
    */
   create: (input: ResourcePermissionModelInput): Result<ResourcePermissionModel> => {
     const validation = resourcePermissionSchema.safeParse(input);
@@ -335,13 +278,6 @@ export const ResourcePermissionModel = {
    * @param permission - 更新対象の既存権限（nullの場合は新規作成）
    * @param updates - 更新する権限フィールドの部分的なデータ
    * @returns 更新されたResourcePermissionModelまたはエラーを含むResult
-   *
-   * @example
-   * ```typescript
-   * const updatedPermissionResult = ResourcePermissionModel.update(existingPermission, {
-   *   canWrite: true
-   * });
-   * ```
    */
   update: (
     permission: ResourcePermissionModel | null,
@@ -369,28 +305,19 @@ export const ResourcePermissionModel = {
    * @param permission - ユーザーの権限設定（nullの場合はデフォルトポリシーを使用）
    * @param defaultPermissionPolicy - デフォルト権限ポリシー関数
    * @returns 読み取り・書き込み権限の判定結果
-   *
-   * @example
-   * ```typescript
-   * const access = ResourcePermissionModel.canAccess(
-   *   resource,
-   *   userPermission,
-   *   defaultPolicy
-   * );
-   * console.log(`読み取り可能: ${access.canRead}, 書き込み可能: ${access.canWrite}`);
-   * ```
    */
   canAccess: (
+    user: UserModel,
     resource: ResourceModel,
     permission: ResourcePermissionModel | null,
     defaultPermissionPolicy: ResourcePermissionDefaultPolicy,
   ): { canRead: boolean; canWrite: boolean } => {
     if (!permission) {
-      return defaultPermissionPolicy(resource);
+      return defaultPermissionPolicy(user, resource);
     }
     return {
-      canRead: permission.canRead ?? defaultPermissionPolicy(resource).canRead,
-      canWrite: permission.canWrite ?? defaultPermissionPolicy(resource).canWrite,
+      canRead: permission.canRead ?? defaultPermissionPolicy(user, resource).canRead,
+      canWrite: permission.canWrite ?? defaultPermissionPolicy(user, resource).canWrite,
     };
   },
 };

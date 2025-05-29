@@ -28,17 +28,3 @@ export const err = <E = Error>(error: E): Result<never, E> => ({
   success: false,
   error,
 });
-
-export function withResult<Fn extends (...args: readonly any[]) => any, E>(
-  fn: Fn,
-  errorFn: (e: unknown) => E,
-): (...args: Parameters<Fn>) => Result<ReturnType<Fn>, E> {
-  return (...args: any[]) => {
-    try {
-      const result = fn(...args);
-      return ok(result);
-    } catch (e) {
-      return err(errorFn(e));
-    }
-  };
-}

@@ -8,5 +8,8 @@
     "indentWidth": 2,
     "lineEnding": "lf",
     "lineWidth": 100
+  },
+  "organizeImports": {
+    "enabled": true
   }
 }

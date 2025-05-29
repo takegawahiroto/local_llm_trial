@@ -1,101 +1,82 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { DIContainer } from "./di";
-import { DATABASE } from "./authn/infra/drizzle/database";
-import { USER_REPOSITORY } from "./authn/domain/repository";
-import { DrizzleUserRepository } from "./authn/infra/drizzle/user-repository";
-import { DrizzlePermissionRepository } from "./authn/infra/drizzle/permission-repository";
-import { AuthorizationUseCaseImpl } from "./authn/usecase/authn";
 import {
-  UserId,
-  ResourceModel,
-  ResourcePermissionDefaultPolicy,
-  RESOURCE_PERMISSION_DEFAULT_POLICY,
-} from "./authn/domain/model";
+  DIContainer,
+  drizzlePgDatabase,
+  drizzlePgTransactionManager,
+  type DrizzlePgDatabase,
+} from "./shared/";
+import * as Authz from "./authz/module";
+import { drizzle } from "drizzle-orm/pglite";
 
 /**
  * Default permission policy for testing
  * Documents: read-only by default
  * Admin resources: no access by default
  */
-const defaultPermissionPolicy: ResourcePermissionDefaultPolicy = (resource) => {
+const defaultPermissionPolicy: Authz.ResourcePermissionDefaultPolicy = (user, resource) => {
+  if (user.roles.includes("admin")) {
+    return { canRead: true, canWrite: true };
+  }
+
   if (resource.type === "document") {
     return { canRead: true, canWrite: false };
-  }
-  if (resource.type === "admin") {
-    return { canRead: false, canWrite: false };
   }
   return { canRead: false, canWrite: false };
 };
 
-async function setupDatabase() {
+async function setupDatabase(db: DrizzlePgDatabase) {
   console.log("🔧 Setting up in-memory database...");
 
-  // Create in-memory PGlite database
-  const client = new PGlite();
-  const db = drizzle(client);
-
   // Create tables manually since we don't have migrations set up
-  await client.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      name TEXT,
-      depertment TEXT,
-      created_at TIMESTAMP DEFAULT NOW() NOT NULL,
-      updated_at TIMESTAMP DEFAULT NOW() NOT NULL
-    );
-  `);
-
-  await client.exec(`
-    CREATE TABLE IF NOT EXISTS resource_permissions (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      resource_id TEXT NOT NULL,
-      resource_type TEXT NOT NULL,
-      can_read BOOLEAN,
-      can_write BOOLEAN,
-      created_at TIMESTAMP DEFAULT NOW() NOT NULL,
-      updated_at TIMESTAMP DEFAULT NOW() NOT NULL,
-      UNIQUE(user_id, resource_id)
-    );
-  `);
+  const statements = `
+CREATE TABLE "resource_permissions" (
+	"id" text PRIMARY KEY NOT NULL,
+	"user_id" text NOT NULL,
+	"resource_id" text NOT NULL,
+	"resource_type" text NOT NULL,
+	"can_read" boolean,
+	"can_write" boolean,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "users" (
+	"id" text PRIMARY KEY NOT NULL,
+	"name" text,
+	"roles" text[] DEFAULT '{"default"}',
+	"depertment" text,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "resource_permissions" ADD CONSTRAINT "resource_permissions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+`;
+  for (const statement of statements.split("--> statement-breakpoint")) {
+    const trimmedStatement = statement.trim();
+    if (trimmedStatement) {
+      await db.execute(trimmedStatement);
+      console.log(`✅ Executed statement: ${trimmedStatement}`);
+    }
+  }
 
   console.log("✅ Database setup complete");
   return db;
 }
 
-async function setupDI(db: any) {
-  console.log("🔧 Setting up dependency injection...");
-
-  const container = new DIContainer();
-
-  // Register database
-  container.register(DATABASE, { useValue: db });
-
-  // Register repositories
-  container.register(USER_REPOSITORY, {
-    useFactory: (c) => new DrizzleUserRepository(c.resolve(DATABASE)),
-  });
-
-  const permissionRepo = new DrizzlePermissionRepository(db);
-
-  // Register default permission policy
-  container.register(RESOURCE_PERMISSION_DEFAULT_POLICY, {
-    useValue: defaultPermissionPolicy,
-  });
-
-  console.log("✅ DI setup complete");
-  return { container, permissionRepo };
-}
-
-async function testBasicUserOperations(useCase: AuthorizationUseCaseImpl) {
+async function testBasicUserOperations(useCase: Authz.UseCase) {
   console.log("\n📝 Testing basic user operations...");
 
   // Create users
   console.log("Creating users...");
-  const user1Result = await useCase.createUser("Alice Johnson", "Engineering");
-  const user2Result = await useCase.createUser("Bob Smith", "Marketing");
-  const user3Result = await useCase.createUser("Charlie Brown", "Admin");
+  const user1Result = await useCase.createUser({
+    name: "Alice Johnson",
+    depertment: "Engineering",
+  });
+  const user2Result = await useCase.createUser({ name: "Bob Smith", depertment: "Marketing" });
+  const user3Result = await useCase.createUser({
+    name: "Charlie Brown",
+    depertment: "Information Technology",
+    roles: ["admin"],
+  });
 
   if (!user1Result.success || !user2Result.success || !user3Result.success) {
     console.error("❌ Failed to create users");
@@ -126,31 +107,24 @@ async function testBasicUserOperations(useCase: AuthorizationUseCaseImpl) {
 }
 
 async function testResourceAccess(
-  useCase: AuthorizationUseCaseImpl,
-  userIds: { user1Id: UserId; user2Id: UserId; user3Id: UserId },
+  useCase: Authz.UseCase,
+  userIds: { user1Id: Authz.UserId; user2Id: Authz.UserId; user3Id: Authz.UserId },
 ) {
   console.log("\n🔐 Testing resource access...");
 
-  // Create test resources
-  const doc1Result = ResourceModel.create({ type: "document", id: "doc-1" });
-  const doc2Result = ResourceModel.create({ type: "document", id: "doc-2" });
-  const adminPanelResult = ResourceModel.create({
-    type: "admin",
-    id: "admin-panel",
-  });
-
-  if (!doc1Result.success || !doc2Result.success || !adminPanelResult.success) {
-    console.error("❌ Failed to create resources");
-    return;
-  }
+  const doc1: Authz.Resource = { type: "document", id: "doc-1" };
+  const doc2: Authz.Resource = { type: "document", id: "doc-2" };
+  const chat1: Authz.Resource = { type: "chat", id: "chat-1" };
+  const chat2: Authz.Resource = { type: "chat", id: "chat-2" };
 
   const resources = {
-    doc1: doc1Result.value,
-    doc2: doc2Result.value,
-    adminPanel: adminPanelResult.value,
+    doc1,
+    doc2,
+    chat1,
+    chat2,
   };
 
-  console.log("📄 Created resources: doc-1, doc-2, admin-panel");
+  console.log("📄 Created resources: ", Object.keys(resources).join(", "));
 
   // Test default access for user1
   console.log("\n🔍 Testing default access for Alice...");
@@ -158,6 +132,16 @@ async function testResourceAccess(
   if (user1AccessResult.success) {
     console.log("Alice's default access:");
     for (const [key, access] of Object.entries(user1AccessResult.value)) {
+      console.log(`  ${key}: read=${access.canRead}, write=${access.canWrite}`);
+    }
+  }
+
+  // test user3 (Charlie) access - should have admin permissions
+  console.log("\n👤 Testing admin access for Charlie...");
+  const user3AccessResult = await useCase.canAccess(userIds.user3Id, resources);
+  if (user3AccessResult.success) {
+    console.log("Charlie's access:");
+    for (const [key, access] of Object.entries(user3AccessResult.value)) {
       console.log(`  ${key}: read=${access.canRead}, write=${access.canWrite}`);
     }
   }
@@ -182,24 +166,6 @@ async function testResourceAccess(
     }
   }
 
-  // Grant admin access to user3
-  console.log("\n👑 Granting admin access to Charlie...");
-  const adminGrantResult = await useCase.updatePermission(userIds.user3Id, resources.adminPanel, {
-    canRead: true,
-    canWrite: true,
-  });
-  if (adminGrantResult.success) {
-    console.log("✅ Admin access granted");
-
-    const adminAccessResult = await useCase.canAccess(userIds.user3Id, {
-      adminPanel: resources.adminPanel,
-    });
-    if (adminAccessResult.success) {
-      const access = adminAccessResult.value.adminPanel;
-      console.log(`Charlie's admin access: read=${access.canRead}, write=${access.canWrite}`);
-    }
-  }
-
   // Test user2 (Bob) access - should have default permissions only
   console.log("\n👤 Testing default access for Bob...");
   const user2AccessResult = await useCase.canAccess(userIds.user2Id, resources);
@@ -212,18 +178,18 @@ async function testResourceAccess(
 }
 
 async function testUserManagement(
-  useCase: AuthorizationUseCaseImpl,
-  userIds: { user1Id: UserId; user2Id: UserId; user3Id: UserId },
+  useCase: Authz.UseCase,
+  userIds: { user1Id: Authz.UserId; user2Id: Authz.UserId; user3Id: Authz.UserId },
 ) {
   console.log("\n👥 Testing user management...");
 
   // Update user
   console.log("Updating Alice's department...");
-  const updateResult = await useCase.updateUser(
-    userIds.user1Id,
-    "Alice Johnson",
-    "Senior Engineering",
-  );
+  const updateResult = await useCase.updateUser({
+    id: userIds.user1Id,
+    name: "Alice Johnson",
+    depertment: "Senior Engineering",
+  });
   if (updateResult.success) {
     console.log("✅ User updated");
 
@@ -254,18 +220,30 @@ async function testUserManagement(
   }
 }
 
+async function setupDI(db: DrizzlePgDatabase) {
+  console.log("🔧 Setting up dependency injection...");
+
+  const container = new DIContainer();
+
+  container.registerValue(drizzlePgDatabase, db);
+  container.registerValue(Authz.plugins, { permissionDefaultPolicy: defaultPermissionPolicy });
+  container.registerImpl(drizzlePgTransactionManager);
+  container.registerImpl(Authz.useCase.drizzlePg);
+
+  console.log("✅ DI setup complete");
+  return { container };
+}
+
 async function main() {
   try {
     console.log("🚀 Starting Authentication Context Test Application\n");
 
     // Setup
-    const db = await setupDatabase();
-    const { container, permissionRepo } = await setupDI(db);
+    const db = drizzle();
+    const { container } = await setupDI(db);
+    await setupDatabase(db);
 
-    // Create use case
-    const userRepo = container.resolve(USER_REPOSITORY);
-    const defaultPolicy = container.resolve(RESOURCE_PERMISSION_DEFAULT_POLICY);
-    const useCase = new AuthorizationUseCaseImpl(userRepo, permissionRepo, defaultPolicy);
+    const useCase = container.resolve(Authz.useCase);
 
     // Run tests
     const userIds = await testBasicUserOperations(useCase);
