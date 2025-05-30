@@ -1,4 +1,4 @@
-import { defineCustomError } from "../../shared/error";
+import { defineCustomError } from "../../shared";
 
 export const AuthzDomainError = defineCustomError("AuthzDomainError", {
   ModelValidationError: true,

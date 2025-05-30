@@ -8,10 +8,7 @@ export interface UserRepository {
   /**
    * 全ユーザーのIDリストを取得
    *
-   * システムに登録されているすべてのユーザーのIDを取得します。
-   *
    * @returns ユーザーIDの配列
-   *
    */
   listUsers: (tx: Tx) => Promise<UserId[]>;
 

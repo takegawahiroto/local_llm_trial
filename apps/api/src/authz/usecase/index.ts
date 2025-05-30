@@ -1,4 +1,4 @@
-import type { TransactionManager } from "../../shared/transaction/types";
+import { type TransactionManager, defineCustomError } from "../../shared";
 import {
   type ResourcePermissionDefaultPolicy,
   ResourceModel,
@@ -7,8 +7,10 @@ import {
   UserModel,
 } from "../domain/model";
 import type { PermissionRepository, UserRepository } from "../domain/repository";
-import { defineCustomError } from "../../shared/error";
 
+/**
+ * 認可ユースケースエラー
+ */
 export const AuthzUseCaseError = defineCustomError("AuthzUseCaseError", {
   UserNotFound: true,
 } as const);
