@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
-import {
-  Result,
-  type Tx,
-  type TransactionAdapter,
-  type DrizzlePgTransaction,
-} from "../../../shared";
+
+import type { Tx, TransactionAdapter, DrizzlePgTransaction } from "../../../shared";
 import { UserId, UserModel } from "../../domain/model";
-import type { UserRepository, UserRepositoryError } from "../../domain/repository";
+import type { UserRepository } from "../../domain/repository";
 import { users } from "./schema";
+
+import { AuthzDomainError } from "../../domain/error";
+
+const ErrCodes = AuthzDomainError.codes;
 
 /**
  * Drizzle implementation of UserRepository
@@ -18,8 +18,8 @@ export class DrizzleUserRepository implements UserRepository {
   async listUsers(tx: Tx): Promise<Result<UserId[], UserRepositoryError>> {
     try {
       const res = this.txContainer.toNative(tx);
-      if (!res.success) {
-        return Result.err({
+      if (res.isErr()) {
+        return err({
           type: "InternalError",
           message: `Invalid transaction handle: ${res.error.message}`,
         });
@@ -31,8 +31,8 @@ export class DrizzleUserRepository implements UserRepository {
       const userIds: UserId[] = [];
       for (const row of result) {
         const userIdResult = UserId.fromString(row.id);
-        if (!userIdResult.success) {
-          return Result.err({
+        if (userIdResult.isErr()) {
+          return err({
             type: "InternalError",
             message: `Invalid user ID in database: ${userIdResult.error.message}`,
           });
@@ -40,9 +40,9 @@ export class DrizzleUserRepository implements UserRepository {
         userIds.push(userIdResult.value);
       }
 
-      return Result.ok(userIds);
+      return ok(userIds);
     } catch (error) {
-      return Result.err({
+      return err({
         type: "InternalError",
         message: `Failed to list users: ${error instanceof Error ? error.message : String(error)}`,
       });
@@ -55,8 +55,8 @@ export class DrizzleUserRepository implements UserRepository {
   ): Promise<Result<UserModel | null, UserRepositoryError>> {
     try {
       const res = this.txContainer.toNative(tx);
-      if (!res.success) {
-        return Result.err({
+      if (res.isErr()) {
+        return err({
           type: "InternalError",
           message: `Invalid transaction handle: ${res.error.message}`,
         });
@@ -70,7 +70,7 @@ export class DrizzleUserRepository implements UserRepository {
         .limit(1);
 
       if (result.length === 0) {
-        return Result.ok(null);
+        return ok(null);
       }
 
       const row = result[0];
@@ -81,16 +81,16 @@ export class DrizzleUserRepository implements UserRepository {
         depertment: row.depertment || undefined,
       });
 
-      if (!userModelResult.success) {
-        return Result.err({
+      if (userModelResult.isErr()) {
+        return err({
           type: "InternalError",
           message: `Invalid user data in database: ${userModelResult.error.message}`,
         });
       }
 
-      return Result.ok(userModelResult.value);
+      return ok(userModelResult.value);
     } catch (error) {
-      return Result.err({
+      return err({
         type: "InternalError",
         message: `Failed to get user by ID: ${error instanceof Error ? error.message : String(error)}`,
       });
@@ -101,13 +101,13 @@ export class DrizzleUserRepository implements UserRepository {
     try {
       const now = new Date();
       const res = this.txContainer.toNative(tx);
-      if (!res.success) {
-        return Result.err({
+      if (res.isErr()) {
+        return err({
           type: "InternalError",
           message: `Invalid transaction handle: ${res.error.message}`,
         });
       }
-      const transaction = res.value;
+      const transaction = res._unsafeUnwrap();
 
       await transaction
         .insert(users)
@@ -129,9 +129,9 @@ export class DrizzleUserRepository implements UserRepository {
           },
         });
 
-      return Result.ok(user);
+      return ok(user);
     } catch (error) {
-      return Result.err({
+      return err({
         type: "InternalError",
         message: `Failed to save user: ${error instanceof Error ? error.message : String(error)}`,
       });
@@ -141,18 +141,18 @@ export class DrizzleUserRepository implements UserRepository {
   async deleteUser(tx: Tx, userId: UserId): Promise<Result<void, UserRepositoryError>> {
     try {
       const res = this.txContainer.toNative(tx);
-      if (!res.success) {
-        return Result.err({
+      if (res.isErr()) {
+        return err({
           type: "InternalError",
           message: `Invalid transaction handle: ${res.error.message}`,
         });
       }
-      const transaction = res.value;
+      const transaction = res._unsafeUnwrap();
       await transaction.delete(users).where(eq(users.id, userId as string));
 
-      return Result.ok(undefined);
+      return ok(undefined);
     } catch (error) {
-      return Result.err({
+      return err({
         type: "InternalError",
         message: `Failed to delete user: ${error instanceof Error ? error.message : String(error)}`,
       });
