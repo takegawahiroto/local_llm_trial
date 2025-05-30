@@ -13,18 +13,11 @@ const ErrCodes = AuthzDomainError.codes;
  * Drizzle implementation of UserRepository
  */
 export class DrizzleUserRepository implements UserRepository {
-  constructor(private readonly txContainer: TransactionAdapter<DrizzlePgTransaction>) {}
+  constructor(private readonly txAdapter: TransactionAdapter<DrizzlePgTransaction>) {}
 
-  async listUsers(tx: Tx): Promise<Result<UserId[], UserRepositoryError>> {
+  async listUsers(tx: Tx): Promise<UserId[]> {
     try {
-      const res = this.txContainer.toNative(tx);
-      if (res.isErr()) {
-        return err({
-          type: "InternalError",
-          message: `Invalid transaction handle: ${res.error.message}`,
-        });
-      }
-      const transaction = res.value;
+      const transaction = this.txAdapter.toNative(tx);
 
       const result = await transaction.select({ id: users.id }).from(users);
 
@@ -32,36 +25,22 @@ export class DrizzleUserRepository implements UserRepository {
       for (const row of result) {
         const userIdResult = UserId.fromString(row.id);
         if (userIdResult.isErr()) {
-          return err({
-            type: "InternalError",
-            message: `Invalid user ID in database: ${userIdResult.error.message}`,
-          });
+          throw new AuthzDomainError(`Invalid user ID in database: ${userIdResult.error.message}`, ErrCodes.DatabseError);
         }
         userIds.push(userIdResult.value);
       }
 
-      return ok(userIds);
+      return userIds;
     } catch (error) {
-      return err({
-        type: "InternalError",
-        message: `Failed to list users: ${error instanceof Error ? error.message : String(error)}`,
+      throw new AuthzDomainError("Failed to list users", ErrCodes.DatabseError, {
+        cause: error,
       });
     }
   }
 
-  async getUserById(
-    tx: Tx,
-    userId: UserId,
-  ): Promise<Result<UserModel | null, UserRepositoryError>> {
+  async getUserById(tx: Tx, userId: UserId): Promise<UserModel | null> {
     try {
-      const res = this.txContainer.toNative(tx);
-      if (res.isErr()) {
-        return err({
-          type: "InternalError",
-          message: `Invalid transaction handle: ${res.error.message}`,
-        });
-      }
-      const transaction = res.value;
+      const transaction = this.txAdapter.toNative(tx);
 
       const result = await transaction
         .select()
@@ -70,7 +49,7 @@ export class DrizzleUserRepository implements UserRepository {
         .limit(1);
 
       if (result.length === 0) {
-        return ok(null);
+        return null;
       }
 
       const row = result[0];
@@ -82,32 +61,21 @@ export class DrizzleUserRepository implements UserRepository {
       });
 
       if (userModelResult.isErr()) {
-        return err({
-          type: "InternalError",
-          message: `Invalid user data in database: ${userModelResult.error.message}`,
-        });
+        throw new AuthzDomainError(`Invalid user data in database: ${userModelResult.error.message}`, ErrCodes.DatabseError);
       }
 
-      return ok(userModelResult.value);
+      return userModelResult.value;
     } catch (error) {
-      return err({
-        type: "InternalError",
-        message: `Failed to get user by ID: ${error instanceof Error ? error.message : String(error)}`,
+      throw new AuthzDomainError("Failed to get user by ID", ErrCodes.DatabseError, {
+        cause: error,
       });
     }
   }
 
-  async saveUser(tx: Tx, user: UserModel): Promise<Result<UserModel, UserRepositoryError>> {
+  async saveUser(tx: Tx, user: UserModel): Promise<void> {
     try {
       const now = new Date();
-      const res = this.txContainer.toNative(tx);
-      if (res.isErr()) {
-        return err({
-          type: "InternalError",
-          message: `Invalid transaction handle: ${res.error.message}`,
-        });
-      }
-      const transaction = res._unsafeUnwrap();
+      const transaction = this.txAdapter.toNative(tx);
 
       await transaction
         .insert(users)
@@ -128,33 +96,20 @@ export class DrizzleUserRepository implements UserRepository {
             updatedAt: now,
           },
         });
-
-      return ok(user);
     } catch (error) {
-      return err({
-        type: "InternalError",
-        message: `Failed to save user: ${error instanceof Error ? error.message : String(error)}`,
+      throw new AuthzDomainError("Failed to save user", ErrCodes.DatabseError, {
+        cause: error,
       });
     }
   }
 
-  async deleteUser(tx: Tx, userId: UserId): Promise<Result<void, UserRepositoryError>> {
+  async deleteUser(tx: Tx, userId: UserId): Promise<void> {
     try {
-      const res = this.txContainer.toNative(tx);
-      if (res.isErr()) {
-        return err({
-          type: "InternalError",
-          message: `Invalid transaction handle: ${res.error.message}`,
-        });
-      }
-      const transaction = res._unsafeUnwrap();
+      const transaction = this.txAdapter.toNative(tx);
       await transaction.delete(users).where(eq(users.id, userId as string));
-
-      return ok(undefined);
     } catch (error) {
-      return err({
-        type: "InternalError",
-        message: `Failed to delete user: ${error instanceof Error ? error.message : String(error)}`,
+      throw new AuthzDomainError("Failed to delete user", ErrCodes.DatabseError, {
+        cause: error,
       });
     }
   }
