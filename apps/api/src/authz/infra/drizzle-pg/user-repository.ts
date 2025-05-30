@@ -23,11 +23,8 @@ export class DrizzleUserRepository implements UserRepository {
 
       const userIds: UserId[] = [];
       for (const row of result) {
-        const userIdResult = UserId.fromString(row.id);
-        if (userIdResult.isErr()) {
-          throw new AuthzDomainError(`Invalid user ID in database: ${userIdResult.error.message}`, ErrCodes.DatabseError);
-        }
-        userIds.push(userIdResult.value);
+        const userId = UserId.fromString(row.id);
+        userIds.push(userId);
       }
 
       return userIds;
@@ -53,18 +50,14 @@ export class DrizzleUserRepository implements UserRepository {
       }
 
       const row = result[0];
-      const userModelResult = UserModel.fromObject({
+      const userModel = UserModel.fromObject({
         id: row.id,
         name: row.name || undefined,
         roles: row.roles || ["default"],
         depertment: row.depertment || undefined,
       });
 
-      if (userModelResult.isErr()) {
-        throw new AuthzDomainError(`Invalid user data in database: ${userModelResult.error.message}`, ErrCodes.DatabseError);
-      }
-
-      return userModelResult.value;
+      return userModel;
     } catch (error) {
       throw new AuthzDomainError("Failed to get user by ID", ErrCodes.DatabseError, {
         cause: error,
