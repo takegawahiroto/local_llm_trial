@@ -1,5 +1,4 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { Result } from "../result";
 
 /**
  * トランザクションハンドル
@@ -66,14 +65,15 @@ export class TransactionAdapter<NativeTx = unknown> {
    * ハンドルからネイティブトランザクションを取得
    *
    * @param handle - 変換するTransactionHandle
-   * @returns ネイティブトランザクションまたはエラーを含むResult
+   * @returns ネイティブトランザクション
+   * @throws エラー - ハンドルが存在しない場合はErrorをスロー
    */
-  public toNative(handle: TransactionHandle): Result<NativeTx> {
+  public toNative(handle: TransactionHandle): NativeTx {
     const tx = this.txMap.get(handle);
-    if (!tx) {
-      return Result.err(new Error("TransactionHandle is not valid or has been disposed."));
+    if (tx === undefined) {
+      throw new Error("TransactionHandle does not exist or has expired");
     }
-    return Result.ok(tx);
+    return tx;
   }
 }
 

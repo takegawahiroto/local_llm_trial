@@ -1,4 +1,3 @@
-import { Result } from "../../shared/result";
 import type { TransactionManager } from "../../shared/transaction/types";
 import {
   type ResourcePermissionDefaultPolicy,
@@ -8,15 +7,11 @@ import {
   UserModel,
 } from "../domain/model";
 import type { PermissionRepository, UserRepository } from "../domain/repository";
+import { defineCustomError } from "../../shared/error";
 
-/**
- * 認可ユースケースエラー型
- */
-export type AuthzUserCaseError =
-  /** 入力データの検証エラー（不正な形式、必須フィールドの欠如等） */
-  | { type: "InvalidInput"; message: string }
-  /** リポジトリ層でのデータアクセスエラー（データベース接続エラー等） */
-  | { type: "RepositoryError"; message: string };
+export const AuthzUseCaseError = defineCustomError("AuthzUseCaseError", {
+  UserNotFound: true,
+} as const);
 
 /**
  * リソースアクセス権限
@@ -61,17 +56,19 @@ export interface AuthorizationUseCase {
   /**
    * 全ユーザーのIDリストを取得
    *
-   * @returns ユーザーIDの配列またはエラーを含むPromise<Result>
+   * @returns ユーザーIDの配列
    */
-  listUsers: () => Promise<Result<UserId[], AuthzUserCaseError>>;
+  listUsers: () => Promise<UserId[]>;
 
   /**
    * 指定されたIDのユーザー情報を取得
    *
+   * ユーザーが存在しない場合はnullを返す。
+   *
    * @param userId - 取得するユーザーのID
-   * @returns UserProfileまたはnull、またはエラーを含むPromise<Result>
+   * @returns UserProfileまたはnull
    */
-  getUser: (userId: UserId) => Promise<Result<UserProfile | null, AuthzUserCaseError>>;
+  getUser: (userId: UserId) => Promise<UserProfile | null>;
 
   /**
    * 指定されたIDのユーザーを削除
@@ -79,7 +76,7 @@ export interface AuthorizationUseCase {
    * @param userId - 削除するユーザーのID
    * @returns 削除成功時はundefined、エラー時はエラーを含むPromise<Result>
    */
-  deleteUser: (userId: UserId) => Promise<Result<undefined, AuthzUserCaseError>>;
+  deleteUser: (userId: UserId) => Promise<void>;
 
   /**
    * 新しいユーザーを作成
@@ -87,7 +84,7 @@ export interface AuthorizationUseCase {
    * @param profile - 作成するユーザーのプロファイル情報（IDは自動生成）
    * @returns 作成されたユーザーのIDまたはエラーを含むPromise<Result>
    */
-  createUser: (profile: Omit<UserProfile, "id">) => Promise<Result<UserId, AuthzUserCaseError>>;
+  createUser: (profile: Omit<UserProfile, "id">) => Promise<UserId>;
 
   /**
    * 既存ユーザーの情報を更新
@@ -95,19 +92,19 @@ export interface AuthorizationUseCase {
    * @param profile - 更新するユーザーのプロファイル情報
    * @returns 更新成功時はundefined、エラー時はエラーを含むPromise<Result>
    */
-  updateUser: (profile: UserProfile) => Promise<Result<undefined, AuthzUserCaseError>>;
+  updateUser: (profile: UserProfile) => Promise<void>;
 
   /**
    * 指定されたリソースに対するユーザーのアクセス権限を確認
    *
    * @param userId - 権限を確認するユーザーのID
    * @param resources - 権限を確認するリソースのマップ（キー: リソース識別子、値: Resource）
-   * @returns リソース識別子をキーとしたアクセス権限マップまたはエラーを含むPromise<Result>
+   * @returns リソース識別子をキーとしたアクセス権限マップ
    */
   canAccess(
     userId: UserId,
     resources: Record<string, Resource>,
-  ): Promise<Result<Record<string, ResourceAccess>, AuthzUserCaseError>>;
+  ): Promise<Record<string, ResourceAccess>>;
 
   /**
    * ユーザーのリソース権限を更新
@@ -115,13 +112,13 @@ export interface AuthorizationUseCase {
    * @param userId - 権限を更新するユーザーのID
    * @param resource - 権限を更新するリソース
    * @param access - 更新する権限設定（部分的な更新が可能）
-   * @returns 更新成功時はundefined、エラー時はエラーを含むPromise<Result>
+   * @returns 更新成功時はundefined
    */
   updatePermission: (
     userId: UserId,
     resource: Resource,
     access: Partial<ResourceAccess>,
-  ) => Promise<Result<undefined, AuthzUserCaseError>>;
+  ) => Promise<void>;
 }
 
 /**
@@ -160,112 +157,50 @@ export class AuthorizationUseCaseImpl implements AuthorizationUseCase {
     this.defaultPermissionPolicy = defaultPermissionPolicy;
   }
 
-  async listUsers(): Promise<Result<UserId[], AuthzUserCaseError>> {
+  async listUsers(): Promise<UserId[]> {
     return this.transactionManager.executeInTx(async (tx) => {
-      const users = await this.userRepo.listUsers(tx);
-      if (users.success === false) {
-        return Result.err({
-          type: "RepositoryError",
-          message: users.error.message,
-        });
-      }
-      return Result.ok(users.value);
+      return await this.userRepo.listUsers(tx);
     });
   }
 
-  async getUser(
-    userId: UserId,
-  ): Promise<
-    Result<{ id: UserId; name?: string; depertment?: string } | null, AuthzUserCaseError>
-  > {
+  async getUser(userId: UserId): Promise<UserProfile | null> {
     const user = await this.transactionManager.executeInTx(async (tx) => {
       return this.userRepo.getUserById(tx, userId);
     });
-
-    if (user.success === false) {
-      return Result.err({
-        type: "RepositoryError",
-        message: user.error.message,
-      });
-    }
-
-    if (!user.value) {
-      return Result.ok(null);
-    }
-
-    return Result.ok({
-      id: user.value.id,
-      name: user.value.name,
-      depertment: user.value.depertment,
-    });
+    return user;
   }
 
-  async createUser(
-    userProfile: Omit<UserProfile, "id">,
-  ): Promise<Result<UserId, AuthzUserCaseError>> {
+  async createUser(userProfile: Omit<UserProfile, "id">): Promise<UserId> {
     const user = UserModel.create(userProfile);
-    if (user.success === false) {
-      return Result.err({ type: "InvalidInput", message: user.error.message });
-    }
 
-    const result = await this.transactionManager.executeInTx(async (tx) => {
-      return this.userRepo.saveUser(tx, user.value);
+    await this.transactionManager.executeInTx(async (tx) => {
+      return this.userRepo.saveUser(tx, user);
     });
 
-    if (result.success === false) {
-      return Result.err({
-        type: "RepositoryError",
-        message: result.error.message,
-      });
-    }
-    return Result.ok(result.value.id);
+    return user.id;
   }
 
-  async updateUser(userProfile: UserProfile): Promise<Result<undefined, AuthzUserCaseError>> {
+  async updateUser(userProfile: UserProfile): Promise<void> {
     const user = UserModel.fromObject(userProfile);
-    if (user.success === false) {
-      return Result.err({ type: "InvalidInput", message: user.error.message });
-    }
 
-    const result = await this.transactionManager.executeInTx(async (tx) => {
-      return this.userRepo.saveUser(tx, user.value);
+    return await this.transactionManager.executeInTx(async (tx) => {
+      return this.userRepo.saveUser(tx, user);
     });
-    if (result.success === false) {
-      return Result.err({
-        type: "RepositoryError",
-        message: result.error.message,
-      });
-    }
-    return Result.ok(undefined);
   }
 
-  async deleteUser(userId: UserId): Promise<Result<undefined, AuthzUserCaseError>> {
-    const result = await this.transactionManager.executeInTx(async (tx) => {
+  async deleteUser(userId: UserId): Promise<void> {
+    return await this.transactionManager.executeInTx(async (tx) => {
       return this.userRepo.deleteUser(tx, userId);
     });
-    if (result.success === false) {
-      return Result.err({
-        type: "RepositoryError",
-        message: result.error.message,
-      });
-    }
-    return Result.ok(undefined);
   }
 
   async canAccess(
     userId: UserId,
     resources: Record<string, Resource>,
-  ): Promise<Result<Record<string, ResourceAccess>, AuthzUserCaseError>> {
+  ): Promise<Record<string, ResourceAccess>> {
     const resourceModels: Record<string, ResourceModel> = {};
     for (const [key, res] of Object.entries(resources)) {
-      const resourceModel = ResourceModel.fromObject(res);
-      if (resourceModel.success === false) {
-        return Result.err({
-          type: "InvalidInput",
-          message: `Invalid resource data for ${key}: ${resourceModel.error.message}`,
-        });
-      }
-      resourceModels[key] = resourceModel.value;
+      resourceModels[key] = ResourceModel.fromObject(res);
     }
 
     const { user, permissions } = await this.transactionManager.executeInTx(async (tx) => {
@@ -274,81 +209,41 @@ export class AuthorizationUseCaseImpl implements AuthorizationUseCase {
       return { user, permissions };
     });
 
-    if (permissions.success === false) {
-      return Result.err({
-        type: "RepositoryError",
-        message: permissions.error.message,
-      });
-    }
-    if (user.success === false) {
-      return Result.err({
-        type: "RepositoryError",
-        message: user.error.message,
-      });
-    }
-    if (!user.value) {
-      return Result.err({
-        type: "InvalidInput",
-        message: `User with ID ${userId} does not exist.`,
-      });
+    if (user === null) {
+      throw new AuthzUseCaseError(`User with ID ${userId} not found`, "UserNotFound");
     }
 
     const accesses: Record<string, ResourceAccess> = {};
     for (const [key, res] of Object.entries(resourceModels)) {
-      const permission = permissions.value ? permissions.value[key] : null;
+      const permission = permissions ? permissions[key] : null;
       accesses[key] = ResourcePermissionModel.canAccess(
-        user.value,
+        user,
         res,
         permission,
         this.defaultPermissionPolicy,
       );
     }
-    return Result.ok(accesses);
+    return accesses;
   }
 
   async updatePermission(
     userId: UserId,
     resource: Resource,
     access: { canRead?: boolean; canWrite?: boolean },
-  ): Promise<Result<undefined, AuthzUserCaseError>> {
+  ): Promise<void> {
     const resourceModel = ResourceModel.fromObject(resource);
-    if (resourceModel.success === false) {
-      return Result.err({
-        type: "InvalidInput",
-        message: `Invalid resource data: ${resourceModel.error.message}`,
-      });
-    }
 
     return this.transactionManager.executeInTx(async (tx) => {
       const permissions = await this.permissionRepo.getPermissions(tx, userId, {
-        [resource.id]: resourceModel.value,
+        [resource.id]: resourceModel,
       });
-      if (permissions.success === false) {
-        return Result.err({
-          type: "RepositoryError",
-          message: permissions.error.message,
-        });
-      }
 
       const updatedPermission = ResourcePermissionModel.update(
-        permissions.value ? permissions.value[resource.id] : null,
+        permissions ? permissions[resource.id] : null,
         access,
       );
-      if (updatedPermission.success === false) {
-        return Result.err({
-          type: "InvalidInput",
-          message: updatedPermission.error.message,
-        });
-      }
 
-      const result = await this.permissionRepo.savePermission(tx, updatedPermission.value);
-      if (result.success === false) {
-        return Result.err({
-          type: "RepositoryError",
-          message: result.error.message,
-        });
-      }
-      return Result.ok(undefined);
+      return await this.permissionRepo.savePermission(tx, updatedPermission);
     });
   }
 }

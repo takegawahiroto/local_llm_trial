@@ -78,28 +78,29 @@ async function testBasicUserOperations(useCase: Authz.UseCase) {
     roles: ["admin"],
   });
 
-  if (!user1Result.success || !user2Result.success || !user3Result.success) {
+  if (user1Result.isErr() || user2Result.isErr() || user3Result.isErr()) {
     console.error("❌ Failed to create users");
     return null;
   }
 
-  const user1Id = user1Result.value;
-  const user2Id = user2Result.value;
-  const user3Id = user3Result.value;
+  const user1Id = user1Result._unsafeUnwrap();
+  const user2Id = user2Result._unsafeUnwrap();
+  const user3Id = user3Result._unsafeUnwrap();
 
   console.log(`✅ Created users: ${user1Id}, ${user2Id}, ${user3Id}`);
 
   // List users
   const usersResult = await useCase.listUsers();
-  if (usersResult.success) {
-    console.log(`✅ Listed ${usersResult.value.length} users`);
+  if (usersResult.isOk()) {
+    console.log(`✅ Listed ${usersResult._unsafeUnwrap().length} users`);
   }
 
   // Get user details
   const userDetailsResult = await useCase.getUser(user1Id);
-  if (userDetailsResult.success && userDetailsResult.value) {
+  if (userDetailsResult.isOk() && userDetailsResult._unsafeUnwrap()) {
+    const userDetails = userDetailsResult._unsafeUnwrap();
     console.log(
-      `✅ User details: ${userDetailsResult.value.name} (${userDetailsResult.value.depertment})`,
+      `✅ User details: ${userDetails.name} (${userDetails.depertment})`,
     );
   }
 
@@ -129,9 +130,9 @@ async function testResourceAccess(
   // Test default access for user1
   console.log("\n🔍 Testing default access for Alice...");
   const user1AccessResult = await useCase.canAccess(userIds.user1Id, resources);
-  if (user1AccessResult.success) {
+  if (user1AccessResult.isOk()) {
     console.log("Alice's default access:");
-    for (const [key, access] of Object.entries(user1AccessResult.value)) {
+    for (const [key, access] of Object.entries(user1AccessResult._unsafeUnwrap())) {
       console.log(`  ${key}: read=${access.canRead}, write=${access.canWrite}`);
     }
   }
@@ -139,9 +140,9 @@ async function testResourceAccess(
   // test user3 (Charlie) access - should have admin permissions
   console.log("\n👤 Testing admin access for Charlie...");
   const user3AccessResult = await useCase.canAccess(userIds.user3Id, resources);
-  if (user3AccessResult.success) {
+  if (user3AccessResult.isOk()) {
     console.log("Charlie's access:");
-    for (const [key, access] of Object.entries(user3AccessResult.value)) {
+    for (const [key, access] of Object.entries(user3AccessResult._unsafeUnwrap())) {
       console.log(`  ${key}: read=${access.canRead}, write=${access.canWrite}`);
     }
   }
@@ -151,15 +152,15 @@ async function testResourceAccess(
   const grantResult = await useCase.updatePermission(userIds.user1Id, resources.doc1, {
     canWrite: true,
   });
-  if (grantResult.success) {
+  if (grantResult.isOk()) {
     console.log("✅ Write access granted");
 
     // Check access again
     const updatedAccessResult = await useCase.canAccess(userIds.user1Id, {
       doc1: resources.doc1,
     });
-    if (updatedAccessResult.success) {
-      const access = updatedAccessResult.value.doc1;
+    if (updatedAccessResult.isOk()) {
+      const access = updatedAccessResult._unsafeUnwrap().doc1;
       console.log(
         `Alice's updated access to doc-1: read=${access.canRead}, write=${access.canWrite}`,
       );
@@ -169,9 +170,9 @@ async function testResourceAccess(
   // Test user2 (Bob) access - should have default permissions only
   console.log("\n👤 Testing default access for Bob...");
   const user2AccessResult = await useCase.canAccess(userIds.user2Id, resources);
-  if (user2AccessResult.success) {
+  if (user2AccessResult.isOk()) {
     console.log("Bob's default access:");
-    for (const [key, access] of Object.entries(user2AccessResult.value)) {
+    for (const [key, access] of Object.entries(user2AccessResult._unsafeUnwrap())) {
       console.log(`  ${key}: read=${access.canRead}, write=${access.canWrite}`);
     }
   }
@@ -190,13 +191,14 @@ async function testUserManagement(
     name: "Alice Johnson",
     depertment: "Senior Engineering",
   });
-  if (updateResult.success) {
+  if (updateResult.isOk()) {
     console.log("✅ User updated");
 
     const updatedUserResult = await useCase.getUser(userIds.user1Id);
-    if (updatedUserResult.success && updatedUserResult.value) {
+    if (updatedUserResult.isOk() && updatedUserResult._unsafeUnwrap()) {
+      const updatedUser = updatedUserResult._unsafeUnwrap();
       console.log(
-        `Updated user: ${updatedUserResult.value.name} (${updatedUserResult.value.depertment})`,
+        `Updated user: ${updatedUser.name} (${updatedUser.depertment})`,
       );
     }
   }
@@ -204,19 +206,19 @@ async function testUserManagement(
   // Delete user
   console.log("\nDeleting Bob...");
   const deleteResult = await useCase.deleteUser(userIds.user2Id);
-  if (deleteResult.success) {
+  if (deleteResult.isOk()) {
     console.log("✅ User deleted");
 
     const deletedUserResult = await useCase.getUser(userIds.user2Id);
-    if (deletedUserResult.success && !deletedUserResult.value) {
+    if (deletedUserResult.isOk() && !deletedUserResult._unsafeUnwrap()) {
       console.log("✅ Confirmed user no longer exists");
     }
   }
 
   // List remaining users
   const remainingUsersResult = await useCase.listUsers();
-  if (remainingUsersResult.success) {
-    console.log(`✅ Remaining users: ${remainingUsersResult.value.length}`);
+  if (remainingUsersResult.isOk()) {
+    console.log(`✅ Remaining users: ${remainingUsersResult._unsafeUnwrap().length}`);
   }
 }
 

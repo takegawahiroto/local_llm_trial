@@ -1,36 +1,28 @@
 import { and, eq, inArray } from "drizzle-orm";
 
-import { Result, type DrizzlePgTransaction } from "../../../shared";
-import { resourcePermissions } from "./schema";
+import type { DrizzlePgTransaction, TransactionAdapter, Tx } from "../../../shared";
 import { type ResourceModel, ResourcePermissionModel, type UserId } from "../../domain/model";
-import type { PermissionRepository, PermissionRepositoryError } from "../../domain/repository";
-import type { TransactionAdapter, Tx } from "../../../shared/transaction/types";
+import type { PermissionRepository } from "../../domain/repository";
+import { AuthzDomainError } from "../../domain/error";
+
+import { resourcePermissions } from "./schema";
+
+const ErrCodes = AuthzDomainError.codes;
 
 /**
  * Drizzle implementation of PermissionRepository
  */
 export class DrizzlePermissionRepository implements PermissionRepository {
-  constructor(private readonly txContainer: TransactionAdapter<DrizzlePgTransaction>) {}
+  constructor(private readonly txAdapter: TransactionAdapter<DrizzlePgTransaction>) {}
 
   async getPermissions(
     tx: Tx,
     userId: UserId,
     resource: Record<string, ResourceModel>,
-  ): Promise<Result<Record<string, ResourcePermissionModel> | null, PermissionRepositoryError>> {
+  ): Promise<Record<string, ResourcePermissionModel | null>> {
     try {
       const resourceIds = Object.values(resource).map((r) => r.id);
-
-      if (resourceIds.length === 0) {
-        return Result.ok(null);
-      }
-      const res = this.txContainer.toNative(tx);
-      if (!res.success) {
-        return Result.err({
-          type: "InternalError",
-          message: `Invalid transaction handle: ${res.error.message}`,
-        });
-      }
-      const transaction = res.value;
+      const transaction = this.txAdapter.toNative(tx);
 
       // Get permissions for the user and resources
       const result = await transaction
@@ -53,49 +45,29 @@ export class DrizzlePermissionRepository implements PermissionRepository {
 
         if (resourceKey) {
           const resourceModel = resource[resourceKey];
-          const permissionResult = ResourcePermissionModel.create({
+          permissions[resourceKey] = ResourcePermissionModel.fromObject({
             userId: userId,
             resource: resourceModel,
             canRead: row.canRead || undefined,
             canWrite: row.canWrite || undefined,
           });
-
-          if (!permissionResult.success) {
-            return Result.err({
-              type: "InternalError",
-              message: `Invalid permission data in database: ${permissionResult.error.message}`,
-            });
-          }
-
-          permissions[resourceKey] = permissionResult.value;
         }
       }
 
-      return Result.ok(Object.keys(permissions).length > 0 ? permissions : null);
+      return permissions;
     } catch (error) {
-      return Result.err({
-        type: "InternalError",
-        message: `Failed to get permissions: ${error instanceof Error ? error.message : String(error)}`,
+      throw new AuthzDomainError("Failed to get permissions", ErrCodes.DatabseError, {
+        cause: error,
       });
     }
   }
 
-  async savePermission(
-    tx: Tx,
-    permission: ResourcePermissionModel,
-  ): Promise<Result<ResourcePermissionModel, PermissionRepositoryError>> {
+  async savePermission(tx: Tx, permission: ResourcePermissionModel): Promise<void> {
     try {
       const now = new Date();
       const permissionId = crypto.randomUUID();
 
-      const res = this.txContainer.toNative(tx);
-      if (!res.success) {
-        return Result.err({
-          type: "InternalError",
-          message: `Invalid transaction handle: ${res.error.message}`,
-        });
-      }
-      const transaction = res.value;
+      const transaction = this.txAdapter.toNative(tx);
 
       // Save permission directly without needing resources table
       await transaction
@@ -118,12 +90,9 @@ export class DrizzlePermissionRepository implements PermissionRepository {
             updatedAt: now,
           },
         });
-
-      return Result.ok(permission);
     } catch (error) {
-      return Result.err({
-        type: "InternalError",
-        message: `Failed to save permission: ${error instanceof Error ? error.message : String(error)}`,
+      throw new AuthzDomainError("Failed to save permission", ErrCodes.DatabseError, {
+        cause: error,
       });
     }
   }

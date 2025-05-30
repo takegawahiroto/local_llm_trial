@@ -1,25 +1,20 @@
 import { z } from "zod";
-import { Result } from "../../shared";
+
+import { AuthzDomainError } from "./error";
+
+const ErrCodes = AuthzDomainError.codes;
 
 /**
  * ユーザーID値オブジェクト
  */
 export type UserId = z.infer<typeof userIdSchema>;
 
-/**
- * UserIDブランド型用のユニークシンボル宣言
- */
 declare const userIdBrand: unique symbol;
 
-/**
- * UserIDのスキーマ定義（ブランド型）
- */
 const userIdSchema = z.string().min(1, "User ID cannot be empty").brand<typeof userIdBrand>();
 
 /**
  * UserId値オブジェクトに関する操作とユーティリティ
- *
- * UserIdインスタンスの作成と検証のためのファクトリメソッドを提供します。
  */
 export const UserId = {
   /**
@@ -28,48 +23,27 @@ export const UserId = {
    * @param id - UserIdに変換する文字列
    * @returns 有効なUserIdまたはエラーを含むResult
    */
-  fromString: (id: string): Result<UserId> => {
+  fromString: (id: string): UserId => {
     const validation = userIdSchema.safeParse(id);
     if (!validation.success) {
-      return Result.err(new Error(`Invalid User ID: ${validation.error.message}`));
+      throw new AuthzDomainError(validation.error.message, ErrCodes.ModelValidationError);
     }
-    return Result.ok(validation.data);
+    return validation.data;
   },
 };
 
 /**
  * ユーザーモデル
- *
- * システム内のユーザーエンティティを表す不変のプロパティを持つオブジェクト。
- * ユーザーの識別情報、名前、部署情報を含みます。
  */
 export type UserModel = Readonly<z.infer<typeof userModelSchema>>;
 
 /**
  * UserModel作成用の入力型
- *
- * バリデーションとブランド化前の生データを表します。
- * 外部データソースからUserModelインスタンスを作成する際に使用されます。
  */
 export type UserModelInput = z.input<typeof userModelSchema>;
 
-/**
- * UserModelブランド型用のユニークシンボル宣言
- *
- * 型システムレベルでUserModelインスタンスを通常のオブジェクトと
- * 区別することを保証します。
- */
 declare const userModelBrand: unique symbol;
 
-/**
- * UserModelのスキーマ定義
- *
- * ユーザーデータの構造とバリデーションルールを定義：
- * - id: 必須のUserId（ブランド型文字列）
- * - roles: オプションの文字列配列（デフォルトは["default"]）
- * - name: オプションの文字列（最小長1文字）
- * - depertment: オプションの文字列（最小長1文字）※互換性のためタイポを保持
- */
 const userModelSchema = z
   .object({
     id: userIdSchema,
@@ -92,12 +66,12 @@ export const UserModel = {
    * @param input - ユーザーデータを含む入力オブジェクト
    * @returns 有効なUserModelまたはエラーを含むResult
    */
-  fromObject: (input: UserModelInput): Result<UserModel> => {
+  fromObject: (input: UserModelInput): UserModel => {
     const validation = userModelSchema.safeParse(input);
     if (!validation.success) {
-      return Result.err(new Error(`Invalid user data: ${validation.error.message}`));
+      throw new AuthzDomainError(validation.error.message, ErrCodes.ModelValidationError);
     }
-    return Result.ok(validation.data);
+    return validation.data;
   },
 
   /**
@@ -106,30 +80,9 @@ export const UserModel = {
    * @param input - ID以外のユーザーデータ（IDは自動生成される）
    * @returns 生成されたIDを持つ新しいUserModelまたはエラーを含むResult
    */
-  create: (input: Omit<UserModelInput, "id">): Result<UserModel> => {
+  create: (input: Omit<UserModelInput, "id">): UserModel => {
     const userData = { ...input, id: crypto.randomUUID() };
     return UserModel.fromObject(userData);
-  },
-
-  /**
-   * 既存のUserModelを新しいデータで更新
-   *
-   * 元のIDを保持しながら更新されたフィールドで新しいUserModelインスタンスを作成します。
-   * 変更を追跡するためにupdatedAtタイムスタンプを追加します。
-   *
-   * @param user - 更新対象の既存UserModel
-   * @param updates - 更新するフィールドの部分的なデータ
-   * @returns 更新されたUserModelまたはエラーを含むResult
-   */
-  update: (user: UserModel, updates: Partial<Omit<UserModel, "id">>): Result<UserModel> => {
-    const updatedUser = { ...user, ...updates, updatedAt: new Date() };
-    const validation = userModelSchema.safeParse(updatedUser);
-
-    if (!validation.success) {
-      return Result.err(new Error(`Updated user data is invalid: ${validation.error.message}`));
-    }
-
-    return Result.ok(validation.data as UserModel);
   },
 };
 
@@ -143,26 +96,11 @@ export type ResourceModel = Readonly<z.infer<typeof resourceSchema>>;
 
 /**
  * ResourceModel作成用の入力型
- *
- * バリデーションとブランド化前のリソースデータを表します。
  */
 export type ResourceModelInput = z.input<typeof resourceSchema>;
 
-/**
- * ResourceModelブランド型用のユニークシンボル宣言
- *
- * 型システムレベルでResourceModelインスタンスを通常のオブジェクトと
- * 区別することを保証します。
- */
 declare const resourceBrand: unique symbol;
 
-/**
- * リソースのスキーマ定義
- *
- * リソースデータの構造とバリデーションルールを定義：
- * - type: 必須のリソースタイプ文字列（最小長1文字）
- * - id: 必須のリソースID文字列（最小長1文字）
- */
 const resourceSchema = z
   .object({
     type: z.string().min(1, "Resource type is required"),
@@ -172,8 +110,6 @@ const resourceSchema = z
 
 /**
  * ResourceModelに関する操作とユーティリティ
- *
- * ResourceModelインスタンスの作成とバリデーション機能を提供します。
  */
 export const ResourceModel = {
   /**
@@ -182,32 +118,17 @@ export const ResourceModel = {
    * @param input - リソースデータを含む入力オブジェクト
    * @returns 有効なResourceModelまたはエラーを含むResult
    */
-  fromObject: (input: ResourceModelInput): Result<ResourceModel> => {
+  fromObject: (input: ResourceModelInput): ResourceModel => {
     const validation = resourceSchema.safeParse(input);
     if (!validation.success) {
-      return Result.err(new Error(`Invalid resource data: ${validation.error.message}`));
+      throw new AuthzDomainError(validation.error.message, ErrCodes.ModelValidationError);
     }
-    return Result.ok(validation.data);
+    return validation.data;
   },
 };
 
-/**
- * ResourcePermissionModelブランド型用のユニークシンボル宣言
- *
- * 型システムレベルでResourcePermissionModelインスタンスを通常のオブジェクトと
- * 区別することを保証します。
- */
 declare const resourcePermissionBrand: unique symbol;
 
-/**
- * リソース権限のスキーマ定義
- *
- * リソース権限データの構造とバリデーションルールを定義：
- * - userId: 必須のUserId（権限を持つユーザー）
- * - resource: 必須のResourceModel（権限の対象リソース）
- * - canRead: オプションの読み取り権限フラグ
- * - canWrite: オプションの書き込み権限フラグ
- */
 const resourcePermissionSchema = z
   .object({
     userId: userIdSchema,
@@ -219,16 +140,11 @@ const resourcePermissionSchema = z
 
 /**
  * リソース権限モデル
- *
- * ユーザーの特定リソースに対する権限を表す不変のオブジェクト。
- * 読み取りと書き込み権限の設定を含みます。
  */
 export type ResourcePermissionModel = Readonly<z.infer<typeof resourcePermissionSchema>>;
 
 /**
  * ResourcePermissionModel作成用の入力型
- *
- * バリデーションとブランド化前のリソース権限データを表します。
  */
 export type ResourcePermissionModelInput = z.input<typeof resourcePermissionSchema>;
 
@@ -252,8 +168,6 @@ export type ResourcePermissionDefaultPolicy = (
 
 /**
  * ResourcePermissionModelに関する操作とユーティリティ
- *
- * リソース権限の作成、更新、アクセス制御判定の機能を提供します。
  */
 export const ResourcePermissionModel = {
   /**
@@ -262,12 +176,12 @@ export const ResourcePermissionModel = {
    * @param input - リソース権限データを含む入力オブジェクト
    * @returns 有効なResourcePermissionModelまたはエラーを含むResult
    */
-  create: (input: ResourcePermissionModelInput): Result<ResourcePermissionModel> => {
+  fromObject: (input: ResourcePermissionModelInput): ResourcePermissionModel => {
     const validation = resourcePermissionSchema.safeParse(input);
     if (!validation.success) {
-      return Result.err(new Error(`Invalid resource permission data: ${validation.error.message}`));
+      throw new AuthzDomainError(validation.error.message, ErrCodes.ModelValidationError);
     }
-    return Result.ok(validation.data);
+    return validation.data;
   },
 
   /**
@@ -282,17 +196,15 @@ export const ResourcePermissionModel = {
   update: (
     permission: ResourcePermissionModel | null,
     updates: Partial<Pick<ResourcePermissionModel, "canRead" | "canWrite">>,
-  ): Result<ResourcePermissionModel> => {
+  ): ResourcePermissionModel => {
     const updatedPermission = { ...permission, ...updates };
     const validation = resourcePermissionSchema.safeParse(updatedPermission);
 
     if (!validation.success) {
-      return Result.err(
-        new Error(`Updated resource permission data is invalid: ${validation.error.message}`),
-      );
+      throw new AuthzDomainError(validation.error.message, ErrCodes.ModelValidationError);
     }
 
-    return Result.ok(validation.data as ResourcePermissionModel);
+    return validation.data;
   },
 
   /**

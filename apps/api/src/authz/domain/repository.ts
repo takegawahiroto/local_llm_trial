@@ -1,14 +1,5 @@
-import type { Result, Tx } from "../../shared";
+import type { Tx } from "../../shared";
 import type { UserId, UserModel, ResourcePermissionModel, ResourceModel } from "./model";
-
-/**
- * ユーザーリポジトリエラー型
- *
- * ユーザーリポジトリ操作で発生する可能性のあるエラーの種類を定義します。
- * 現在は内部エラーのみをサポートしていますが、将来的に他のエラー型を
- * 追加することができます。
- */
-export type UserRepositoryError = { type: "InternalError"; message: string };
 
 /**
  * ユーザーリポジトリインターフェース
@@ -18,13 +9,11 @@ export interface UserRepository {
    * 全ユーザーのIDリストを取得
    *
    * システムに登録されているすべてのユーザーのIDを取得します。
-   * 大量のユーザーが存在する場合は、ページネーションの実装を
-   * 検討する必要があります。
    *
-   * @returns ユーザーIDの配列またはエラーを含むPromise<Result>
+   * @returns ユーザーIDの配列
    *
    */
-  listUsers: (tx: Tx) => Promise<Result<UserId[], UserRepositoryError>>;
+  listUsers: (tx: Tx) => Promise<UserId[]>;
 
   /**
    * 指定されたIDのユーザーを取得
@@ -33,10 +22,10 @@ export interface UserRepository {
    * 指定されたIDのユーザーが存在しない場合はnullを返します。
    *
    * @param userId - 取得するユーザーのID
-   * @returns UserModelまたはnull、またはエラーを含むPromise<Result>
+   * @returns UserModelまたはnull
    *
    */
-  getUserById: (tx: Tx, userId: UserId) => Promise<Result<UserModel | null, UserRepositoryError>>;
+  getUserById: (tx: Tx, userId: UserId) => Promise<UserModel | null>;
 
   /**
    * ユーザーを保存（作成または更新）
@@ -44,11 +33,11 @@ export interface UserRepository {
    * 新しいユーザーの作成または既存ユーザーの更新を行います。
    * ユーザーモデルのIDが既存の場合は更新、新規の場合は作成されます。
    *
-   * @param user - 保存するユーザーモデル
-   * @returns 保存されたUserModelまたはエラーを含むPromise<Result>
+   * @param userId - 保存するユーザーモデル
+   * @returns 保存されたUserModel
    *
    */
-  saveUser: (tx: Tx, user: UserModel) => Promise<Result<UserModel, UserRepositoryError>>;
+  saveUser: (tx: Tx, user: UserModel) => Promise<void>;
 
   /**
    * 指定されたIDのユーザーを削除
@@ -57,19 +46,11 @@ export interface UserRepository {
    * 削除されたユーザーに関連する権限やデータも適切に処理される必要があります。
    *
    * @param userId - 削除するユーザーのID
-   * @returns 削除成功時はvoid、エラー時はエラーを含むPromise<Result>
+   * @returns 削除成功時はvoid
    *
    */
-  deleteUser: (tx: Tx, userId: UserId) => Promise<Result<void, UserRepositoryError>>;
+  deleteUser: (tx: Tx, userId: UserId) => Promise<void>;
 }
-
-/**
- * 権限リポジトリエラー型
- */
-export type PermissionRepositoryError = {
-  type: "InternalError";
-  message: string;
-};
 
 /**
  * 権限リポジトリインターフェース
@@ -83,14 +64,14 @@ export interface PermissionRepository {
    *
    * @param userId - 権限を取得するユーザーのID
    * @param resource - 権限を確認するリソースのマップ（キー: リソース識別子、値: ResourceModel）
-   * @returns リソース識別子をキーとした権限マップまたはnull、またはエラーを含むPromise<Result>
+   * @returns リソース識別子をキーとした権限マップ
    *
    */
   getPermissions: (
     tx: Tx,
     userId: UserId,
     resource: Record<string, ResourceModel>,
-  ) => Promise<Result<Record<string, ResourcePermissionModel> | null, PermissionRepositoryError>>;
+  ) => Promise<Record<string, ResourcePermissionModel | null>>;
 
   /**
    * 権限を保存（作成または更新）
@@ -100,11 +81,8 @@ export interface PermissionRepository {
    * 新規の場合は作成されます。
    *
    * @param permission - 保存する権限モデル
-   * @returns 保存されたResourcePermissionModelまたはエラーを含むPromise<Result>
+   * @returns 保存されたResourcePermissionModel
    *
    */
-  savePermission: (
-    tx: Tx,
-    permission: ResourcePermissionModel,
-  ) => Promise<Result<ResourcePermissionModel, PermissionRepositoryError>>;
+  savePermission: (tx: Tx, permission: ResourcePermissionModel) => Promise<void>;
 }
