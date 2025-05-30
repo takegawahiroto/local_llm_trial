@@ -13,7 +13,7 @@ import { drizzle } from "drizzle-orm/pglite";
  * Admin resources: no access by default
  */
 const defaultPermissionPolicy: Authz.ResourcePermissionDefaultPolicy = (user, resource) => {
-  if (user.roles.includes("admin")) {
+  if (user.roles?.includes("admin")) {
     return { canRead: true, canWrite: true };
   }
 
@@ -65,46 +65,42 @@ ALTER TABLE "resource_permissions" ADD CONSTRAINT "resource_permissions_user_id_
 async function testBasicUserOperations(useCase: Authz.UseCase) {
   console.log("\n📝 Testing basic user operations...");
 
-  // Create users
-  console.log("Creating users...");
-  const user1Result = await useCase.createUser({
-    name: "Alice Johnson",
-    depertment: "Engineering",
-  });
-  const user2Result = await useCase.createUser({ name: "Bob Smith", depertment: "Marketing" });
-  const user3Result = await useCase.createUser({
-    name: "Charlie Brown",
-    depertment: "Information Technology",
-    roles: ["admin"],
-  });
+  try {
+    // Create users
+    console.log("Creating users...");
+    const user1Id = await useCase.createUser({
+      name: "Alice Johnson",
+      depertment: "Engineering",
+    });
+    const user2Id = await useCase.createUser({ 
+      name: "Bob Smith", 
+      depertment: "Marketing" 
+    });
+    const user3Id = await useCase.createUser({
+      name: "Charlie Brown",
+      depertment: "Information Technology",
+      roles: ["admin"],
+    });
 
-  if (user1Result.isErr() || user2Result.isErr() || user3Result.isErr()) {
-    console.error("❌ Failed to create users");
+    console.log(`✅ Created users: ${user1Id}, ${user2Id}, ${user3Id}`);
+
+    // List users
+    const users = await useCase.listUsers();
+    console.log(`✅ Listed ${users.length} users`);
+
+    // Get user details
+    const userDetails = await useCase.getUser(user1Id);
+    if (userDetails) {
+      console.log(
+        `✅ User details: ${userDetails.name} (${userDetails.depertment})`,
+      );
+    }
+
+    return { user1Id, user2Id, user3Id };
+  } catch (error) {
+    console.error("❌ Failed in basic user operations:", error);
     return null;
   }
-
-  const user1Id = user1Result._unsafeUnwrap();
-  const user2Id = user2Result._unsafeUnwrap();
-  const user3Id = user3Result._unsafeUnwrap();
-
-  console.log(`✅ Created users: ${user1Id}, ${user2Id}, ${user3Id}`);
-
-  // List users
-  const usersResult = await useCase.listUsers();
-  if (usersResult.isOk()) {
-    console.log(`✅ Listed ${usersResult._unsafeUnwrap().length} users`);
-  }
-
-  // Get user details
-  const userDetailsResult = await useCase.getUser(user1Id);
-  if (userDetailsResult.isOk() && userDetailsResult._unsafeUnwrap()) {
-    const userDetails = userDetailsResult._unsafeUnwrap();
-    console.log(
-      `✅ User details: ${userDetails.name} (${userDetails.depertment})`,
-    );
-  }
-
-  return { user1Id, user2Id, user3Id };
 }
 
 async function testResourceAccess(
@@ -113,68 +109,62 @@ async function testResourceAccess(
 ) {
   console.log("\n🔐 Testing resource access...");
 
-  const doc1: Authz.Resource = { type: "document", id: "doc-1" };
-  const doc2: Authz.Resource = { type: "document", id: "doc-2" };
-  const chat1: Authz.Resource = { type: "chat", id: "chat-1" };
-  const chat2: Authz.Resource = { type: "chat", id: "chat-2" };
+  try {
+    const doc1: Authz.Resource = { type: "document", id: "doc-1" };
+    const doc2: Authz.Resource = { type: "document", id: "doc-2" };
+    const chat1: Authz.Resource = { type: "chat", id: "chat-1" };
+    const chat2: Authz.Resource = { type: "chat", id: "chat-2" };
 
-  const resources = {
-    doc1,
-    doc2,
-    chat1,
-    chat2,
-  };
+    const resources = {
+      doc1,
+      doc2,
+      chat1,
+      chat2,
+    };
 
-  console.log("📄 Created resources: ", Object.keys(resources).join(", "));
+    console.log("📄 Created resources: ", Object.keys(resources).join(", "));
 
-  // Test default access for user1
-  console.log("\n🔍 Testing default access for Alice...");
-  const user1AccessResult = await useCase.canAccess(userIds.user1Id, resources);
-  if (user1AccessResult.isOk()) {
+    // Test default access for user1
+    console.log("\n🔍 Testing default access for Alice...");
+    const user1Access = await useCase.canAccess(userIds.user1Id, resources);
     console.log("Alice's default access:");
-    for (const [key, access] of Object.entries(user1AccessResult._unsafeUnwrap())) {
+    for (const [key, access] of Object.entries(user1Access)) {
       console.log(`  ${key}: read=${access.canRead}, write=${access.canWrite}`);
     }
-  }
 
-  // test user3 (Charlie) access - should have admin permissions
-  console.log("\n👤 Testing admin access for Charlie...");
-  const user3AccessResult = await useCase.canAccess(userIds.user3Id, resources);
-  if (user3AccessResult.isOk()) {
+    // test user3 (Charlie) access - should have admin permissions
+    console.log("\n👤 Testing admin access for Charlie...");
+    const user3Access = await useCase.canAccess(userIds.user3Id, resources);
     console.log("Charlie's access:");
-    for (const [key, access] of Object.entries(user3AccessResult._unsafeUnwrap())) {
+    for (const [key, access] of Object.entries(user3Access)) {
       console.log(`  ${key}: read=${access.canRead}, write=${access.canWrite}`);
     }
-  }
 
-  // Grant write access to doc1 for user1
-  console.log("\n✏ Granting write access to doc-1 for Alice...");
-  const grantResult = await useCase.updatePermission(userIds.user1Id, resources.doc1, {
-    canWrite: true,
-  });
-  if (grantResult.isOk()) {
+    // Grant write access to doc1 for user1
+    console.log("\n✏ Granting write access to doc-1 for Alice...");
+    await useCase.updatePermission(userIds.user1Id, resources.doc1, {
+      canWrite: true,
+    });
     console.log("✅ Write access granted");
 
     // Check access again
-    const updatedAccessResult = await useCase.canAccess(userIds.user1Id, {
+    const updatedAccess = await useCase.canAccess(userIds.user1Id, {
       doc1: resources.doc1,
     });
-    if (updatedAccessResult.isOk()) {
-      const access = updatedAccessResult._unsafeUnwrap().doc1;
-      console.log(
-        `Alice's updated access to doc-1: read=${access.canRead}, write=${access.canWrite}`,
-      );
-    }
-  }
+    const access = updatedAccess.doc1;
+    console.log(
+      `Alice's updated access to doc-1: read=${access.canRead}, write=${access.canWrite}`,
+    );
 
-  // Test user2 (Bob) access - should have default permissions only
-  console.log("\n👤 Testing default access for Bob...");
-  const user2AccessResult = await useCase.canAccess(userIds.user2Id, resources);
-  if (user2AccessResult.isOk()) {
+    // Test user2 (Bob) access - should have default permissions only
+    console.log("\n👤 Testing default access for Bob...");
+    const user2Access = await useCase.canAccess(userIds.user2Id, resources);
     console.log("Bob's default access:");
-    for (const [key, access] of Object.entries(user2AccessResult._unsafeUnwrap())) {
+    for (const [key, access] of Object.entries(user2Access)) {
       console.log(`  ${key}: read=${access.canRead}, write=${access.canWrite}`);
     }
+  } catch (error) {
+    console.error("❌ Failed in resource access tests:", error);
   }
 }
 
@@ -184,41 +174,38 @@ async function testUserManagement(
 ) {
   console.log("\n👥 Testing user management...");
 
-  // Update user
-  console.log("Updating Alice's department...");
-  const updateResult = await useCase.updateUser({
-    id: userIds.user1Id,
-    name: "Alice Johnson",
-    depertment: "Senior Engineering",
-  });
-  if (updateResult.isOk()) {
+  try {
+    // Update user
+    console.log("Updating Alice's department...");
+    await useCase.updateUser({
+      id: userIds.user1Id,
+      name: "Alice Johnson",
+      depertment: "Senior Engineering",
+    });
     console.log("✅ User updated");
 
-    const updatedUserResult = await useCase.getUser(userIds.user1Id);
-    if (updatedUserResult.isOk() && updatedUserResult._unsafeUnwrap()) {
-      const updatedUser = updatedUserResult._unsafeUnwrap();
+    const updatedUser = await useCase.getUser(userIds.user1Id);
+    if (updatedUser) {
       console.log(
         `Updated user: ${updatedUser.name} (${updatedUser.depertment})`,
       );
     }
-  }
 
-  // Delete user
-  console.log("\nDeleting Bob...");
-  const deleteResult = await useCase.deleteUser(userIds.user2Id);
-  if (deleteResult.isOk()) {
+    // Delete user
+    console.log("\nDeleting Bob...");
+    await useCase.deleteUser(userIds.user2Id);
     console.log("✅ User deleted");
 
-    const deletedUserResult = await useCase.getUser(userIds.user2Id);
-    if (deletedUserResult.isOk() && !deletedUserResult._unsafeUnwrap()) {
+    const deletedUser = await useCase.getUser(userIds.user2Id);
+    if (!deletedUser) {
       console.log("✅ Confirmed user no longer exists");
     }
-  }
 
-  // List remaining users
-  const remainingUsersResult = await useCase.listUsers();
-  if (remainingUsersResult.isOk()) {
-    console.log(`✅ Remaining users: ${remainingUsersResult._unsafeUnwrap().length}`);
+    // List remaining users
+    const remainingUsers = await useCase.listUsers();
+    console.log(`✅ Remaining users: ${remainingUsers.length}`);
+  } catch (error) {
+    console.error("❌ Failed in user management tests:", error);
   }
 }
 
