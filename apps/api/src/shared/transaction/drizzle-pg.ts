@@ -1,4 +1,4 @@
-import { defineDependency, defineImpl } from "../di";
+import { defineDependency, defineProvider } from "../di";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { TransactionManagerAsyncLocalStorage } from "./types";
@@ -8,7 +8,7 @@ export type DrizzlePgTransaction = Parameters<Parameters<DrizzlePgDatabase["tran
 
 export const drizzlePgDatabase = defineDependency<DrizzlePgDatabase>("Shared.DrizzleDatabase");
 
-export const drizzlePgTransactionManager = defineImpl(
+export const drizzlePgTransactionManager = defineProvider(
   defineDependency<TransactionManagerAsyncLocalStorage<DrizzlePgTransaction>>(
     "Shared.DrizzleTransactionManager",
   ),
