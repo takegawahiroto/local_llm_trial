@@ -46,7 +46,6 @@ export class CustomError<Code> extends Error {
 
 /**
  * 型安全なカスタムエラークラスを定義するファクトリ関数
- *
  * 指定されたエラーコードを利用するCustomErrorのサブクラスを生成します。
  *
  * @template Codes エラーコードの定義オブジェクトの型
@@ -56,7 +55,7 @@ export class CustomError<Code> extends Error {
  *
  * @example
  * ```typescript
- * // エラーコードを定義
+ * // エラー名と利用可能なエラーコードを定義
  * const UserError = defineCustomError("UserError", {
  *   USER_NOT_FOUND: true,
  *   INVALID_EMAIL: true,
