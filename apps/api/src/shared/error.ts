@@ -1,26 +1,13 @@
 /**
  * コード付きカスタムエラークラス
- * 
+ *
  * エラーコードとコンテキスト情報を持つカスタムエラーの基底クラス。
  * 型安全なエラーコードとチェーン可能なコンテキスト追加機能を提供します。
- * 
+ *
+ * **注意**: 直接このクラスを使用するのではなく、`defineCustomError`関数を使用することを推奨
+ *
  * @template Code エラーコードの型
- * 
- * @example
- * ```typescript
- * // 基本的な使用方法
- * const error = new CustomError("ユーザーが見つかりません", "USER_NOT_FOUND");
- * 
- * // コンテキスト情報を追加
- * const errorWithContext = new CustomError("データベースエラー", "DB_ERROR")
- *   .addContext("table", "users")
- *   .addContext("operation", "select");
- * 
- * // 原因となったエラーを含める
- * const wrappedError = new CustomError("処理に失敗しました", "PROCESS_FAILED", {
- *   cause: originalError
- * });
- * ```
+ * @see {@link defineCustomError} 型安全なカスタムエラークラスの定義方法
  */
 export class CustomError<Code> extends Error {
   /** エラーコード */
@@ -30,6 +17,11 @@ export class CustomError<Code> extends Error {
 
   /**
    * CustomErrorのコンストラクタ
+   *
+   * @param message エラーメッセージ
+   * @param code エラーコード
+   * @param options オプション設定
+   * @param options.cause 原因となったエラー
    */
   constructor(message: string, code: Code, options?: { cause?: Error }) {
     super(message, options);
@@ -39,9 +31,9 @@ export class CustomError<Code> extends Error {
 
   /**
    * エラーにコンテキスト情報を追加
-   * 
+   *
    * メソッドチェーンが可能で、複数のコンテキスト情報を連続して追加できます。
-   * 
+   *
    * @param key コンテキストのキー
    * @param value コンテキストの値
    * @returns このインスタンス（メソッドチェーン用）
@@ -54,16 +46,14 @@ export class CustomError<Code> extends Error {
 
 /**
  * 型安全なカスタムエラークラスを定義するファクトリ関数
- * 
- * 指定されたエラーコード群に対して型安全なカスタムエラークラスを生成します。
- * 生成されたクラスは静的なcodesプロパティを持ち、TypeScriptの型チェックと
- * IDEの補完機能を活用できます。
- * 
+ *
+ * 指定されたエラーコードを利用するCustomErrorのサブクラスを生成します。
+ *
  * @template Codes エラーコードの定義オブジェクトの型
  * @param name エラークラスの名前
  * @param codes エラーコードの定義オブジェクト
- * @returns 型安全なカスタムエラークラス
- * 
+ * @returns CustomErrorのサブクラス
+ *
  * @example
  * ```typescript
  * // エラーコードを定義
@@ -72,11 +62,11 @@ export class CustomError<Code> extends Error {
  *   INVALID_EMAIL: true,
  *   DUPLICATE_USERNAME: true,
  * } as const);
- * 
+ *
  * // 型安全にエラーを作成
  * const error1 = new UserError("ユーザーが見つかりません", UserError.codes.USER_NOT_FOUND);
  * const error2 = new UserError("無効なメールアドレスです", UserError.codes.INVALID_EMAIL);
- * 
+ *
  * // エラーハンドリング
  * try {
  *   // 何らかの処理
