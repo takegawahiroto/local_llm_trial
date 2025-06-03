@@ -89,7 +89,7 @@ describe("DIContainer", () => {
 
       test("同じトークンを複数回解決すると同じインスタンスが返る（シングルトン）", async () => {
         class TestService {
-          constructor(public readonly id: string = Math.random().toString()) {}
+          constructor(public readonly id: string = Math.random().toString()) { }
         }
 
         const token = defineDependency<TestService>("SINGLETON_TOKEN");

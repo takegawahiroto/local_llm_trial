@@ -2,7 +2,9 @@
   "name": "api",
   "version": "1.0.0",
   "type": "module",
-  "scripts": {},
+  "scripts": {
+    "test": "vitest run"
+  },
   "packageManager": "pnpm@10.11.0",
   "dependencies": {
     "@electric-sql/pglite": "^0.3.2",
@@ -17,6 +19,7 @@
   "devDependencies": {
     "@types/node": "^22.15.23",
     "drizzle-kit": "^0.31.1",
-    "tsx": "^4.19.4"
+    "tsx": "^4.19.4",
+    "vitest": "^3.2.0"
   }
 }

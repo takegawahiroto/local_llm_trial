@@ -280,16 +280,14 @@ export class DIContainer {
       );
     }
 
-    /* 依存解決 */
-    const nextChain = [...chain, token];
-    const args: Record<string, unknown> = {};
-    for (const [k, depTok] of Object.entries(provider.dependencies)) {
-      args[k] = await this._resolveInternal(depTok, nextChain);
-    }
-
     /* 生成中 Promise を先にキャッシュして race を防止 */
     const constructing = (async () => {
       try {
+        const nextChain = [...chain, token];
+        const args: Record<string, unknown> = {};
+        for (const [k, depTok] of Object.entries(provider.dependencies)) {
+          args[k] = await this._resolveInternal(depTok, nextChain);
+        }
         const inst = await provider.factory(args);
         this.singletons.set(token, inst); // 完成したら実体へ置換
         return inst;
@@ -300,7 +298,7 @@ export class DIContainer {
     })();
 
     this.singletons.set(token, constructing);
-    return await constructing;
+    return (await constructing) as T;
   }
 
   /**
@@ -313,7 +311,7 @@ export class DIContainer {
         await (inst as Disposable).dispose();
       }
     }
-    this.singletons.clear();
+this.singletons.clear();
   }
 }
 
