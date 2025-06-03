@@ -664,4 +664,120 @@ describe("DIContainer", () => {
       });
     });
   });
+
+  describe("開発時チェック機能", () => {
+    describe("validateAllDependencies", () => {
+      test("全ての依存関係が正常に解決できる場合はエラーが発生しない", async () => {
+        const token1 = defineDependency<string>("VALID_TOKEN_1");
+        const token2 = defineDependency<number>("VALID_TOKEN_2");
+        const token3 = defineDependency<{ value: string }>("VALID_TOKEN_3");
+
+        container.registerValue(token1, "test");
+        container.registerValue(token2, 42);
+
+        const provider3 = defineProvider(token3, {
+          dependencies: { str: token1, num: token2 },
+          factory: ({ str, num }) => ({ value: `${str}-${num}` }),
+        });
+        container.registerProvider(provider3);
+
+        await expect(container.validateAllDependencies()).resolves.not.toThrow();
+      });
+
+      test("一部の依存関係が解決できない場合はエラーメッセージをまとめて表示", async () => {
+        const validToken = defineDependency<string>("VALID_TOKEN");
+        const invalidToken1 = defineDependency<string>("INVALID_TOKEN_1");
+        const invalidToken2 = defineDependency<number>("INVALID_TOKEN_2");
+
+        container.registerValue(validToken, "valid");
+
+        const invalidProvider1 = defineProvider(invalidToken1, {
+          dependencies: { missing: defineDependency<string>("MISSING_DEP") },
+          factory: ({ missing }) => missing,
+        });
+
+        const invalidProvider2 = defineProvider(invalidToken2, {
+          dependencies: {},
+          factory: () => {
+            throw new Error("Factory error");
+          },
+        });
+
+        container.registerProvider(invalidProvider1);
+        container.registerProvider(invalidProvider2);
+
+        await expect(container.validateAllDependencies()).rejects.toThrow();
+
+        try {
+          await container.validateAllDependencies();
+        } catch (error) {
+          expect(error.message).toContain("Dependency validation failed");
+          expect(error.message).toContain("INVALID_TOKEN_1");
+          expect(error.message).toContain("INVALID_TOKEN_2");
+          expect(error.message).toContain("No provider for MISSING_DEP");
+          expect(error.message).toContain("Factory error");
+        }
+      });
+
+      test("循環依存がある場合もエラーメッセージに含まれる", async () => {
+        const tokenA = defineDependency<{ name: string }>("CIRCULAR_A");
+        const tokenB = defineDependency<{ name: string }>("CIRCULAR_B");
+
+        const providerA = defineProvider(tokenA, {
+          dependencies: { b: tokenB },
+          factory: ({ b }) => ({ name: `A-${b.name}` }),
+        });
+
+        const providerB = defineProvider(tokenB, {
+          dependencies: { a: tokenA },
+          factory: ({ a }) => ({ name: `B-${a.name}` }),
+        });
+
+        container.registerProvider(providerA);
+        container.registerProvider(providerB);
+
+        await expect(container.validateAllDependencies()).rejects.toThrow();
+
+        try {
+          await container.validateAllDependencies();
+        } catch (error) {
+          expect(error.message).toContain("Dependency validation failed");
+          expect(error.message).toContain("CIRCULAR_A");
+          expect(error.message).toContain("Circular dependency detected");
+        }
+      });
+
+      test("オーバーライドされた依存関係も検証対象に含まれる", async () => {
+        const token = defineDependency<string>("OVERRIDE_VALIDATION_TOKEN");
+
+        container.registerValue(token, "original");
+        
+        // エラーを起こすオーバーライド
+        const errorProvider = defineProvider(token, {
+          dependencies: {},
+          factory: () => {
+            throw new Error("Override error");
+          },
+        });
+        container.overrideProvider(errorProvider);
+
+        await expect(container.validateAllDependencies()).rejects.toThrow();
+
+        try {
+          await container.validateAllDependencies();
+        } catch (error) {
+          expect(error.message).toContain("OVERRIDE_VALIDATION_TOKEN");
+          expect(error.message).toContain("Override error");
+        }
+      });
+
+      test("登録されていない依存関係は検証対象外", async () => {
+        const registeredToken = defineDependency<string>("REGISTERED_TOKEN");
+        container.registerValue(registeredToken, "test");
+
+        // 未登録のトークンは検証されない
+        await expect(container.validateAllDependencies()).resolves.not.toThrow();
+      });
+    });
+  });
 });

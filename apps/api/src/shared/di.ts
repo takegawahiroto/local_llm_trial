@@ -311,7 +311,40 @@ export class DIContainer {
         await (inst as Disposable).dispose();
       }
     }
-this.singletons.clear();
+    this.singletons.clear();
+  }
+
+  /**
+   * 開発時用：登録されている全ての依存関係の解決を試行し、エラーがあればまとめて報告します。
+   *
+   * @throws Error 依存関係の解決に失敗した場合、全てのエラーをまとめたメッセージを含むエラー
+   */
+  public async validateAllDependencies(): Promise<void> {
+    const allTokens = new Set([...this.providers.keys(), ...this.overrides.keys()]);
+
+    const errors: Array<{ token: DependencyToken<unknown>; error: Error }> = [];
+
+    for (const token of allTokens) {
+      try {
+        await this.resolve(token);
+      } catch (error) {
+        errors.push({
+          token,
+          error: error instanceof Error ? error : new Error(String(error)),
+        });
+      }
+    }
+
+    if (errors.length > 0) {
+      const errorMessages = errors.map(({ token, error }) => {
+        const tokenName = (token as symbol).description || "Unknown";
+        return `  - ${tokenName}: ${error.message}`;
+      });
+
+      throw new Error(
+        `Dependency validation failed. Found ${errors.length} error(s):\n${errorMessages.join("\n")}`,
+      );
+    }
   }
 }
 
