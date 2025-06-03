@@ -30,11 +30,6 @@ export class CustomError<Code> extends Error {
 
   /**
    * CustomErrorのコンストラクタ
-   * 
-   * @param message エラーメッセージ
-   * @param code エラーコード
-   * @param options オプション設定
-   * @param options.cause 原因となったエラー
    */
   constructor(message: string, code: Code, options?: { cause?: Error }) {
     super(message, options);
@@ -50,13 +45,6 @@ export class CustomError<Code> extends Error {
    * @param key コンテキストのキー
    * @param value コンテキストの値
    * @returns このインスタンス（メソッドチェーン用）
-   * 
-   * @example
-   * ```typescript
-   * const error = new CustomError("エラーが発生しました", "GENERIC_ERROR")
-   *   .addContext("userId", "12345")
-   *   .addContext("action", "updateProfile");
-   * ```
    */
   addContext(key: string, value: string): this {
     this.context[key] = value;
