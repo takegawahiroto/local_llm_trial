@@ -1,204 +1,314 @@
 /**
- * 依存性注入（DI）コンテナの実装
+ *   ─────────────────────────────────────────────
+ *   基本的な使い方
  *
- * このモジュールは型安全な依存性注入システムを提供します。基本的な使用パターン：
+ *   ```typescript
+ *   // 依存の宣言
+ *   const db = defineDependency<Database>("DB");
+ *   const service = defineDependency<Service>("SERVICE");
  *
- * 1. 依存関係トークンの定義
- *    - コンテナへ依存登録・解決を一意に型安全に行うためのもの
- *    - defineDependency()で型付きトークンを作成する
- *
- * 2. 実装の定義
- *    - 利用側が依存の生成方法の詳細を直接知らなくても使えるようにするもの
- *    - defineImpl()で依存関係とファクトリ関数を指定して作成し、コンテナを初期化する際に登録して利用する。
- *    - 同一のトークンに対して、複数の実装を提供することも可能。この場合は、コンテナ初期化時に選択を行う。
- *
- * 3. コンテナへの登録・解決
- *    - コンテナへのオブジェクト登録。以下いずれかの方法で行う
- *      - DIContainer.registerImpl()でdefineImpl()で定義した実装を登録
- *      - DIContainer.registerValue()でトークンと対応するインスタンスを登録
- *    - DIContainer.resolve()でトークンに対応するインスタンスを取得
- *    - resolve()は依存関係を自動的に解決し、必要なインスタンスを生成することが可能。(ただし循環依存はエラーとなる)
- *
- * 例：
- * ```typescript: xxx/module.ts
- * // データベースクライアントを依存として宣言
- * export const db = defineDependency<Database>("Database"); // 外部から登録してもらう必要があるためexportする
- * export const config = defineDependency<Config>("Config"); // 外部から登録してもらう必要があるためexportする
- *
- * // サービスインターフェースの実装リストを定義
- * const serviceToken = defineDependency<Service>("Service"); // serviceが保持するのでexportなし
- * export const service = {
- *   token: serviceToken,
- *   serviceImpl1: defineImpl(serviceToken, {
- *     dependencies: { db },
- *     factory: ({ db }) => new ServiceImpl1(db)
- *   }),
- *   serviceImpl2: defineImpl(serviceToken, {
- *     dependencies: { db },
- *     factory: ({ db }) => new ServiceImpl2(db)
+ *   // 依存の提供元(プロバイダー)の定義
+ *   const dbProvider = defineProvider(db, {
+ *     dependencies: {},
+ *     factory: () => new DatabaseImpl(),
  *   });
- * }
- * ```
+ *   const serviceProvider = defineProvider(service, {
+ *    dependencies: { db },
+ *    factory: async ({ db }) => new ServiceImpl(db),
+ *   });
  *
- * ```typescript: xxx/main.ts
+ *   // DIコンテナの初期化/登録
+ *   const container = new DIContainer();
+ *   container.registerProvider(serviceProvider);
+ *   container.registerProvider(dbProvider);
  *
- * // DIコンテナの初期化と依存関係の登録
- * const container = new DIContainer();
- * container.registerValue(db, new Database());
- * container.registerImpl(service.serviceImpl1) // serviceImpl1を登録
- * // container.registerImpl(service.serviceImpl2) // serviceImpl2を使いたい場合はこちらを利用する
- * ...
- * ```
+ *   // 依存の解決: 依存を辿って自動的にインスタンスを生成
+ *   const serviceInstance = await container.resolve(service);
  *
- * ```typescript: handler.ts
+ *   // 依存の再利用: 同じコンテナにトークンを渡せばば同じインスタンスが返る
+ *   const serviceInstance2 = await container.resolve(service);
+ *   console.assert(serviceInstance === serviceInstance2);
+ *   ```
  *
- * // 依存関係の解決と使用
- * app.get("/endpoint", (req, res) => {
- *   const container = ...; // DIコンテナのインスタンスを取得
- *   const service = container.resolve(service); // serviceImpl1が返される, 型はService = defineDependency()に渡した型
- *   ...
- * });
- * ```
- */
+ *   ─────────────────────────────────────────────
+ *   Tips / Patterns
+ *
+ *   - 毎回 新しいオブジェクトがほしい: ファクトリ関数を依存として登録し呼び出す
+ *   ```typescript
+ *   const uidTok = defineDependency<() => string>("UID_FACTORY");
+ *   container.registerValue(uidTok, () => crypto.randomUUID());
+ *
+ *   const uidFactory = await container.resolve(uidTok);
+ *   const uid = uidFactory(); // 毎回新しいUIDが生成される
+ *   ```
+ *
+ *   - リクエストスコープでのみ有効な依存オブジェクトを使いたい: AsyncLocalStorage を利用
+ *   ```typescript
+ *   import { AsyncLocalStorage } from "node:async_hooks";
+ *   // コンテキスト型を定義
+ *   interface Ctx { requestId: string }
+ *   const alsTok = defineDependency<AsyncLocalStorage<Ctx>>("ALS");
+ *   container.registerValue(alsTok, new AsyncLocalStorage<Ctx>());
+ *
+ *   // ミドルウェアなど
+ *   const als = await container.resolve(alsTok);
+ *   als.run({ requestId: "12345" }, () => { ...; next() });
+ *
+ *   // 個別のハンドラでの値の利用
+ *   const als = await container.resolve(alsTok);
+ *   const ctx = als.getStore();
+ *   if (ctx) {
+ *    console.log(`Request ID: ${ctx.requestId}`);
+ *   }
+ *   ```
+ *
+ *   - 同じ型に対して複数のインスタンスを使いたい: トークンを分けるか、配列などにする
+ *   ```typescript
+ *   interface Plugin { name: string; version: string; callback: () => void; }
+ *   ///// トークンを分けるパターン: 利用箇所が静的に分かれており、個別に解決したいケース
+ *   const plugin1Tok = defineDependency<Plugin>("PLUGIN_1");
+ *   const plugin2Tok = defineDependency<Plugin>("PLUGIN_2");
+ *   container.registerValue(plugin1Tok, { name: "plugin1", version: "1.0", callback: () => console.log("Plugin 1") });
+ *   container.registerValue(plugin2Tok, { name: "plugin2", version: "1.1", callback: () => console.log("Plugin 2") });
+ *
+ *   // 個別に解決
+ *   const plugin1 = await container.resolve(plugin1Tok);
+ *   const plugin2 = await container.resolve(plugin2Tok);
+ *
+ *
+ *   ///// 配列パターン: 任意個数のインスタンスを利用したいケース
+ *   const plugins = defineDependency<Plugin[]>("PLUGINS");
+ *
+ *   container.registerValue(plugins, [
+ *    { name: "plugin1", version: "1.0", callback: () => console.log("Plugin 1") },
+ *    { name: "plugin2", version: "1.1", callback: () => console.log("Plugin 2") },
+ *   ]);
+ *   const pluginList = await container.resolve(plugins);
+ *   ```
+ *
+ *   - テストで一部依存だけ差し替えたい: overrideValue() を利用
+ *   ```typescript
+ *   const dbTok = defineDependency<Database>("DB");
+ *   container.registerValue(dbTok, new RealDatabase());
+ *   // テスト用のモックを登録
+ *   container.overrideValue(dbTok, new MockDatabase());
+ *   // ...テスト実行...
+ *   container.clearOverrides(); // オーバーライドをクリア
+ *   ```
+ *
+ *   ================================================================
+ *   設計上の決定
+ *   - スコープはシングルトン固定
+ *     - 毎回 new が欲しい場合は「ファクトリ関数を依存として注入」する
+ *   - factory は同期／非同期どちらも許容
+ *     - resolve() は常に Promise で返す
+ **/
+
+export type DependencyToken<T> = symbol & { readonly __type?: T };
 
 /**
- * 依存関係トークン型
- */
-export type DependencyToken<T> = symbol & { readonly __type: T };
-
-/**
- * 型安全な依存関係トークンを作成
+ * 依存を宣言するためのトークンを定義するヘルパー関数。
  *
- * トークンは実行時の識別子として機能し、TypeScriptの型システムを通じて
- * 依存関係の型安全性を保証します。
+ * descriptionが同一でも呼び出し毎に異なるトークンが生成されます。
+ * 同一の型を持つ別のトークンを定義することも可能。
  *
- * @param description - トークンの説明。循環依存時のデバッグ用、同じ文字列を指定しても別々のトークンが生成されます。
- * @return 依存関係トークン
+ * @param description デバッグ用の識別文字列
+ * @returns 新しい DependencyToken
  */
 export function defineDependency<T>(description: string): DependencyToken<T> {
   return Symbol(description) as DependencyToken<T>;
 }
 
-/**
- * 依存関係の実装定義
- *
- * ファクトリ関数と依存関係のマッピングを組み合わせることで、
- * DIコンテナが自動的に依存関係を解決してインスタンスを生成できます。
- */
-export type DependencyImplementation<T, Deps extends Record<string, DependencyToken<unknown>>> = {
-  factory: (args: { [P in keyof Deps]: Deps[P]["__type"] }) => T;
-  // scope?: "transient" | "singleton";
-  dependencies: Deps;
-};
+export type DependencyMap = Record<string, DependencyToken<unknown>>;
 
-/**
- * 依存関係実装の定義を作成
- *
- * トークンと実装を関連付けることで、DIコンテナが解決時に
- * 適切なファクトリ関数を呼び出せるようになります。
- */
-export function defineImpl<T, Deps extends Record<string, DependencyToken<unknown>>>(
-  token: DependencyToken<T>,
-  implementation: DependencyImplementation<T, Deps>,
-) {
-  return {
-    token: token,
-    implementation,
-  };
+export interface DependencyProvider<T, Deps extends DependencyMap> {
+  readonly dependencies: Deps;
+  readonly factory: (
+    args: { [K in keyof Deps]: Deps[K] extends DependencyToken<infer U> ? U : never },
+  ) => T | Promise<T>;
 }
 
 /**
- * 依存性注入コンテナ
+ * 依存の提供元(Provider)を定義するためのヘルパー関数。
+ *
+ * 同一の依存トークンに対して複数のProviderを定義することも可能です。
+ * DIContainerには同一のトークンに対して1つのProviderのみ登録が可能。
+ *
+ * @param token   提供対象となるトークン
+ * @param provider 依存関係 & factory
  */
+export function defineProvider<T, Deps extends DependencyMap>(
+  token: DependencyToken<T>,
+  provider: DependencyProvider<T, Deps>,
+) {
+  return { token, provider };
+}
+
+/* ────────────────────────────── */
+/* Error classes */
+/* ────────────────────────────── */
+export class NoProviderError extends Error {
+  constructor(
+    public readonly token: DependencyToken<unknown>,
+    public readonly chain: symbol[],
+  ) {
+    super(
+      `No provider for ${(token as symbol).description}. chain=${[...chain, token].map((s) => s.description).join(" -> ")}`,
+    );
+  }
+}
+
+export class CircularDependencyError extends Error {
+  constructor(public readonly chain: symbol[]) {
+    super(`Circular dependency detected:${chain.map((s) => s.description).join(" -> ")}`);
+  }
+}
+
+/* ────────────────────────────── */
+/* Container */
+/* ────────────────────────────── */
+
+type AnyProvider = DependencyProvider<unknown, DependencyMap>;
+
 export class DIContainer {
-  private impls = new Map<
-    DependencyToken<unknown>,
-    // biome-ignore lint/suspicious/noExplicitAny: 個別メソッドでは型変数が使われておりunknown, Recordなどでは代替え出来ないため
-    DependencyImplementation<unknown, any>
-  >();
+  /* registered providers (incl. registerValue) */
+  private providers = new Map<DependencyToken<unknown>, AnyProvider>();
+
+  /* singleton instances or “constructing” Promise<T> */
   private singletons = new Map<DependencyToken<unknown>, unknown>();
 
+  /* test overrides */
+  private overrides = new Map<DependencyToken<unknown>, AnyProvider>();
+
+  /* ----- registration ----- */
+
   /**
-   * 既存のインスタンスをトークンに直接登録
-   *
-   * @param token - 登録するトークン
-   * @param value - トークンに対応するインスタンス
+   * 値（既存インスタンス）をシングルトンとして登録します。
    */
   public registerValue<T>(token: DependencyToken<T>, value: T): void {
-    this.impls.set(token, {
+    this.assertNotRegistered(token);
+    this.providers.set(token, {
       dependencies: {},
       factory: () => value,
     });
   }
 
   /**
-   * 依存関係を持つ実装をコンテナに登録
-   *
-   * defineImpl()で定義された実装定義をコンテナに登録します。
-   * 登録された実装は、resolve時に依存関係が自動的に注入されて
-   * インスタンス化されます。同一トークンの重複登録はエラーとなります。
-   *
-   * @param impl - 登録する実装定義
-   * @throws エラー - 同一トークンが既に登録されている場合
+   * Provider を登録します。
    */
-  public registerImpl<T, Deps extends Record<string, DependencyToken<unknown>>>(
-    impl: ReturnType<typeof defineImpl<T, Deps>>,
+  public registerProvider<T, Deps extends DependencyMap>(
+    def: ReturnType<typeof defineProvider<T, Deps>>,
   ): void {
-    if (this.impls.has(impl.token)) {
-      throw new Error("Token already registered");
+    this.assertNotRegistered(def.token);
+    this.providers.set(def.token, def.provider as AnyProvider);
+  }
+
+  private assertNotRegistered<T>(token: DependencyToken<T>) {
+    if (this.providers.has(token)) {
+      throw new Error(`Token already registered: ${(token as symbol).description}`);
     }
-    this.impls.set(impl.token, impl.implementation);
+  }
+
+  /* ----- override (test / hot-swap) ----- */
+
+  public overrideValue<T>(token: DependencyToken<T>, value: T): void {
+    this.overrides.set(token, {
+      dependencies: {},
+      factory: () => value,
+    });
+  }
+
+  public overrideProvider<T, Deps extends DependencyMap>(
+    def: ReturnType<typeof defineProvider<T, Deps>>,
+  ): void {
+    this.overrides.set(def.token, def.provider as AnyProvider);
+  }
+
+  public clearOverrides(): void {
+    this.overrides.clear();
+  }
+
+  /* ----- resolve ----- */
+
+  /**
+   * トークンからインスタンスを取得します。依存を自動的にたどり再帰的に解決します。
+   *
+   * @param tok DependencyToken または { token: DependencyToken<T> } の形式
+   * @return 依存解決されたインスタンス
+   * @throws NoProviderError トークンに対応するプロバイダーが見つからない場合
+   * @throws CircularDependencyError 循環依存が検出された場合
+   */
+  public async resolve<T>(tok: DependencyToken<T> | { token: DependencyToken<T> }): Promise<T> {
+    let token: DependencyToken<T>;
+    if (typeof tok === "symbol") {
+      token = tok;
+    } else {
+      token = tok.token;
+    }
+    return this._resolveInternal(token, []);
+  }
+
+  private async _resolveInternal<T>(
+    token: DependencyToken<T>,
+    chain: DependencyToken<unknown>[],
+  ): Promise<T> {
+    /* 循環検出 */
+    if (chain.includes(token)) {
+      throw new CircularDependencyError([...chain, token].map((t) => t as symbol));
+    }
+
+    /* 既に生成済み or 生成中？ */
+    const cached = this.singletons.get(token);
+    if (cached !== undefined) {
+      return cached instanceof Promise ? await cached : (cached as T);
+    }
+
+    /* provider lookup (override > normal) */
+    const provider = this.overrides.get(token) ?? this.providers.get(token);
+    if (!provider) {
+      throw new NoProviderError(
+        token,
+        chain.map((t) => t as symbol),
+      );
+    }
+
+    /* 依存解決 */
+    const nextChain = [...chain, token];
+    const args: Record<string, unknown> = {};
+    for (const [k, depTok] of Object.entries(provider.dependencies)) {
+      args[k] = await this._resolveInternal(depTok, nextChain);
+    }
+
+    /* 生成中 Promise を先にキャッシュして race を防止 */
+    const constructing = (async () => {
+      try {
+        const inst = await provider.factory(args);
+        this.singletons.set(token, inst); // 完成したら実体へ置換
+        return inst;
+      } catch (err) {
+        this.singletons.delete(token); // 失敗したら削除し再試行可
+        throw err;
+      }
+    })();
+
+    this.singletons.set(token, constructing);
+    return constructing as Promise<T>;
   }
 
   /**
-   * トークンに対応するインスタンスを解決・取得
-   *
-   * 指定されたトークンに対応するインスタンスを取得します。
-   * 依存関係がある場合は再帰的に解決され、必要なすべての依存関係が
-   * 注入された状態でインスタンスが返されます。一度解決されたインスタンスは
-   * シングルトンとしてキャッシュされ、以降の呼び出しでは同じインスタンスが返されます。
-   *
-   * @param token - 解決したい依存関係のトークン
-   * @return トークンに対応するインスタンス
+   * 生成済みシングルトンのうち dispose() を実装するものを順に呼び出します。
    */
-  public resolve<T>(token: DependencyToken<T> | { token: DependencyToken<T> }): T {
-    let tk: DependencyToken<T>;
-    if (typeof token === "object" && "token" in token) {
-      tk = token.token;
-    } else {
-      tk = token;
+  public async disposeAll(): Promise<void> {
+    for (const entry of this.singletons.values()) {
+      const inst = await entry;
+      if (inst && typeof (inst as Disposable).dispose === "function") {
+        await (inst as Disposable).dispose();
+      }
     }
-    return this.resolveInternal(tk, []);
+    this.singletons.clear();
   }
+}
 
-  private resolveInternal<T>(token: DependencyToken<T>, chain: DependencyToken<unknown>[]): T {
-    if (chain.includes(token)) {
-      const printable = [...chain, token]
-        .map((t) => (t as symbol).description ?? "token")
-        .join(" -> ");
-      throw new Error(`Circular dependency detected: ${printable}`);
-    }
-
-    if (this.singletons.has(token)) {
-      return this.singletons.get(token) as T;
-    }
-
-    const impl = this.impls.get(token);
-    if (!impl) {
-      throw new Error(`No provider for token: ${(token as symbol).description}`);
-    }
-
-    const nextChain = [...chain, token];
-    const args: Record<string, unknown> = {};
-    for (const [name, token] of Object.entries(impl.dependencies)) {
-      args[name] = this.resolveInternal(token as DependencyToken<unknown>, nextChain);
-    }
-
-    const instance = impl.factory(args);
-    //if (impl.scope === "singleton") {
-    this.singletons.set(token, instance);
-    //}
-
-    return instance as T;
-  }
+interface Disposable {
+  dispose(): void | Promise<void>;
 }
