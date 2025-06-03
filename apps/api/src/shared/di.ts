@@ -174,7 +174,7 @@ export class DIContainer {
   /* registered providers (incl. registerValue) */
   private providers = new Map<DependencyToken<unknown>, AnyProvider>();
 
-  /* singleton instances or “constructing” Promise<T> */
+  /* singleton instances or "constructing" Promise<T> */
   private singletons = new Map<DependencyToken<unknown>, unknown>();
 
   /* test overrides */
@@ -216,15 +216,23 @@ export class DIContainer {
       dependencies: {},
       factory: () => value,
     });
+    // オーバーライド時は既存のシングルトンをクリア
+    this.singletons.delete(token);
   }
 
   public overrideProvider<T, Deps extends DependencyMap>(
     def: ReturnType<typeof defineProvider<T, Deps>>,
   ): void {
     this.overrides.set(def.token, def.provider as AnyProvider);
+    // オーバーライド時は既存のシングルトンをクリア
+    this.singletons.delete(def.token);
   }
 
   public clearOverrides(): void {
+    // オーバーライドされていたトークンのシングルトンをクリア
+    for (const token of this.overrides.keys()) {
+      this.singletons.delete(token);
+    }
     this.overrides.clear();
   }
 
@@ -292,7 +300,7 @@ export class DIContainer {
     })();
 
     this.singletons.set(token, constructing);
-    return constructing as Promise<T>;
+    return await constructing;
   }
 
   /**
