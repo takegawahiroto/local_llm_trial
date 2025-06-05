@@ -1,5 +1,5 @@
-import { describe, test, expect } from "vitest";
-import { defineCustomError, CustomError } from "./error";
+import { describe, expect, test } from "vitest";
+import { CustomError, defineCustomError } from "./error";
 
 describe("defineCustomError", () => {
   describe("エラークラスの基本機能", () => {
@@ -39,7 +39,7 @@ describe("defineCustomError", () => {
       const error = new DatabaseError(
         "データベース接続に失敗しました",
         DatabaseError.codes.CONNECTION_FAILED,
-        { cause: originalError }
+        { cause: originalError },
       );
 
       expect(error.cause).toBe(originalError);
@@ -51,11 +51,9 @@ describe("defineCustomError", () => {
       } as const);
 
       const networkError = new Error("Request failed");
-      const apiError = new ApiError(
-        "外部サービスエラー",
-        ApiError.codes.EXTERNAL_SERVICE_ERROR,
-        { cause: networkError }
-      );
+      const apiError = new ApiError("外部サービスエラー", ApiError.codes.EXTERNAL_SERVICE_ERROR, {
+        cause: networkError,
+      });
 
       expect(apiError.cause).toBe(networkError);
       expect(apiError.message).toBe("外部サービスエラー");
@@ -80,7 +78,10 @@ describe("defineCustomError", () => {
         BUSINESS_RULE_VIOLATION: true,
       } as const);
 
-      const error = new BusinessError("ビジネスルール違反", BusinessError.codes.BUSINESS_RULE_VIOLATION)
+      const error = new BusinessError(
+        "ビジネスルール違反",
+        BusinessError.codes.BUSINESS_RULE_VIOLATION,
+      )
         .addContext("rule", "max_items")
         .addContext("limit", "100");
 
@@ -201,8 +202,14 @@ describe("defineCustomError", () => {
         SHIPPING_FAILED: true,
       } as const);
 
-      const paymentError = new PaymentError("支払いに失敗しました", PaymentError.codes.PAYMENT_FAILED);
-      const shippingError = new ShippingError("配送に失敗しました", ShippingError.codes.SHIPPING_FAILED);
+      const paymentError = new PaymentError(
+        "支払いに失敗しました",
+        PaymentError.codes.PAYMENT_FAILED,
+      );
+      const shippingError = new ShippingError(
+        "配送に失敗しました",
+        ShippingError.codes.SHIPPING_FAILED,
+      );
 
       expect(paymentError instanceof PaymentError).toBe(true);
       expect(paymentError instanceof ShippingError).toBe(false);

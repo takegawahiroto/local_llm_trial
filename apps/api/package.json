@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "vitest run"
+    "test": "tsc --noEmit && vitest run"
   },
   "packageManager": "pnpm@10.11.0",
   "dependencies": {
@@ -20,6 +20,7 @@
     "@types/node": "^22.15.23",
     "drizzle-kit": "^0.31.1",
     "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
     "vitest": "^3.2.0"
   }
 }

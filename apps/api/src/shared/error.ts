@@ -23,7 +23,7 @@ export class CustomError<Code> extends Error {
    * @param options オプション設定
    * @param options.cause 原因となったエラー
    */
-  constructor(message: string, code: Code, options?: { cause?: Error }) {
+  constructor(message: string, code: Code, options?: { cause?: unknown }) {
     super(message, options);
     this.code = code;
     Object.setPrototypeOf(this, new.target.prototype); // restore prototype chain

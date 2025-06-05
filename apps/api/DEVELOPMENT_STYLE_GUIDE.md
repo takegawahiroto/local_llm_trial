@@ -383,6 +383,11 @@ describe("<コンテキスト名>.<Domain/UseCase/Infra>", () => {
 
 ## その他コーディング規約
 
+### linter/formatter
+- biomeを利用する: `npx biome check`で実行し、エラーがあれば修正する。修正手順は以下の通り
+  1. `npx biome format --fix`/`npx biome lint --fix`で自動修正可能なものは対応
+  2. `npx biome check`で残りのエラーを確認し修正
+
 ### コメント
 
 - パブリックインターフェースと複雑なロジックには**JSDocコメント**
@@ -410,6 +415,7 @@ export async function checkPermission(userId: UserId, resourceId: ResourceId): P
   - `namespace`は使用しない
   - `enum`は使用しない
   - デコレータ(`@Injectable()`など)は使用しない
+  - 型しか利用しない`import`は`type`を付ける
 
 ### 非同期操作
 

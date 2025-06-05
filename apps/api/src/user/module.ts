@@ -1,9 +1,5 @@
-import { defineDependency, defineProvider, type DIContainer } from "../shared/index";
-import {
-  drizzlePgDatabase,
-  type DrizzlePgDatabase,
-  drizzlePgTransactionManager,
-} from "../shared/transaction/drizzle-pg";
+import { type DIContainer, defineDependency, defineProvider } from "../shared/index";
+import { drizzlePgTransactionManager } from "../shared/transaction/drizzle-pg";
 
 import { DrizzleUserRepository } from "./infra/drizzle-pg/user-repository";
 
@@ -17,7 +13,7 @@ import { type UserUseCase, UserUseCaseImpl } from "./usecase";
  */
 
 // 型エクスポート
-export { UserId } from "./domain/model.ts";
+export { UserId } from "./domain/model";
 export type { Resource, UserProfile, UserUseCase as UseCase } from "./usecase";
 
 /**

@@ -1,10 +1,10 @@
-import { describe, test, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  CircularDependencyError,
   DIContainer,
+  NoProviderError,
   defineDependency,
   defineProvider,
-  NoProviderError,
-  CircularDependencyError,
 } from "./di";
 
 describe("DIContainer", () => {
@@ -89,7 +89,7 @@ describe("DIContainer", () => {
 
       test("同じトークンを複数回解決すると同じインスタンスが返る（シングルトン）", async () => {
         class TestService {
-          constructor(public readonly id: string = Math.random().toString()) { }
+          constructor(public readonly id: string = Math.random().toString()) {}
         }
 
         const token = defineDependency<TestService>("SINGLETON_TOKEN");
@@ -163,7 +163,9 @@ describe("DIContainer", () => {
         container.registerProvider(serviceProvider);
 
         const service = await container.resolve(serviceToken);
-        expect(service.process()).toBe("processing with connected to postgresql://localhost:5432/test");
+        expect(service.process()).toBe(
+          "processing with connected to postgresql://localhost:5432/test",
+        );
       });
 
       test("依存関係の引数が正しく渡される", async () => {
@@ -239,7 +241,7 @@ describe("DIContainer", () => {
 
         await expect(container.resolve(token)).rejects.toThrow(NoProviderError);
         await expect(container.resolve(token)).rejects.toThrow(
-          "No provider for UNREGISTERED_TOKEN"
+          "No provider for UNREGISTERED_TOKEN",
         );
       });
 
@@ -262,7 +264,7 @@ describe("DIContainer", () => {
 
         await expect(container.resolve(tokenA)).rejects.toThrow(CircularDependencyError);
         await expect(container.resolve(tokenA)).rejects.toThrow(
-          "Circular dependency detected:TOKEN_A -> TOKEN_B -> TOKEN_A"
+          "Circular dependency detected:TOKEN_A -> TOKEN_B -> TOKEN_A",
         );
       });
 
@@ -711,6 +713,9 @@ describe("DIContainer", () => {
         try {
           await container.validateAllDependencies();
         } catch (error) {
+          if (!(error instanceof Error)) {
+            throw error; // 他のエラーはそのまま投げる
+          }
           expect(error.message).toContain("Dependency validation failed");
           expect(error.message).toContain("INVALID_TOKEN_1");
           expect(error.message).toContain("INVALID_TOKEN_2");
@@ -741,6 +746,9 @@ describe("DIContainer", () => {
         try {
           await container.validateAllDependencies();
         } catch (error) {
+          if (!(error instanceof Error)) {
+            throw error; // 他のエラーはそのまま投げる
+          }
           expect(error.message).toContain("Dependency validation failed");
           expect(error.message).toContain("CIRCULAR_A");
           expect(error.message).toContain("Circular dependency detected");
@@ -751,7 +759,7 @@ describe("DIContainer", () => {
         const token = defineDependency<string>("OVERRIDE_VALIDATION_TOKEN");
 
         container.registerValue(token, "original");
-        
+
         // エラーを起こすオーバーライド
         const errorProvider = defineProvider(token, {
           dependencies: {},
@@ -766,6 +774,9 @@ describe("DIContainer", () => {
         try {
           await container.validateAllDependencies();
         } catch (error) {
+          if (!(error instanceof Error)) {
+            throw error; // 他のエラーはそのまま投げる
+          }
           expect(error.message).toContain("OVERRIDE_VALIDATION_TOKEN");
           expect(error.message).toContain("Override error");
         }
