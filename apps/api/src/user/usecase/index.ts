@@ -1,4 +1,4 @@
-import { type TransactionManager, defineCustomError } from "../../shared";
+import { type TransactionManager, defineCustomError } from "@api/shared";
 import { UserDomainError } from "../domain/error";
 import { type UserId, UserModel } from "../domain/model";
 import type { UserRepository } from "../domain/repository";

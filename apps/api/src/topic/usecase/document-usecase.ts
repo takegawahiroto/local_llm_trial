@@ -1,5 +1,5 @@
-import { type TransactionManager, defineCustomError } from "../../shared";
-import type { UserId } from "../../user/domain/model";
+import { type TransactionManager, defineCustomError } from "@api/shared";
+import type { UserId } from "@api/user/domain/model";
 import {
   type DocumentAnalysisResult,
   type DocumentId,

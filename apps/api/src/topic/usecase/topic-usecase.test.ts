@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 const require = createRequire(import.meta.url);
 const { pushSchema } = require("drizzle-kit/api");
 
-import { DIContainer } from "../../shared";
-import { registerDrizzlePgTransactionManager } from "../../shared/transaction/drizzle-pg";
+import { DIContainer } from "@api/shared";
+import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
 
+import { registerUserManagementModule, userUseCase } from "@api/user";
+import { users } from "@api/user/infra/drizzle-pg/schema";
 import {
   type CreateTopicInput,
   TopicId,
@@ -16,8 +18,6 @@ import {
   registerTopicManagementModule,
   topicUseCase,
 } from "../";
-import { registerUserManagementModule, userUseCase } from "../../user";
-import { users } from "../../user/infra/drizzle-pg/schema";
 import { documents, topics } from "../infra/drizzle-pg/schema";
 
 describe("Topic.UseCase", () => {
@@ -49,8 +49,7 @@ describe("Topic.UseCase", () => {
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // まずユーザーを作成
-      const { userUseCase: useCase } = await import("../../user/");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "田中太郎",
         roles: ["expert"],

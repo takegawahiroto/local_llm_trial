@@ -9,7 +9,7 @@
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "paths": {
-      "@app/*": ["./src/*"]
+      "@api/*": ["./src/*"]
     }
   }
 }

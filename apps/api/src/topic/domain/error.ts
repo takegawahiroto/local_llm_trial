@@ -1,4 +1,4 @@
-import { defineCustomError } from "../../shared";
+import { defineCustomError } from "@api/shared";
 
 export const TopicDomainError = defineCustomError("TopicDomainError", {
   ModelValidationError: true,

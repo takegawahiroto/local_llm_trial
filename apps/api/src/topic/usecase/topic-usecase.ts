@@ -1,5 +1,5 @@
-import { type TransactionManager, defineCustomError } from "../../shared";
-import type { UserId } from "../../user";
+import { type TransactionManager, defineCustomError } from "@api/shared";
+import type { UserId } from "@api/user";
 import { TopicDomainError } from "../domain/error";
 import type { TopicListFilter, TopicRepository } from "../domain/repository";
 import { type TopicId, TopicModel } from "../domain/topic-model";

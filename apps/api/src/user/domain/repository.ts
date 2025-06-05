@@ -1,4 +1,4 @@
-import type { Tx } from "../../shared";
+import type { Tx } from "@api/shared";
 import type { UserId, UserModel } from "./model";
 
 /**

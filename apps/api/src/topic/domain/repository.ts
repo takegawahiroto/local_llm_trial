@@ -1,5 +1,5 @@
-import type { Tx } from "../../shared";
-import type { UserId } from "../../user/domain/model";
+import type { Tx } from "@api/shared";
+import type { UserId } from "@api/user/domain/model";
 import type { DocumentId, DocumentModel } from "./document-model";
 import type { TopicId, TopicModel } from "./topic-model";
 

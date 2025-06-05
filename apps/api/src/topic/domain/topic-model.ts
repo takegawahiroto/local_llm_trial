@@ -1,5 +1,5 @@
+import { type UserId, UserId as UserIdFactory } from "@api/user/domain/model";
 import { z } from "zod";
-import { type UserId, UserId as UserIdFactory } from "../../user/domain/model";
 import { TopicDomainError } from "./error";
 
 const ErrCodes = TopicDomainError.codes;

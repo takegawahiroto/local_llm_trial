@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { InferSelectModel } from "drizzle-orm";
 
-import type { DrizzlePgTransaction, TransactionAdapter, Tx } from "../../../shared";
-import { UserId } from "../../../user/domain/model";
+import type { DrizzlePgTransaction, TransactionAdapter, Tx } from "@api/shared";
+import { UserId } from "@api/user/domain/model";
 import {
   type DocumentAnalysisResult,
   type DocumentId,

@@ -10,12 +10,16 @@ import {
   DocumentId,
   TopicId,
   type UploadDocumentInput,
+  documentUseCase,
   registerTopicManagementModule,
+  topicUseCase,
 } from "..";
-import { DIContainer } from "../../shared";
-import { registerDrizzlePgTransactionManager } from "../../shared/transaction/drizzle-pg";
-import { registerUserManagementModule } from "../../user";
-import { users } from "../../user/infra/drizzle-pg/schema";
+
+import { DIContainer } from "@api/shared";
+import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
+import { registerUserManagementModule, userUseCase } from "@api/user";
+import { users } from "@api/user/infra/drizzle-pg/schema";
+
 import { documents, topics } from "../infra/drizzle-pg/schema";
 
 describe("Document.UseCase", () => {
@@ -50,13 +54,11 @@ describe("Document.UseCase", () => {
 
   describe("DocumentUseCaseImpl", () => {
     test("uploadDocument でドキュメントをアップロードできる", async () => {
-      const { documentUseCase, topicUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // ユーザーとトピックを作成
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "田中太郎",
         roles: ["expert"],
@@ -84,13 +86,11 @@ describe("Document.UseCase", () => {
     });
 
     test("getDocumentById でアップロードしたドキュメントを取得できる", async () => {
-      const { documentUseCase, topicUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "佐藤花子",
         roles: ["expert"],
@@ -126,7 +126,6 @@ describe("Document.UseCase", () => {
     });
 
     test("存在しないドキュメントを取得するとnullが返される", async () => {
-      const { documentUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
 
       const nonExistentDocumentId = DocumentId.fromString("non-existent-id");
@@ -136,13 +135,11 @@ describe("Document.UseCase", () => {
     });
 
     test("listDocumentsByTopic でトピック別ドキュメント一覧を取得できる", async () => {
-      const { documentUseCase, topicUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "山田一郎",
         roles: ["expert"],
@@ -181,13 +178,11 @@ describe("Document.UseCase", () => {
     });
 
     test("listDocumentsByOwner で所有者別ドキュメント一覧を取得できる", async () => {
-      const { documentUseCase, topicUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 複数ユーザー作成
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const user1Id = await userUseCaseInstance.createUser({
         name: "ユーザー1",
         roles: ["expert"],
@@ -231,13 +226,11 @@ describe("Document.UseCase", () => {
     });
 
     test("deleteDocumentById でドキュメントを削除できる", async () => {
-      const { documentUseCase, topicUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "削除テストユーザー",
         roles: ["expert"],
@@ -271,13 +264,11 @@ describe("Document.UseCase", () => {
     });
 
     test("updateAnalysisResult で解析結果を更新できる", async () => {
-      const { documentUseCase, topicUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "解析テストユーザー",
         roles: ["expert"],
@@ -324,13 +315,11 @@ describe("Document.UseCase", () => {
     });
 
     test("updateAnalysisResult で解析失敗を記録できる", async () => {
-      const { documentUseCase, topicUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "エラーテストユーザー",
         roles: ["expert"],
@@ -371,13 +360,11 @@ describe("Document.UseCase", () => {
     });
 
     test("ファイルサイズ制限を超過するとエラーになる", async () => {
-      const { documentUseCase, topicUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "サイズテストユーザー",
         roles: ["expert"],
@@ -403,13 +390,11 @@ describe("Document.UseCase", () => {
     });
 
     test("サポートされていないファイル形式だとエラーになる", async () => {
-      const { documentUseCase, topicUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "形式テストユーザー",
         roles: ["expert"],
@@ -435,12 +420,10 @@ describe("Document.UseCase", () => {
     });
 
     test("存在しないトピックにドキュメントをアップロードするとエラーになる", async () => {
-      const { documentUseCase } = await import("..");
       const documentUseCaseInstance = await container.resolve(documentUseCase.token);
 
       // ユーザーのみ作成（トピックは作成しない）
-      const { userUseCase: useCase } = await import("../../user");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "エラーテストユーザー",
         roles: ["expert"],

@@ -1,5 +1,5 @@
-import { type DIContainer, defineDependency, defineProvider } from "../shared";
-import { drizzlePgTransactionManager } from "../shared/transaction/drizzle-pg";
+import { type DIContainer, defineDependency, defineProvider } from "@api/shared";
+import { drizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
 
 import { DrizzleDocumentRepository } from "./infra/drizzle-pg/document-repository";
 import { DrizzleTopicRepository } from "./infra/drizzle-pg/topic-repository";

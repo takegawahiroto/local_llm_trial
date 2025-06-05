@@ -2,9 +2,9 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
+import { DIContainer } from "@api/shared";
+import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
 import { UserId, type UserProfile, registerUserManagementModule } from "..";
-import { DIContainer } from "../../shared";
-import { registerDrizzlePgTransactionManager } from "../../shared/transaction/drizzle-pg";
 import { users } from "../infra/drizzle-pg/schema";
 
 import { createRequire } from "node:module";
