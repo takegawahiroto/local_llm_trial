@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { AuthzDomainError } from "./error";
+import { UserManegementDomainError } from "./error";
 
-const ErrCodes = AuthzDomainError.codes;
+const ErrCodes = UserManegementDomainError.codes;
 
 /**
  * ユーザーID値オブジェクト
@@ -26,7 +26,7 @@ export const UserId = {
   fromString: (id: string): UserId => {
     const validation = userIdSchema.safeParse(id);
     if (!validation.success) {
-      throw new AuthzDomainError(validation.error.message, ErrCodes.ModelValidationError);
+      throw new UserManegementDomainError(validation.error.message, ErrCodes.ModelValidationError);
     }
     return validation.data;
   },
@@ -69,7 +69,7 @@ export const UserModel = {
   fromObject: (input: UserModelInput): UserModel => {
     const validation = userModelSchema.safeParse(input);
     if (!validation.success) {
-      throw new AuthzDomainError(validation.error.message, ErrCodes.ModelValidationError);
+      throw new UserManegementDomainError(validation.error.message, ErrCodes.ModelValidationError);
     }
     return validation.data;
   },
