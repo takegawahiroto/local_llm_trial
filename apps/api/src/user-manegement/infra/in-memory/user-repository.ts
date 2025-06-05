@@ -1,6 +1,4 @@
-import { eq } from "drizzle-orm";
-
-import type { Tx, TransactionAdapter, DrizzlePgTransaction } from "../../../shared";
+import type { Tx } from "../../../shared";
 import { UserId, UserModel } from "../../domain/model";
 import type { UserRepository } from "../../domain/repository";
 
@@ -11,16 +9,29 @@ const ErrCodes = UserManegementDomainError.codes;
 const users: Record<string, UserModel> = {};
 
 /**
- * Drizzle implementation of UserRepository
+ * In-memory implementation of UserRepository
  */
-export class DrizzleUserRepository implements UserRepository {
-  constructor(private readonly txAdapter: TransactionAdapter<DrizzlePgTransaction>) {}
+export class InMemoryUserRepository implements UserRepository {
+  async listUsers(tx: Tx): Promise<UserId[]> {
+    return Object.keys(users).map(id => new UserId(id));
+  }
 
-  async listUsers(tx: Tx): Promise<UserId[]> {}
+  async getUserById(tx: Tx, userId: UserId): Promise<UserModel | null> {
+    const user = users[userId.value];
+    return user || null;
+  }
 
-  async getUserById(tx: Tx, userId: UserId): Promise<UserModel | null> {}
+  async saveUser(tx: Tx, user: UserModel): Promise<void> {
+    users[user.id.value] = user;
+  }
 
-  async saveUser(tx: Tx, user: UserModel): Promise<void> {}
-
-  async deleteUser(tx: Tx, userId: UserId): Promise<void> {}
+  async deleteUser(tx: Tx, userId: UserId): Promise<void> {
+    if (!users[userId.value]) {
+      throw new UserManegementDomainError(
+        `User with ID ${userId.value} not found`,
+        ErrCodes.USER_NOT_FOUND
+      );
+    }
+    delete users[userId.value];
+  }
 }
