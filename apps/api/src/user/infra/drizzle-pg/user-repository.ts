@@ -5,9 +5,9 @@ import { UserId, UserModel } from "../../domain/model";
 import type { UserRepository } from "../../domain/repository";
 import { users } from "./schema";
 
-import { AuthzDomainError } from "../../domain/error";
+import { UserDomainError } from "../../domain/error";
 
-const ErrCodes = AuthzDomainError.codes;
+const ErrCodes = UserDomainError.codes;
 
 /**
  * Drizzle implementation of UserRepository
@@ -29,7 +29,7 @@ export class DrizzleUserRepository implements UserRepository {
 
       return userIds;
     } catch (error) {
-      throw new AuthzDomainError("Failed to list users", ErrCodes.DatabseError, {
+      throw new UserDomainError("Failed to list users", ErrCodes.DatabseError, {
         cause: error,
       });
     }
@@ -59,7 +59,7 @@ export class DrizzleUserRepository implements UserRepository {
 
       return userModel;
     } catch (error) {
-      throw new AuthzDomainError("Failed to get user by ID", ErrCodes.DatabseError, {
+      throw new UserDomainError("Failed to get user by ID", ErrCodes.DatabseError, {
         cause: error,
       });
     }
@@ -90,7 +90,7 @@ export class DrizzleUserRepository implements UserRepository {
           },
         });
     } catch (error) {
-      throw new AuthzDomainError("Failed to save user", ErrCodes.DatabseError, {
+      throw new UserDomainError("Failed to save user", ErrCodes.DatabseError, {
         cause: error,
       });
     }
@@ -101,7 +101,7 @@ export class DrizzleUserRepository implements UserRepository {
       const transaction = this.txAdapter.toNative(tx);
       await transaction.delete(users).where(eq(users.id, userId as string));
     } catch (error) {
-      throw new AuthzDomainError("Failed to delete user", ErrCodes.DatabseError, {
+      throw new UserDomainError("Failed to delete user", ErrCodes.DatabseError, {
         cause: error,
       });
     }

@@ -1,6 +1,6 @@
 import { defineCustomError } from "../../shared";
 
-export const AuthzDomainError = defineCustomError("AuthzDomainError", {
+export const UserDomainError = defineCustomError("UserManegementDomainError", {
   ModelValidationError: true,
   UserNotFound: true,
   DatabseError: true,

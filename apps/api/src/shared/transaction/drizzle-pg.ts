@@ -1,4 +1,4 @@
-import { defineDependency, defineProvider } from "../di";
+import { defineDependency, defineProvider, type DIContainer } from "../di";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { TransactionManagerAsyncLocalStorage } from "./types";
@@ -21,3 +21,11 @@ export const drizzlePgTransactionManager = defineProvider(
     },
   },
 );
+
+export const registerDrizzlePgTransactionManager = (
+  container: DIContainer,
+  database: DrizzlePgDatabase,
+) => {
+  container.registerValue(drizzlePgDatabase, database);
+  container.registerProvider(drizzlePgTransactionManager);
+};

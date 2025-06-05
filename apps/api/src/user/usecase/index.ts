@@ -1,17 +1,11 @@
 import { type TransactionManager, defineCustomError } from "../../shared";
-import {
-  type ResourcePermissionDefaultPolicy,
-  ResourceModel,
-  ResourcePermissionModel,
-  type UserId,
-  UserModel,
-} from "../domain/model";
-import type { PermissionRepository, UserRepository } from "../domain/repository";
+import { type UserId, UserModel } from "../domain/model";
+import type { UserRepository } from "../domain/repository";
 
 /**
- * 認可ユースケースエラー
+ * ユースケースエラー
  */
-export const AuthzUseCaseError = defineCustomError("AuthzUseCaseError", {
+export const UserUseCaseError = defineCustomError("AuthzUseCaseError", {
   UserNotFound: true,
 } as const);
 
@@ -54,7 +48,7 @@ export type Resource = {
  *
  * 他のコンテキストに公開を行う
  */
-export interface AuthorizationUseCase {
+export interface UserUseCase {
   /**
    * 全ユーザーのIDリストを取得
    *
@@ -95,51 +89,21 @@ export interface AuthorizationUseCase {
    * @returns 更新成功時はundefined、エラー時はエラーを含むPromise<Result>
    */
   updateUser: (profile: UserProfile) => Promise<void>;
-
-  /**
-   * 指定されたリソースに対するユーザーのアクセス権限を確認
-   *
-   * @param userId - 権限を確認するユーザーのID
-   * @param resources - 権限を確認するリソースのマップ（キー: リソース識別子、値: Resource）
-   * @returns リソース識別子をキーとしたアクセス権限マップ
-   */
-  canAccess(
-    userId: UserId,
-    resources: Record<string, Resource>,
-  ): Promise<Record<string, ResourceAccess>>;
-
-  /**
-   * ユーザーのリソース権限を更新
-   *
-   * @param userId - 権限を更新するユーザーのID
-   * @param resource - 権限を更新するリソース
-   * @param access - 更新する権限設定（部分的な更新が可能）
-   * @returns 更新成功時はundefined
-   */
-  updatePermission: (
-    userId: UserId,
-    resource: Resource,
-    access: Partial<ResourceAccess>,
-  ) => Promise<void>;
 }
 
 /**
- * 認可ユースケース実装クラス
+ * ユーザー管理ユースケース実装クラス
  */
-export class AuthorizationUseCaseImpl implements AuthorizationUseCase {
+export class UserUseCaseImpl implements UserUseCase {
   /** ユーザーデータアクセス用リポジトリ */
   private readonly userRepo: UserRepository;
-  /** 権限データアクセス用リポジトリ */
-  private readonly permissionRepo: PermissionRepository;
-  /** デフォルト権限ポリシー関数 */
-  private readonly defaultPermissionPolicy: ResourcePermissionDefaultPolicy;
   /** トランザクション管理インスタンス */
   private readonly transactionManager: TransactionManager;
 
   /**
-   * AuthorizationUseCaseImplのコンストラクタ
+   * コンストラクタ
    *
-   * 認可ユースケースの実行に必要な依存関係を受け取り、
+   * ユースケースの実行に必要な依存関係を受け取り、
    * インスタンスを初期化します。
    *
    * @param transactionManager - トランザクション管理インスタンス
@@ -147,16 +111,9 @@ export class AuthorizationUseCaseImpl implements AuthorizationUseCase {
    * @param permissionRepo - 権限リポジトリインスタンス
    * @param defaultPermissionPolicy - デフォルト権限ポリシー関数
    */
-  constructor(
-    transactionManager: TransactionManager,
-    userRepo: UserRepository,
-    permissionRepo: PermissionRepository,
-    defaultPermissionPolicy: ResourcePermissionDefaultPolicy,
-  ) {
+  constructor(transactionManager: TransactionManager, userRepo: UserRepository) {
     this.transactionManager = transactionManager;
     this.userRepo = userRepo;
-    this.permissionRepo = permissionRepo;
-    this.defaultPermissionPolicy = defaultPermissionPolicy;
   }
 
   async listUsers(): Promise<UserId[]> {
@@ -193,59 +150,6 @@ export class AuthorizationUseCaseImpl implements AuthorizationUseCase {
   async deleteUser(userId: UserId): Promise<void> {
     return await this.transactionManager.executeInTx(async (tx) => {
       return this.userRepo.deleteUser(tx, userId);
-    });
-  }
-
-  async canAccess(
-    userId: UserId,
-    resources: Record<string, Resource>,
-  ): Promise<Record<string, ResourceAccess>> {
-    const resourceModels: Record<string, ResourceModel> = {};
-    for (const [key, res] of Object.entries(resources)) {
-      resourceModels[key] = ResourceModel.fromObject(res);
-    }
-
-    const { user, permissions } = await this.transactionManager.executeInTx(async (tx) => {
-      const permissions = await this.permissionRepo.getPermissions(tx, userId, resourceModels);
-      const user = await this.userRepo.getUserById(tx, userId);
-      return { user, permissions };
-    });
-
-    if (user === null) {
-      throw new AuthzUseCaseError(`User with ID ${userId} not found`, "UserNotFound");
-    }
-
-    const accesses: Record<string, ResourceAccess> = {};
-    for (const [key, res] of Object.entries(resourceModels)) {
-      const permission = permissions ? permissions[key] : null;
-      accesses[key] = ResourcePermissionModel.canAccess(
-        user,
-        res,
-        permission,
-        this.defaultPermissionPolicy,
-      );
-    }
-    return accesses;
-  }
-
-  async updatePermission(
-    userId: UserId,
-    resource: Resource,
-    access: { canRead?: boolean; canWrite?: boolean },
-  ): Promise<void> {
-    const resourceModel = ResourceModel.fromObject(resource);
-
-    return this.transactionManager.executeInTx(async (tx) => {
-      const permissions = await this.permissionRepo.getPermissions(tx, userId, {
-        [resource.id]: resourceModel,
-      });
-
-      const updatedPermission = ResourcePermissionModel.update(
-        permissions ? permissions[resource.id] : null,
-        access,
-      );
-
-      return await this.permissionRepo.savePermission(tx, updatedPermission);
     });
   }
 }
