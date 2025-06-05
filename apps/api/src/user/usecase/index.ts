@@ -1,4 +1,5 @@
 import { type TransactionManager, defineCustomError } from "../../shared";
+import { UserDomainError } from "../domain/error";
 import { type UserId, UserModel } from "../domain/model";
 import type { UserRepository } from "../domain/repository";
 
@@ -7,7 +8,14 @@ import type { UserRepository } from "../domain/repository";
  */
 export const UserUseCaseError = defineCustomError("UserUseCaseError", {
   UserNotFound: true,
+  UserAlreadyExists: true,
+  ValidationError: true,
+  PermissionDenied: true,
+  DatabaseError: true,
+  InternalError: true,
 } as const);
+
+export type UserUseCaseError = InstanceType<typeof UserUseCaseError>;
 
 /**
  * リソースアクセス権限
@@ -25,8 +33,8 @@ export type ResourceAccess = {
 export type UserProfile = {
   /** ユーザーの一意識別子 */
   id: UserId;
-  /** ユーザーのロール一覧（オプション） */
-  roles?: string[];
+  /** ユーザーのロール一覧 */
+  roles: string[];
   /** ユーザーの表示名（オプション） */
   name?: string;
   /** ユーザーの所属部署（オプション） */
@@ -116,40 +124,96 @@ export class UserUseCaseImpl implements UserUseCase {
     this.userRepo = userRepo;
   }
 
+  /**
+   * ドメインエラーをユースケースエラーに変換
+   */
+  private mapError(err: unknown): UserUseCaseError {
+    if (err instanceof UserDomainError) {
+      switch (err.code) {
+        case UserDomainError.codes.DatabaseError:
+          return new UserUseCaseError(
+            "Database operation failed",
+            UserUseCaseError.codes.DatabaseError,
+            { cause: err },
+          );
+        case UserDomainError.codes.UserNotFound:
+          return new UserUseCaseError("User not found", UserUseCaseError.codes.UserNotFound, {
+            cause: err,
+          });
+        case UserDomainError.codes.ModelValidationError:
+          return new UserUseCaseError(
+            "Invalid user data provided",
+            UserUseCaseError.codes.ValidationError,
+            { cause: err },
+          );
+        default:
+          return new UserUseCaseError(
+            "Domain error occurred",
+            UserUseCaseError.codes.InternalError,
+            { cause: err },
+          );
+      }
+    }
+    return new UserUseCaseError(
+      "An unexpected error occurred",
+      UserUseCaseError.codes.InternalError,
+      { cause: err },
+    );
+  }
+
   async listUsers(): Promise<UserId[]> {
-    return this.transactionManager.executeInTx(async (tx) => {
-      return await this.userRepo.listUsers(tx);
-    });
+    try {
+      return await this.transactionManager.executeInTx(async (tx) => {
+        return await this.userRepo.listUsers(tx);
+      });
+    } catch (error) {
+      throw this.mapError(error);
+    }
   }
 
   async getUser(userId: UserId): Promise<UserProfile | null> {
-    const user = await this.transactionManager.executeInTx(async (tx) => {
-      return this.userRepo.getUserById(tx, userId);
-    });
-    return user;
+    try {
+      return await this.transactionManager.executeInTx(async (tx) => {
+        return this.userRepo.getUserById(tx, userId);
+      });
+    } catch (error) {
+      throw this.mapError(error);
+    }
   }
 
   async createUser(userProfile: Omit<UserProfile, "id">): Promise<UserId> {
-    const user = UserModel.create(userProfile);
+    try {
+      const user = UserModel.create(userProfile);
 
-    await this.transactionManager.executeInTx(async (tx) => {
-      return this.userRepo.saveUser(tx, user);
-    });
+      await this.transactionManager.executeInTx(async (tx) => {
+        return this.userRepo.saveUser(tx, user);
+      });
 
-    return user.id;
+      return user.id;
+    } catch (error) {
+      throw this.mapError(error);
+    }
   }
 
   async updateUser(userProfile: UserProfile): Promise<void> {
-    const user = UserModel.fromObject(userProfile);
+    try {
+      const user = UserModel.fromObject(userProfile);
 
-    return await this.transactionManager.executeInTx(async (tx) => {
-      return this.userRepo.saveUser(tx, user);
-    });
+      await this.transactionManager.executeInTx(async (tx) => {
+        return this.userRepo.saveUser(tx, user);
+      });
+    } catch (error) {
+      throw this.mapError(error);
+    }
   }
 
   async deleteUser(userId: UserId): Promise<void> {
-    return await this.transactionManager.executeInTx(async (tx) => {
-      return this.userRepo.deleteUser(tx, userId);
-    });
+    try {
+      await this.transactionManager.executeInTx(async (tx) => {
+        return this.userRepo.deleteUser(tx, userId);
+      });
+    } catch (error) {
+      throw this.mapError(error);
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import type { DrizzlePgTransaction, TransactionAdapter, Tx } from "../../../shared";
+import { UserId } from "../../../user/domain/model";
 import { TopicDomainError } from "../../domain/error";
 import type { TopicListFilter, TopicRepository } from "../../domain/repository";
 import { type TopicId, TopicModel } from "../../domain/topic-model";

@@ -1,8 +1,16 @@
 import { z } from "zod";
-import type { UserId } from "../../user/domain/model";
+import { type UserId, UserId as UserIdFactory } from "../../user/domain/model";
 import { TopicDomainError } from "./error";
 
 const ErrCodes = TopicDomainError.codes;
+
+/**
+ * UserIdのカスタムZodスキーマ
+ */
+const userIdZodSchema = z
+  .string()
+  .min(1)
+  .transform((val) => UserIdFactory.fromString(val));
 
 /**
  * トピックID値オブジェクト
@@ -46,7 +54,7 @@ const topicModelSchema = z
     id: topicIdSchema,
     title: z.string().min(1, "Title is required").max(200, "Title must be 200 characters or less"),
     description: z.string().max(2000, "Description must be 2000 characters or less").optional(),
-    creatorId: z.string().min(1, "Creator ID is required"), // UserId as string
+    creatorId: userIdZodSchema,
     createdAt: z.date(),
     updatedAt: z.date(),
   })

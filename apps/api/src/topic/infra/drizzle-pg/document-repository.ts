@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { InferSelectModel } from "drizzle-orm";
 
 import type { DrizzlePgTransaction, TransactionAdapter, Tx } from "../../../shared";
-import type { UserId } from "../../../user/domain/model";
+import { UserId } from "../../../user/domain/model";
 import {
   type DocumentAnalysisResult,
   type DocumentId,
@@ -10,7 +10,7 @@ import {
 } from "../../domain/document-model";
 import { DocumentDomainError } from "../../domain/error";
 import type { DocumentRepository } from "../../domain/repository";
-import type { TopicId } from "../../domain/topic-model";
+import { TopicId } from "../../domain/topic-model";
 import { documents } from "./schema";
 
 const ErrCodes = DocumentDomainError.codes;
@@ -140,8 +140,8 @@ export class DrizzleDocumentRepository implements DocumentRepository {
 
       return DocumentModel.fromObject({
         id: row.id,
-        ownerId: row.ownerId,
-        topicId: row.topicId,
+        ownerId: UserId.fromString(row.ownerId),
+        topicId: TopicId.fromString(row.topicId),
         filename: row.filename,
         filePath: row.filePath,
         fileSize: row.fileSize,

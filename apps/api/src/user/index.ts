@@ -1,5 +1,5 @@
-import { type DIContainer, defineDependency, defineProvider } from "../shared/index";
-import { drizzlePgTransactionManager } from "../shared/transaction/drizzle-pg";
+import { type DIContainer, defineDependency, defineProvider } from "@app/shared/index";
+import { drizzlePgTransactionManager } from "@app/shared/transaction/drizzle-pg";
 
 import { DrizzleUserRepository } from "./infra/drizzle-pg/user-repository";
 
@@ -24,7 +24,7 @@ const useCaseToken = defineDependency<UserUseCase>("User.UseCase");
 /**
  * ユーザー管理ユースケースの実装定義
  */
-export const useCase = {
+export const userUseCase = {
   /** ユースケースの依存関係トークン */
   token: useCaseToken,
 
@@ -53,7 +53,7 @@ export const registerUserManagementModule = (
 ) => {
   switch (args.impl.type) {
     case "drizzlePg":
-      container.registerProvider(useCase.drizzlePg);
+      container.registerProvider(userUseCase.drizzlePg);
       return;
     default:
       throw new Error(`Unsupported UserManagementModule implementation: ${args.impl}`);

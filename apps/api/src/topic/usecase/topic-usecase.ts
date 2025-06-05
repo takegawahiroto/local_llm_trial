@@ -1,8 +1,8 @@
 import { type TransactionManager, defineCustomError } from "../../shared";
-import type { UserId } from "../../user/domain/model";
+import type { UserId } from "../../user";
 import { TopicDomainError } from "../domain/error";
 import type { TopicListFilter, TopicRepository } from "../domain/repository";
-import { type TopicId, TopicModel, type TopicModelInput } from "../domain/topic-model";
+import { type TopicId, TopicModel } from "../domain/topic-model";
 
 /**
  * トピック管理ユースケースエラー
@@ -82,7 +82,7 @@ export class TopicUseCaseImpl implements TopicUseCase {
       const topic = TopicModel.create({
         title: input.title,
         description: input.description,
-        creatorId: input.creatorId as string,
+        creatorId: input.creatorId,
       });
 
       await this.transactionManager.executeInTx(async (tx) => {

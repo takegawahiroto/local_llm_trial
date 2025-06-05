@@ -1,9 +1,25 @@
 import { z } from "zod";
-import type { UserId } from "../../user/domain/model";
+import { type UserId, UserId as UserIdFactory } from "../../user/domain/model";
 import { DocumentDomainError } from "./error";
-import type { TopicId } from "./topic-model";
+import { type TopicId, TopicId as TopicIdFactory } from "./topic-model";
 
 const ErrCodes = DocumentDomainError.codes;
+
+/**
+ * UserIdのカスタムZodスキーマ
+ */
+const userIdZodSchema = z
+  .string()
+  .min(1)
+  .transform((val) => UserIdFactory.fromString(val));
+
+/**
+ * TopicIdのカスタムZodスキーマ
+ */
+const topicIdZodSchema = z
+  .string()
+  .min(1)
+  .transform((val) => TopicIdFactory.fromString(val));
 
 /**
  * ドキュメントID値オブジェクト
@@ -56,8 +72,8 @@ declare const documentModelBrand: unique symbol;
 const documentModelSchema = z
   .object({
     id: documentIdSchema,
-    ownerId: z.string().min(1, "Owner ID is required"), // UserId as string
-    topicId: z.string().min(1, "Topic ID is required"), // TopicId as string
+    ownerId: userIdZodSchema,
+    topicId: topicIdZodSchema,
     filename: z.string().min(1, "Filename is required"),
     filePath: z.string().min(1, "File path is required"),
     fileSize: z

@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -7,15 +8,17 @@ const { pushSchema } = require("drizzle-kit/api");
 
 import { DIContainer } from "../../shared";
 import { registerDrizzlePgTransactionManager } from "../../shared/transaction/drizzle-pg";
-import { users } from "../../user/infra/drizzle-pg/schema";
-import { UserId, registerUserManagementModule } from "../../user/module";
-import { documents, topics } from "../infra/drizzle-pg/schema";
+
 import {
   type CreateTopicInput,
   TopicId,
   type UpdateTopicInput,
   registerTopicManagementModule,
-} from "../module";
+  topicUseCase,
+} from "../";
+import { registerUserManagementModule, userUseCase } from "../../user";
+import { users } from "../../user/infra/drizzle-pg/schema";
+import { documents, topics } from "../infra/drizzle-pg/schema";
 
 describe("Topic.UseCase", () => {
   let container: DIContainer;
@@ -42,11 +45,11 @@ describe("Topic.UseCase", () => {
 
   describe("TopicUseCaseImpl", () => {
     test("createTopic でトピックを作成できる", async () => {
-      const { topicUseCase } = await import("../module");
+      const { topicUseCase } = await import("../");
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // まずユーザーを作成
-      const { useCase } = await import("../../user/module");
+      const { userUseCase: useCase } = await import("../../user/");
       const userUseCaseInstance = await container.resolve(useCase.token);
       const userId = await userUseCaseInstance.createUser({
         name: "田中太郎",
@@ -67,12 +70,10 @@ describe("Topic.UseCase", () => {
     });
 
     test("getTopicById で作成したトピックを取得できる", async () => {
-      const { topicUseCase } = await import("../module");
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // ユーザー作成
-      const { useCase } = await import("../../user/module");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "佐藤花子",
         roles: ["expert"],
@@ -98,8 +99,7 @@ describe("Topic.UseCase", () => {
     });
 
     test("存在しないトピックを取得するとnullが返される", async () => {
-      const { topicUseCase } = await import("../module");
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
+      const topicUseCaseInstance = await container.resolve(topicUseCase);
 
       const nonExistentTopicId = TopicId.fromString("non-existent-id");
       const topic = await topicUseCaseInstance.getTopicById(nonExistentTopicId);
@@ -108,12 +108,10 @@ describe("Topic.UseCase", () => {
     });
 
     test("updateTopic でトピック情報を更新できる", async () => {
-      const { topicUseCase } = await import("../module");
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
+      const topicUseCaseInstance = await container.resolve(topicUseCase);
 
       // ユーザー作成
-      const { useCase } = await import("../../user/module");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "山田一郎",
         roles: ["expert"],
@@ -147,12 +145,10 @@ describe("Topic.UseCase", () => {
     });
 
     test("updateTopic で作成者以外が更新しようとすると権限エラーになる", async () => {
-      const { topicUseCase } = await import("../module");
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // ユーザー作成（作成者）
-      const { useCase } = await import("../../user/module");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const creatorId = await userUseCaseInstance.createUser({
         name: "作成者",
         roles: ["expert"],
@@ -184,12 +180,10 @@ describe("Topic.UseCase", () => {
     });
 
     test("listTopics で全トピック一覧を取得できる", async () => {
-      const { topicUseCase } = await import("../module");
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // ユーザー作成
-      const { useCase } = await import("../../user/module");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "テストユーザー",
         roles: ["expert"],
@@ -215,12 +209,10 @@ describe("Topic.UseCase", () => {
     });
 
     test("listTopics でクリエーター別にフィルタリングできる", async () => {
-      const { topicUseCase } = await import("../module");
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 複数ユーザー作成
-      const { useCase } = await import("../../user/module");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const user1Id = await userUseCaseInstance.createUser({
         name: "ユーザー1",
         roles: ["expert"],
@@ -250,12 +242,10 @@ describe("Topic.UseCase", () => {
     });
 
     test("deleteTopicById でトピックを削除できる", async () => {
-      const { topicUseCase } = await import("../module");
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // ユーザー作成
-      const { useCase } = await import("../../user/module");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "削除テストユーザー",
         roles: ["expert"],
@@ -280,12 +270,10 @@ describe("Topic.UseCase", () => {
     });
 
     test("deleteTopicById で作成者以外が削除しようとすると権限エラーになる", async () => {
-      const { topicUseCase } = await import("../module");
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // ユーザー作成
-      const { useCase } = await import("../../user/module");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const creatorId = await userUseCaseInstance.createUser({
         name: "作成者",
         roles: ["expert"],
@@ -308,11 +296,9 @@ describe("Topic.UseCase", () => {
     });
 
     test("バリデーションエラーが適切にハンドリングされる", async () => {
-      const { topicUseCase } = await import("../module");
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
-      const { useCase } = await import("../../user/module");
-      const userUseCaseInstance = await container.resolve(useCase.token);
+      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "バリデーションテストユーザー",
         roles: ["expert"],

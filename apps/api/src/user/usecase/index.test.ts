@@ -2,10 +2,10 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
+import { UserId, type UserProfile, registerUserManagementModule } from "..";
 import { DIContainer } from "../../shared";
 import { registerDrizzlePgTransactionManager } from "../../shared/transaction/drizzle-pg";
 import { users } from "../infra/drizzle-pg/schema";
-import { UserId, type UserProfile, registerUserManagementModule } from "../module";
 
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -35,7 +35,7 @@ describe("User.UseCase", () => {
 
   describe("UserUseCaseImpl", () => {
     test("createUser でユーザーを作成できる", async () => {
-      const { useCase } = await import("../module");
+      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       const userProfile: Omit<UserProfile, "id"> = {
@@ -51,7 +51,7 @@ describe("User.UseCase", () => {
     });
 
     test("getUser で作成したユーザーを取得できる", async () => {
-      const { useCase } = await import("../module");
+      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       const userProfile: Omit<UserProfile, "id"> = {
@@ -72,7 +72,7 @@ describe("User.UseCase", () => {
     });
 
     test("存在しないユーザーを取得するとnullが返される", async () => {
-      const { useCase } = await import("../module");
+      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       const nonExistentUserId = UserId.fromString("non-existent-id");
@@ -82,7 +82,7 @@ describe("User.UseCase", () => {
     });
 
     test("updateUser でユーザー情報を更新できる", async () => {
-      const { useCase } = await import("../module");
+      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       // ユーザー作成
@@ -110,7 +110,7 @@ describe("User.UseCase", () => {
     });
 
     test("listUsers で全ユーザーのIDリストを取得できる", async () => {
-      const { useCase } = await import("../module");
+      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       // 複数ユーザーを作成
@@ -134,7 +134,7 @@ describe("User.UseCase", () => {
     });
 
     test("deleteUser でユーザーを削除できる", async () => {
-      const { useCase } = await import("../module");
+      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       // ユーザー作成
@@ -159,10 +159,12 @@ describe("User.UseCase", () => {
     });
 
     test("オプション項目なしでユーザーを作成できる", async () => {
-      const { useCase } = await import("../module");
+      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
-      const minimalProfile: Omit<UserProfile, "id"> = {};
+      const minimalProfile: Omit<UserProfile, "id"> = {
+        roles: ["default"],
+      };
 
       const userId = await userUseCase.createUser(minimalProfile);
       const retrievedUser = await userUseCase.getUser(userId);
@@ -174,10 +176,11 @@ describe("User.UseCase", () => {
     });
 
     test("部分的な項目でユーザーを作成できる", async () => {
-      const { useCase } = await import("../module");
+      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       const partialProfile: Omit<UserProfile, "id"> = {
+        roles: ["user"],
         name: "部分テストユーザー",
       };
 
@@ -187,7 +190,8 @@ describe("User.UseCase", () => {
       expect(retrievedUser).toEqual({
         id: userId,
         name: "部分テストユーザー",
-        roles: ["default"], // デフォルト値
+        roles: ["user"],
+        department: undefined,
       });
     });
   });
