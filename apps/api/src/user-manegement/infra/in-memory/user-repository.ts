@@ -9,11 +9,11 @@ const ErrCodes = UserManegementDomainError.codes;
 const users: Record<string, UserModel> = {};
 
 /**
- * In-memory implementation of UserRepository
+ * In-memory implementation of UserRepository * In-memory implementation of UserRepository
  */
 export class InMemoryUserRepository implements UserRepository {
   async listUsers(tx: Tx): Promise<UserId[]> {
-    return Object.keys(users).map(id => new UserId(id));
+    return Object.keys(users).map((id) => new UserId(id));
   }
 
   async getUserById(tx: Tx, userId: UserId): Promise<UserModel | null> {
@@ -29,9 +29,10 @@ export class InMemoryUserRepository implements UserRepository {
     if (!users[userId.value]) {
       throw new UserManegementDomainError(
         `User with ID ${userId.value} not found`,
-        ErrCodes.USER_NOT_FOUND
+        ErrCodes.USER_NOT_FOUND,
       );
     }
     delete users[userId.value];
   }
 }
+
