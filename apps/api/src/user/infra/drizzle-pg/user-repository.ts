@@ -29,7 +29,7 @@ export class DrizzleUserRepository implements UserRepository {
 
       return userIds;
     } catch (error) {
-      throw new UserDomainError("Failed to list users", ErrCodes.DatabseError, {
+      throw new UserDomainError("Failed to list users", ErrCodes.DatabaseError, {
         cause: error,
       });
     }
@@ -54,12 +54,12 @@ export class DrizzleUserRepository implements UserRepository {
         id: row.id,
         name: row.name || undefined,
         roles: row.roles || ["default"],
-        depertment: row.depertment || undefined,
+        department: row.department || undefined,
       });
 
       return userModel;
     } catch (error) {
-      throw new UserDomainError("Failed to get user by ID", ErrCodes.DatabseError, {
+      throw new UserDomainError("Failed to get user by ID", ErrCodes.DatabaseError, {
         cause: error,
       });
     }
@@ -76,7 +76,7 @@ export class DrizzleUserRepository implements UserRepository {
           id: user.id as string,
           name: user.name || null,
           roles: user.roles || null,
-          depertment: user.depertment || null,
+          department: user.department || null,
           createdAt: now,
           updatedAt: now,
         })
@@ -85,12 +85,12 @@ export class DrizzleUserRepository implements UserRepository {
           set: {
             name: user.name || null,
             roles: user.roles || null,
-            depertment: user.depertment || null,
+            department: user.department || null,
             updatedAt: now,
           },
         });
     } catch (error) {
-      throw new UserDomainError("Failed to save user", ErrCodes.DatabseError, {
+      throw new UserDomainError("Failed to save user", ErrCodes.DatabaseError, {
         cause: error,
       });
     }
@@ -101,7 +101,7 @@ export class DrizzleUserRepository implements UserRepository {
       const transaction = this.txAdapter.toNative(tx);
       await transaction.delete(users).where(eq(users.id, userId as string));
     } catch (error) {
-      throw new UserDomainError("Failed to delete user", ErrCodes.DatabseError, {
+      throw new UserDomainError("Failed to delete user", ErrCodes.DatabaseError, {
         cause: error,
       });
     }

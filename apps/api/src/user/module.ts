@@ -10,9 +10,9 @@ import { DrizzleUserRepository } from "./infra/drizzle-pg/user-repository";
 import { type UserUseCase, UserUseCaseImpl } from "./usecase";
 
 /**
- * 認可コンテキストのモジュール定義
+ * ユーザー管理コンテキストのモジュール定義
  *
- * このモジュールは認可機能に関連する型定義、依存関係の定義、
+ * このモジュールはユーザー管理機能に関連する型定義、依存関係の定義、
  * およびユースケースの実装を提供します。
  */
 
@@ -21,19 +21,19 @@ export { UserId } from "./domain/model.ts";
 export type { Resource, UserProfile, UserUseCase as UseCase } from "./usecase";
 
 /**
- * 認可ユースケースの依存関係トークン
+ * ユーザー管理ユースケースの依存関係トークン
  */
-const useCaseToken = defineDependency<UserUseCase>("Authz.UseCase");
+const useCaseToken = defineDependency<UserUseCase>("User.UseCase");
 
 /**
- * 認可ユースケースの実装定義
+ * ユーザー管理ユースケースの実装定義
  */
 export const useCase = {
   /** ユースケースの依存関係トークン */
   token: useCaseToken,
 
   /**
-   * Drizzle PostgreSQL実装を用いるAuthorizationUseCase
+   * Drizzle PostgreSQL実装を用いるUserUseCase
    */
   drizzlePg: defineProvider(useCaseToken, {
     dependencies: {
@@ -49,7 +49,7 @@ export const useCase = {
   }),
 };
 
-export const registerUserManegementModule = (
+export const registerUserManagementModule = (
   container: DIContainer,
   args: {
     impl: { type: "drizzlePg" };
@@ -60,6 +60,6 @@ export const registerUserManegementModule = (
       container.registerProvider(useCase.drizzlePg);
       return;
     default:
-      throw new Error(`Unsupported UserManegementModule implementation: ${args.impl}`);
+      throw new Error(`Unsupported UserManagementModule implementation: ${args.impl}`);
   }
 };

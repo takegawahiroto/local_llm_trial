@@ -5,7 +5,7 @@ import type { UserRepository } from "../domain/repository";
 /**
  * ユースケースエラー
  */
-export const UserUseCaseError = defineCustomError("AuthzUseCaseError", {
+export const UserUseCaseError = defineCustomError("UserUseCaseError", {
   UserNotFound: true,
 } as const);
 
@@ -30,7 +30,7 @@ export type UserProfile = {
   /** ユーザーの表示名（オプション） */
   name?: string;
   /** ユーザーの所属部署（オプション） */
-  depertment?: string;
+  department?: string;
 };
 
 /**

@@ -49,7 +49,7 @@ const userModelSchema = z
     id: userIdSchema,
     roles: z.string().array().optional().default(["default"]), // TODO: Roleもモデルにする
     name: z.string().min(1, "Name is required").optional(),
-    depertment: z.string().min(1, "Department is required").optional(),
+    department: z.string().min(1, "Department is required").optional(),
   })
   .brand<typeof userModelBrand>();
 

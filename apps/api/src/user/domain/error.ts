@@ -1,7 +1,7 @@
 import { defineCustomError } from "../../shared";
 
-export const UserDomainError = defineCustomError("UserManegementDomainError", {
+export const UserDomainError = defineCustomError("UserDomainError", {
   ModelValidationError: true,
   UserNotFound: true,
-  DatabseError: true,
+  DatabaseError: true,
 } as const);
