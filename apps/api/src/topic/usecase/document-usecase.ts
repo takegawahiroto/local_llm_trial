@@ -24,6 +24,8 @@ export const DocumentUseCaseError = defineCustomError("DocumentUseCaseError", {
   InternalError: true,
 } as const);
 
+export type DocumentUseCaseError = InstanceType<typeof DocumentUseCaseError>;
+
 /**
  * ドキュメントアップロード用入力型
  */
@@ -137,7 +139,7 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
           filename: input.filename,
           filePath: input.filePath,
           fileSize: input.fileSize,
-          mimeType: input.mimeType,
+          mimeType: input.mimeType as "application/pdf",
         });
 
         await this.documentRepo.save(tx, document);

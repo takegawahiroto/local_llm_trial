@@ -15,6 +15,8 @@ export const TopicUseCaseError = defineCustomError("TopicUseCaseError", {
   InternalError: true,
 } as const);
 
+export type TopicUseCaseError = InstanceType<typeof TopicUseCaseError>;
+
 /**
  * トピック作成用入力型
  */

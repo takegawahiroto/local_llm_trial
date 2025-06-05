@@ -98,6 +98,9 @@ export const UserDomainError = defineCustomError("UserDomainError", {
   UserNotFound: true,
   DatabaseError: true,
 } as const);
+
+// 型としても使用するため、同名の型をエクスポートする
+export type UserDomainError = InstanceType<typeof UserDomainError>;
 ```
 
 ## ユースケース層
@@ -115,6 +118,9 @@ export const UserUseCaseError = defineCustomError("UserUseCaseError", {
   ValidationError: true,
   PermissionDenied: true,
 } as const);
+
+// 型としても使用するため、同名の型をエクスポートする
+export type UserUseCaseError = InstanceType<typeof UserUseCaseError>;
 ```
 
 **ユースケースはインターフェースとして定義し公開する(利用元での依存注入用)**
@@ -387,6 +393,7 @@ describe("<コンテキスト名>.<Domain/UseCase/Infra>", () => {
 - biomeを利用する: `npx biome check`で実行し、エラーがあれば修正する。修正手順は以下の通り
   1. `npx biome format --fix`/`npx biome lint --fix`で自動修正可能なものは対応
   2. `npx biome check`で残りのエラーを確認し修正
+- `(p)npm test`で`biome check`も自動実行されます
 
 ### コメント
 

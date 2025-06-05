@@ -83,17 +83,9 @@ export const documentUseCase = {
   drizzlePg: defineProvider(documentUseCaseToken, {
     dependencies: {
       drizzlePgTransactionManager: drizzlePgTransactionManager.token,
+      documentAnalysisQueue: documentAnalysisQueueToken,
     },
-    factory: ({ drizzlePgTransactionManager }, container) => {
-      // オプション依存関係を手動で解決
-      let documentAnalysisQueue: DocumentAnalysisQueue | undefined;
-      try {
-        documentAnalysisQueue = container.resolve(documentAnalysisQueueToken);
-      } catch {
-        // 解決できない場合はundefinedのまま
-        documentAnalysisQueue = undefined;
-      }
-
+    factory: ({ drizzlePgTransactionManager, documentAnalysisQueue }) => {
       return new DocumentUseCaseImpl(
         drizzlePgTransactionManager,
         new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),

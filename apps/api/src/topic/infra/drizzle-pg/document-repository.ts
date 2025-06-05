@@ -134,20 +134,30 @@ export class DrizzleDocumentRepository implements DocumentRepository {
   }
 
   private mapRowToModel(row: DocumentRow): DocumentModel {
-    // JSONBカラムはDrizzleが自動的にパース/シリアライズするため、直接使用
-    const analysisResult = row.analysisResult as DocumentAnalysisResult | undefined;
+    try {
+      // JSONBカラムはDrizzleが自動的にパース/シリアライズするため、直接使用
+      const analysisResult = row.analysisResult as DocumentAnalysisResult | undefined;
 
-    return DocumentModel.fromObject({
-      id: row.id,
-      ownerId: row.ownerId,
-      topicId: row.topicId,
-      filename: row.filename,
-      filePath: row.filePath,
-      fileSize: row.fileSize,
-      mimeType: row.mimeType,
-      analysisResult,
-      uploadedAt: row.uploadedAt,
-      analyzedAt: row.analyzedAt || undefined,
-    });
+      return DocumentModel.fromObject({
+        id: row.id,
+        ownerId: row.ownerId,
+        topicId: row.topicId,
+        filename: row.filename,
+        filePath: row.filePath,
+        fileSize: row.fileSize,
+        mimeType: row.mimeType as "application/pdf",
+        analysisResult,
+        uploadedAt: row.uploadedAt,
+        analyzedAt: row.analyzedAt || undefined,
+      });
+    } catch (error) {
+      throw new DocumentDomainError(
+        "Failed to map database row to document model",
+        ErrCodes.DatabaseError,
+        {
+          cause: error,
+        },
+      );
+    }
   }
 }

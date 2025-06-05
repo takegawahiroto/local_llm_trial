@@ -35,7 +35,14 @@ describe("Document.UseCase", () => {
     container = new DIContainer();
     registerDrizzlePgTransactionManager(container, db);
     registerUserManagementModule(container, { impl: { type: "drizzlePg" } });
-    registerTopicManagementModule(container, { impl: { type: "drizzlePg" } });
+    registerTopicManagementModule(container, {
+      impl: { type: "drizzlePg" },
+      documentAnalysisQueue: {
+        enqueue: async () => {
+          // テスト用のモック実装
+        },
+      },
+    });
   });
 
   afterEach(async () => {

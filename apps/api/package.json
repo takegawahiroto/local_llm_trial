@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "tsc --noEmit && vitest run"
+    "test": "tsc --noEmit && npx biome check && vitest run"
   },
   "packageManager": "pnpm@10.11.0",
   "dependencies": {

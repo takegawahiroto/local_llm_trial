@@ -141,7 +141,9 @@ describe("Topic.UseCase", () => {
       const updatedTopic = await topicUseCaseInstance.getTopicById(topicId);
       expect(updatedTopic?.title).toBe("更新されたタイトル");
       expect(updatedTopic?.description).toBe("更新された説明");
-      expect(updatedTopic?.updatedAt.getTime()).toBeGreaterThan(updatedTopic?.createdAt.getTime());
+      expect(updatedTopic?.updatedAt.getTime()).toBeGreaterThan(
+        updatedTopic?.createdAt.getTime() ?? 0,
+      );
     });
 
     test("updateTopic で作成者以外が更新しようとすると権限エラーになる", async () => {

@@ -1,4 +1,4 @@
-import { and, eq, like } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import type { DrizzlePgTransaction, TransactionAdapter, Tx } from "../../../shared";
 import { TopicDomainError } from "../../domain/error";
@@ -77,17 +77,17 @@ export class DrizzleTopicRepository implements TopicRepository {
     try {
       const transaction = this.txAdapter.toNative(tx);
 
-      let query = transaction.select().from(topics);
-
       // フィルター適用
-      if (filter?.creatorId) {
-        query = query.where(eq(topics.creatorId, filter.creatorId as string));
-      }
-
-      // 作成日時降順でソート
-      query = query.orderBy(topics.createdAt);
-
-      const results = await query;
+      const results = await (() => {
+        if (filter?.creatorId) {
+          return transaction
+            .select()
+            .from(topics)
+            .where(eq(topics.creatorId, filter.creatorId as string))
+            .orderBy(topics.createdAt);
+        }
+        return transaction.select().from(topics).orderBy(topics.createdAt);
+      })();
 
       return results.map((row) =>
         TopicModel.fromObject({
