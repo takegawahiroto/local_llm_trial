@@ -18,28 +18,9 @@ export const UserUseCaseError = defineCustomError("UserUseCaseError", {
 export type UserUseCaseError = InstanceType<typeof UserUseCaseError>;
 
 /**
- * リソースアクセス権限
- */
-export type ResourceAccess = {
-  /** 読み取り権限の有無 */
-  canRead: boolean;
-  /** 書き込み権限の有無 */
-  canWrite: boolean;
-};
-
-/**
  * ユーザープロファイル
  */
-export type UserProfile = {
-  /** ユーザーの一意識別子 */
-  id: UserId;
-  /** ユーザーのロール一覧 */
-  roles: string[];
-  /** ユーザーの表示名（オプション） */
-  name?: string;
-  /** ユーザーの所属部署（オプション） */
-  department?: string;
-};
+export type UserProfile = Omit<UserModel, never>;
 
 /**
  * アクセス制御の対象となるリソース

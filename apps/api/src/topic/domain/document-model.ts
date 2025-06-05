@@ -95,8 +95,6 @@ const documentModelSchema = z
         }),
       ])
       .optional(),
-    uploadedAt: z.date(),
-    analyzedAt: z.date().optional(),
   })
   .brand<typeof documentModelBrand>();
 
@@ -125,7 +123,6 @@ export const DocumentModel = {
       ...input,
       id: crypto.randomUUID(),
       analysisResult: { status: "PENDING" as const },
-      uploadedAt: new Date(),
     };
     return DocumentModel.fromObject(documentData);
   },
@@ -140,10 +137,6 @@ export const DocumentModel = {
     const updatedData = {
       ...document,
       analysisResult,
-      analyzedAt:
-        analysisResult.status === "COMPLETED" || analysisResult.status === "FAILED"
-          ? new Date()
-          : document.analyzedAt,
     };
     return DocumentModel.fromObject(updatedData);
   },

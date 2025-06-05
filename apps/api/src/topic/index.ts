@@ -22,12 +22,16 @@ export type {
   TopicUseCase,
   CreateTopicInput,
   UpdateTopicInput,
+  TopicDetail,
+  TopicSummary,
 } from "./usecase/topic-usecase";
 export type {
   DocumentUseCase,
   UploadDocumentInput,
   AnalysisResultUpdate,
   DocumentAnalysisQueue,
+  DocumentDetail,
+  DocumentSummary,
 } from "./usecase/document-usecase";
 export type { TopicListFilter } from "./domain/repository";
 

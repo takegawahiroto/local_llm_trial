@@ -36,6 +36,16 @@ export type UpdateTopicInput = {
 };
 
 /**
+ * トピック詳細情報（DTO）
+ */
+export type TopicDetail = Omit<TopicModel, "createdAt" | "updatedAt">;
+
+/**
+ * トピック一覧項目（DTO）
+ */
+export type TopicSummary = Omit<TopicDetail, "description">;
+
+/**
  * トピック管理ユースケースインターフェース
  */
 export interface TopicUseCase {
@@ -52,12 +62,12 @@ export interface TopicUseCase {
   /**
    * 指定されたIDのトピックを取得
    */
-  getTopicById: (topicId: TopicId) => Promise<TopicModel | null>;
+  getTopicById: (topicId: TopicId) => Promise<TopicDetail | null>;
 
   /**
    * フィルター条件でトピック一覧を取得
    */
-  listTopics: (filter?: TopicListFilter) => Promise<TopicModel[]>;
+  listTopics: (filter?: TopicListFilter) => Promise<TopicSummary[]>;
 
   /**
    * トピックを削除
@@ -123,20 +133,26 @@ export class TopicUseCaseImpl implements TopicUseCase {
     }
   }
 
-  async getTopicById(topicId: TopicId): Promise<TopicModel | null> {
+  async getTopicById(topicId: TopicId): Promise<TopicDetail | null> {
     try {
-      return await this.transactionManager.executeInTx(async (tx) => {
+      const topic = await this.transactionManager.executeInTx(async (tx) => {
         return await this.topicRepo.findById(tx, topicId);
       });
+      return topic; // TopicModel は TopicDetail と互換
     } catch (error) {
       throw this.mapError(error);
     }
   }
 
-  async listTopics(filter?: TopicListFilter): Promise<TopicModel[]> {
+  async listTopics(filter?: TopicListFilter): Promise<TopicSummary[]> {
     try {
-      return await this.transactionManager.executeInTx(async (tx) => {
+      const topics = await this.transactionManager.executeInTx(async (tx) => {
         return await this.topicRepo.findByFilter(tx, filter);
+      });
+      // description を除外してTopicSummaryに変換
+      return topics.map((topic) => {
+        const { description, ...summary } = topic;
+        return summary;
       });
     } catch (error) {
       throw this.mapError(error);

@@ -32,10 +32,7 @@ export type DocumentUseCaseError = InstanceType<typeof DocumentUseCaseError>;
 export type UploadDocumentInput = {
   topicId: TopicId;
   ownerId: UserId;
-  filename: string;
-  filePath: string;
-  fileSize: number;
-  mimeType: string;
+  localTempFilePath: string; // ローカル一時ファイルパス
 };
 
 /**
@@ -45,6 +42,16 @@ export type AnalysisResultUpdate =
   | { documentId: DocumentId; status: "PROCESSING" }
   | { documentId: DocumentId; status: "COMPLETED"; outputPath: string }
   | { documentId: DocumentId; status: "FAILED"; errorMessage: string; retryCount?: number };
+
+/**
+ * ドキュメント詳細情報（DTO）
+ */
+export type DocumentDetail = Omit<DocumentModel, never>; // 全プロパティ公開
+
+/**
+ * ドキュメント一覧項目（DTO）
+ */
+export type DocumentSummary = Omit<DocumentDetail, "analysisResult" | "analyzedAt">;
 
 /**
  * ドキュメント解析キューインターフェース
@@ -73,17 +80,17 @@ export interface DocumentUseCase {
   /**
    * 指定されたIDのドキュメントを取得
    */
-  getDocumentById: (documentId: DocumentId) => Promise<DocumentModel | null>;
+  getDocumentById: (documentId: DocumentId) => Promise<DocumentDetail | null>;
 
   /**
    * 指定されたトピックのドキュメント一覧を取得
    */
-  listDocumentsByTopic: (topicId: TopicId) => Promise<DocumentModel[]>;
+  listDocumentsByTopic: (topicId: TopicId) => Promise<DocumentSummary[]>;
 
   /**
    * 指定された所有者のドキュメント一覧を取得
    */
-  listDocumentsByOwner: (ownerId: UserId) => Promise<DocumentModel[]>;
+  listDocumentsByOwner: (ownerId: UserId) => Promise<DocumentSummary[]>;
 
   /**
    * ドキュメントを削除
@@ -103,13 +110,13 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
   private readonly transactionManager: TransactionManager;
   private readonly documentRepo: DocumentRepository;
   private readonly topicRepo: TopicRepository;
-  private readonly analysisQueue?: DocumentAnalysisQueue;
+  private readonly analysisQueue: DocumentAnalysisQueue;
 
   constructor(
     transactionManager: TransactionManager,
     documentRepo: DocumentRepository,
     topicRepo: TopicRepository,
-    analysisQueue?: DocumentAnalysisQueue,
+    analysisQueue: DocumentAnalysisQueue,
   ) {
     this.transactionManager = transactionManager;
     this.documentRepo = documentRepo;
@@ -119,10 +126,6 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
 
   async uploadDocument(input: UploadDocumentInput): Promise<DocumentId> {
     try {
-      // バリデーション
-      DocumentModel.validateFileSize(input.fileSize);
-      DocumentModel.validateMimeType(input.mimeType);
-
       const document = await this.transactionManager.executeInTx(async (tx) => {
         // トピックの存在確認
         const topic = await this.topicRepo.findById(tx, input.topicId);
@@ -133,6 +136,8 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
           );
         }
 
+        // ローカルファイルを検証し、S3などのストレージにアップロードする処理を追加
+
         const document = DocumentModel.create({
           topicId: input.topicId as string,
           ownerId: input.ownerId as string,
@@ -142,19 +147,10 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
           mimeType: input.mimeType as "application/pdf",
         });
 
+        await this.analysisQueue.enqueue(document.id, document.filePath); // enqueueが成功した場合のみ保存
         await this.documentRepo.save(tx, document);
         return document;
       });
-
-      // 解析キューに投入（非同期）
-      if (this.analysisQueue) {
-        try {
-          await this.analysisQueue.enqueue(document.id, document.filePath);
-        } catch (error) {
-          // キューへの投入失敗は警告レベル（ドキュメント自体は作成済み）
-          console.warn(`Failed to enqueue document ${document.id} for analysis:`, error);
-        }
-      }
 
       return document.id;
     } catch (error) {
@@ -162,30 +158,40 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
     }
   }
 
-  async getDocumentById(documentId: DocumentId): Promise<DocumentModel | null> {
+  async getDocumentById(documentId: DocumentId): Promise<DocumentDetail | null> {
     try {
-      return await this.transactionManager.executeInTx(async (tx) => {
+      const document = await this.transactionManager.executeInTx(async (tx) => {
         return await this.documentRepo.findById(tx, documentId);
       });
+      return document; // DocumentModel は DocumentDetail と互換
     } catch (error) {
       throw this.mapError(error);
     }
   }
 
-  async listDocumentsByTopic(topicId: TopicId): Promise<DocumentModel[]> {
+  async listDocumentsByTopic(topicId: TopicId): Promise<DocumentSummary[]> {
     try {
-      return await this.transactionManager.executeInTx(async (tx) => {
+      const documents = await this.transactionManager.executeInTx(async (tx) => {
         return await this.documentRepo.findByTopicId(tx, topicId);
+      });
+      return documents.map((document) => {
+        const { analysisResult, ...summary } = document;
+        return summary;
       });
     } catch (error) {
       throw this.mapError(error);
     }
   }
 
-  async listDocumentsByOwner(ownerId: UserId): Promise<DocumentModel[]> {
+  async listDocumentsByOwner(ownerId: UserId): Promise<DocumentSummary[]> {
     try {
-      return await this.transactionManager.executeInTx(async (tx) => {
+      const documents = await this.transactionManager.executeInTx(async (tx) => {
         return await this.documentRepo.findByOwnerId(tx, ownerId);
+      });
+      // analysisResult と analyzedAt を除外してDocumentSummaryに変換
+      return documents.map((document) => {
+        const { analysisResult, ...summary } = document;
+        return summary;
       });
     } catch (error) {
       throw this.mapError(error);
