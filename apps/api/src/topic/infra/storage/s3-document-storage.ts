@@ -3,29 +3,25 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { TopicId } from "@api/topic/domain/topic-model";
 import type { UserId } from "@api/user/domain/model";
-import type { DocumentStorage } from "../../usecase/document-usecase";
+import type { DocumentStorage } from "../../usecase/document-upload-usecase";
 
 export class S3DocumentStorage implements DocumentStorage {
   private s3Client: S3Client;
   private bucketName: string;
+  private prefix: string;
 
   constructor(config: {
-    region: string;
     bucketName: string;
-    accessKeyId?: string;
-    secretAccessKey?: string;
+    prefix: string;
+    region?: string;
+    endpointUrl?: string;
   }) {
     this.s3Client = new S3Client({
       region: config.region,
-      credentials:
-        config.accessKeyId && config.secretAccessKey
-          ? {
-              accessKeyId: config.accessKeyId,
-              secretAccessKey: config.secretAccessKey,
-            }
-          : undefined,
+      endpoint: config.endpointUrl,
     });
     this.bucketName = config.bucketName;
+    this.prefix = config.prefix ? `${config.prefix}/` : "";
   }
 
   async uploadDocument(
@@ -51,7 +47,7 @@ export class S3DocumentStorage implements DocumentStorage {
     const baseName = path.basename(metadata.filename, fileExtension);
     const uniqueFilename = `${baseName}_${timestamp}${fileExtension}`;
 
-    const s3Key = `topics/${metadata.topicId}/users/${metadata.ownerId}/${uniqueFilename}`;
+    const s3Key = `${this.prefix}${uniqueFilename}`;
 
     // ファイルデータ読み込み
     const fileBuffer = await fs.readFile(tempFilePath);
@@ -76,7 +72,7 @@ export class S3DocumentStorage implements DocumentStorage {
     await this.s3Client.send(putCommand);
 
     return {
-      filePath: s3Key,
+      filePath: `s3://${this.bucketName}/${s3Key}`,
       uploadedAt,
     };
   }

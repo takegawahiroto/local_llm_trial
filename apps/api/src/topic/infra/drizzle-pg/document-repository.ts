@@ -8,12 +8,10 @@ import {
   type DocumentId,
   DocumentModel,
 } from "../../domain/document-model";
-import { DocumentDomainError } from "../../domain/error";
 import type { DocumentRepository } from "../../domain/repository";
 import { TopicId } from "../../domain/topic-model";
 import { documents } from "./schema";
 
-const ErrCodes = DocumentDomainError.codes;
 
 type DocumentRow = InferSelectModel<typeof documents>;
 
@@ -48,9 +46,7 @@ export class DrizzleDocumentRepository implements DocumentRepository {
           },
         });
     } catch (error) {
-      throw new DocumentDomainError("Failed to save document", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to save document", { cause: error });
     }
   }
 
@@ -71,9 +67,7 @@ export class DrizzleDocumentRepository implements DocumentRepository {
       const row = result[0];
       return this.mapRowToModel(row);
     } catch (error) {
-      throw new DocumentDomainError("Failed to find document by ID", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to find document by ID", { cause: error });
     }
   }
 
@@ -89,13 +83,7 @@ export class DrizzleDocumentRepository implements DocumentRepository {
 
       return results.map((row) => this.mapRowToModel(row));
     } catch (error) {
-      throw new DocumentDomainError(
-        "Failed to find documents by owner ID",
-        ErrCodes.DatabaseError,
-        {
-          cause: error,
-        },
-      );
+      throw new Error("Failed to find documents by owner ID", { cause: error });
     }
   }
 
@@ -111,13 +99,7 @@ export class DrizzleDocumentRepository implements DocumentRepository {
 
       return results.map((row) => this.mapRowToModel(row));
     } catch (error) {
-      throw new DocumentDomainError(
-        "Failed to find documents by topic ID",
-        ErrCodes.DatabaseError,
-        {
-          cause: error,
-        },
-      );
+      throw new Error("Failed to find documents by topic ID", { cause: error });
     }
   }
 
@@ -126,9 +108,7 @@ export class DrizzleDocumentRepository implements DocumentRepository {
       const transaction = this.txAdapter.toNative(tx);
       await transaction.delete(documents).where(eq(documents.id, documentId as string));
     } catch (error) {
-      throw new DocumentDomainError("Failed to delete document", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to delete document", { cause: error });
     }
   }
 
@@ -149,13 +129,7 @@ export class DrizzleDocumentRepository implements DocumentRepository {
         // uploadedAt/analyzedAtはDocumentModelから削除済み
       });
     } catch (error) {
-      throw new DocumentDomainError(
-        "Failed to map database row to document model",
-        ErrCodes.DatabaseError,
-        {
-          cause: error,
-        },
-      );
+      throw new Error("Failed to map database row to document model", { cause: error });
     }
   }
 }

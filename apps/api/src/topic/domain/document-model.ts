@@ -1,9 +1,7 @@
 import { type UserId, UserId as UserIdFactory } from "@api/user/domain/model";
 import { z } from "zod";
-import { DocumentDomainError } from "./error";
+import { DocumentValidationError } from "../errors";
 import { type TopicId, TopicId as TopicIdFactory } from "./topic-model";
-
-const ErrCodes = DocumentDomainError.codes;
 
 /**
  * UserIdのカスタムZodスキーマ
@@ -43,7 +41,7 @@ export const DocumentId = {
   fromString: (id: string): DocumentId => {
     const validation = documentIdSchema.safeParse(id);
     if (!validation.success) {
-      throw new DocumentDomainError(validation.error.message, ErrCodes.ModelValidationError);
+      throw new DocumentValidationError(validation.error.message);
     }
     return validation.data;
   },
@@ -117,20 +115,18 @@ export const DocumentModel = {
       const issues = validation.error.issues;
       for (const issue of issues) {
         if (issue.path.includes("fileSize") && issue.code === "too_big") {
-          throw new DocumentDomainError(
-            `File size ${input.fileSize} bytes exceeds limit of ${50 * 1024 * 1024} bytes`,
-            ErrCodes.FileSizeExceeded
+          throw new DocumentValidationError(
+            `File size ${input.fileSize} bytes exceeds limit of ${50 * 1024 * 1024} bytes`
           );
         }
         if (issue.path.includes("mimeType") && issue.code === "invalid_enum_value") {
-          throw new DocumentDomainError(
-            `Unsupported file type: ${input.mimeType}. Only PDF files are supported.`,
-            ErrCodes.UnsupportedFileType
+          throw new DocumentValidationError(
+            `Unsupported file type: ${input.mimeType}. Only PDF files are supported.`
           );
         }
       }
       // その他のバリデーションエラー
-      throw new DocumentDomainError(validation.error.message, ErrCodes.ModelValidationError);
+      throw new DocumentValidationError(validation.error.message);
     }
     return validation.data;
   },
@@ -169,9 +165,8 @@ export const DocumentModel = {
   validateFileSize: (sizeInBytes: number): void => {
     const MAX_SIZE = 50 * 1024 * 1024; // 50MB
     if (sizeInBytes > MAX_SIZE) {
-      throw new DocumentDomainError(
-        `File size ${sizeInBytes} bytes exceeds limit of ${MAX_SIZE} bytes`,
-        ErrCodes.FileSizeExceeded,
+      throw new DocumentValidationError(
+        `File size ${sizeInBytes} bytes exceeds limit of ${MAX_SIZE} bytes`
       );
     }
   },
@@ -181,9 +176,8 @@ export const DocumentModel = {
    */
   validateMimeType: (mimeType: string): void => {
     if (mimeType !== "application/pdf") {
-      throw new DocumentDomainError(
-        `Unsupported file type: ${mimeType}. Only PDF files are supported.`,
-        ErrCodes.UnsupportedFileType,
+      throw new DocumentValidationError(
+        `Unsupported file type: ${mimeType}. Only PDF files are supported.`
       );
     }
   },

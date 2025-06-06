@@ -2,12 +2,9 @@ import { eq } from "drizzle-orm";
 
 import type { DrizzlePgTransaction, TransactionAdapter, Tx } from "@api/shared";
 import { UserId } from "@api/user/domain/model";
-import { TopicDomainError } from "../../domain/error";
 import type { TopicListFilter, TopicRepository } from "../../domain/repository";
 import { type TopicId, TopicModel } from "../../domain/topic-model";
 import { topics } from "./schema";
-
-const ErrCodes = TopicDomainError.codes;
 
 /**
  * Drizzle implementation of TopicRepository
@@ -38,9 +35,7 @@ export class DrizzleTopicRepository implements TopicRepository {
           },
         });
     } catch (error) {
-      throw new TopicDomainError("Failed to save topic", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to save topic", { cause: error });
     }
   }
 
@@ -68,9 +63,7 @@ export class DrizzleTopicRepository implements TopicRepository {
         updatedAt: row.updatedAt,
       });
     } catch (error) {
-      throw new TopicDomainError("Failed to find topic by ID", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to find topic by ID", { cause: error });
     }
   }
 
@@ -101,9 +94,7 @@ export class DrizzleTopicRepository implements TopicRepository {
         }),
       );
     } catch (error) {
-      throw new TopicDomainError("Failed to find topics by filter", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to find topics by filter", { cause: error });
     }
   }
 
@@ -112,9 +103,7 @@ export class DrizzleTopicRepository implements TopicRepository {
       const transaction = this.txAdapter.toNative(tx);
       await transaction.delete(topics).where(eq(topics.id, topicId as string));
     } catch (error) {
-      throw new TopicDomainError("Failed to delete topic", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to delete topic", { cause: error });
     }
   }
 }

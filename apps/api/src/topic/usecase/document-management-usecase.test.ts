@@ -2,11 +2,11 @@ import { createRequire } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, onTestFinished } from "vitest";
 import { writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
-const require = createRequire(import.meta.url);
-const { pushSchema } = require("drizzle-kit/api");
+import { mkdtempSync } from "node:fs";
+const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
 
 import {
   DocumentId,
@@ -26,7 +26,6 @@ import { documents, topics } from "../infra/drizzle-pg/schema";
 
 describe("Document.ManagementUseCase", () => {
   let container: DIContainer;
-  let client: PGlite;
 
   // テスト用の一時ファイルを作成
   const createTestFile = (filePath: string, content?: string) => {
@@ -71,7 +70,17 @@ describe("Document.ManagementUseCase", () => {
   };
 
   beforeEach(async () => {
-    client = new PGlite();
+    const client = new PGlite();
+    const tempDir = mkdtempSync("test-");
+    onTestFinished(() => {
+      client.close();
+      try {
+        rmSync(tempDir, { recursive: true, force: true });
+      } catch {
+        // エラーは無視
+      }
+    });
+
     const db = drizzle(client);
 
     // Drizzleスキーマから直接テーブル作成
@@ -85,18 +94,8 @@ describe("Document.ManagementUseCase", () => {
     registerTopicManagementModule(container, {
       db: { type: "drizzlePg" },
       analysisQueue: { type: "mock" },
-      storage: { type: "local", basePath: "/tmp" },
+      storage: { type: "local", basePath: tempDir },
     });
-  });
-
-  afterEach(async () => {
-    await client.close();
-    // テスト用ファイルをクリーンアップ
-    try {
-      rmSync("/tmp", { recursive: true, force: true });
-    } catch {
-      // エラーは無視
-    }
   });
 
   describe("DocumentManagementUseCase", () => {
@@ -147,7 +146,8 @@ describe("Document.ManagementUseCase", () => {
       const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
 
       const nonExistentDocumentId = DocumentId.fromString("non-existent-id");
-      const document = await documentManagementUseCaseInstance.getDocumentById(nonExistentDocumentId);
+      const document =
+        await documentManagementUseCaseInstance.getDocumentById(nonExistentDocumentId);
 
       expect(document).toBeNull();
     });
@@ -189,7 +189,7 @@ describe("Document.ManagementUseCase", () => {
       const documents = await documentManagementUseCaseInstance.listDocumentsByTopic(topicId);
 
       expect(documents).toHaveLength(2);
-      const documentIds = documents.map((d: any) => d.id);
+      const documentIds = documents.map((d) => d.id);
       expect(documentIds).toContain(doc1Id);
       expect(documentIds).toContain(doc2Id);
     });

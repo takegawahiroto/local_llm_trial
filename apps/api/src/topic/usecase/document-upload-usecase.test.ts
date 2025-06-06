@@ -1,13 +1,18 @@
 import { createRequire } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { beforeEach, describe, expect, onTestFinished, test } from "vitest";
+import { writeFileSync, mkdirSync, rmSync, mkdtempSync } from "node:fs";
 import { dirname } from "node:path";
-const require = createRequire(import.meta.url);
-const { pushSchema } = require("drizzle-kit/api");
+const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
 
-import { TopicId, registerTopicManagementModule, topicUseCase, documentUploadUseCase, documentManagementUseCase } from "..";
+import {
+  TopicId,
+  registerTopicManagementModule,
+  topicUseCase,
+  documentUploadUseCase,
+  documentManagementUseCase,
+} from "..";
 import type { UploadDocumentInput, AnalysisResultUpdate } from "./document-upload-usecase";
 
 import { DIContainer } from "@api/shared";
@@ -19,7 +24,6 @@ import { documents, topics } from "../infra/drizzle-pg/schema";
 
 describe("Document.UploadUseCase", () => {
   let container: DIContainer;
-  let client: PGlite;
 
   // テスト用の一時ファイルを作成
   const createTestFile = (filePath: string, content?: string) => {
@@ -64,7 +68,16 @@ describe("Document.UploadUseCase", () => {
   };
 
   beforeEach(async () => {
-    client = new PGlite();
+    const client = new PGlite();
+    const tempDir = mkdtempSync("test-");
+    onTestFinished(() => {
+      client.close();
+      try {
+        rmSync(tempDir, { recursive: true, force: true });
+      } catch {
+        // エラーは無視
+      }
+    });
     const db = drizzle(client);
 
     // Drizzleスキーマから直接テーブル作成
@@ -78,23 +91,8 @@ describe("Document.UploadUseCase", () => {
     registerTopicManagementModule(container, {
       db: { type: "drizzlePg" },
       analysisQueue: { type: "mock" },
-      storage: { type: "local" }
-      documentAnalysisQueue: {
-        enqueue: async () => {
-          // テスト用のモック実装
-        },
-      },
+      storage: { type: "local", basePath: tempDir },
     });
-  });
-
-  afterEach(async () => {
-    await client.close();
-    // テスト用ファイルをクリーンアップ
-    try {
-      rmSync("/tmp", { recursive: true, force: true });
-    } catch {
-      // エラーは無視
-    }
   });
 
   describe("DocumentUploadUseCase", () => {

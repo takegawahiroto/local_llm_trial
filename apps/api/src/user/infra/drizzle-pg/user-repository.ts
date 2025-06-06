@@ -5,9 +5,6 @@ import { UserId, UserModel } from "../../domain/model";
 import type { UserRepository } from "../../domain/repository";
 import { users } from "./schema";
 
-import { UserDomainError } from "../../domain/error";
-
-const ErrCodes = UserDomainError.codes;
 
 /**
  * Drizzle implementation of UserRepository
@@ -29,9 +26,7 @@ export class DrizzleUserRepository implements UserRepository {
 
       return userIds;
     } catch (error) {
-      throw new UserDomainError("Failed to list users", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to list users", { cause: error });
     }
   }
 
@@ -59,9 +54,7 @@ export class DrizzleUserRepository implements UserRepository {
 
       return userModel;
     } catch (error) {
-      throw new UserDomainError("Failed to get user by ID", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to get user by ID", { cause: error });
     }
   }
 
@@ -90,9 +83,7 @@ export class DrizzleUserRepository implements UserRepository {
           },
         });
     } catch (error) {
-      throw new UserDomainError("Failed to save user", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to save user", { cause: error });
     }
   }
 
@@ -101,9 +92,7 @@ export class DrizzleUserRepository implements UserRepository {
       const transaction = this.txAdapter.toNative(tx);
       await transaction.delete(users).where(eq(users.id, userId as string));
     } catch (error) {
-      throw new UserDomainError("Failed to delete user", ErrCodes.DatabaseError, {
-        cause: error,
-      });
+      throw new Error("Failed to delete user", { cause: error });
     }
   }
 }

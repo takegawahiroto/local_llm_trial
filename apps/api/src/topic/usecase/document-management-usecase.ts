@@ -1,25 +1,9 @@
-import { type TransactionManager } from "@api/shared";
+import type { TransactionManager } from "@api/shared";
 import type { UserId } from "@api/user/domain/model";
-import {
-  type DocumentId,
-  DocumentModel,
-} from "../domain/document-model";
-import { DocumentDomainError } from "../domain/error";
+import type { DocumentId, DocumentModel } from "../domain/document-model";
 import type { DocumentRepository } from "../domain/repository";
 import type { TopicId } from "../domain/topic-model";
-
-import { DomainErrorMapper, createUseCaseError, CommonUseCaseErrorCodes } from "./shared-error-mapper";
-
-/**
- * ドキュメント管理ユースケースエラー
- */
-export const DocumentManagementUseCaseError = createUseCaseError("DocumentManagementUseCaseError", {
-  DocumentNotFound: CommonUseCaseErrorCodes.DocumentNotFound,
-  DatabaseError: CommonUseCaseErrorCodes.DatabaseError,
-  InternalError: CommonUseCaseErrorCodes.InternalError,
-});
-
-export type DocumentManagementUseCaseError = InstanceType<typeof DocumentManagementUseCaseError>;
+import { DocumentNotFoundError } from "../errors";
 
 /**
  * ドキュメント詳細情報（DTO）
@@ -62,17 +46,10 @@ export interface DocumentManagementUseCase {
 export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase {
   private readonly transactionManager: TransactionManager;
   private readonly documentRepo: DocumentRepository;
-  private readonly errorMapper: DomainErrorMapper<DocumentManagementUseCaseError>;
 
-  constructor(
-    transactionManager: TransactionManager,
-    documentRepo: DocumentRepository,
-  ) {
+  constructor(transactionManager: TransactionManager, documentRepo: DocumentRepository) {
     this.transactionManager = transactionManager;
     this.documentRepo = documentRepo;
-    this.errorMapper = new DomainErrorMapper({
-      useCaseErrorClass: DocumentManagementUseCaseError,
-    });
   }
 
   async getDocumentById(documentId: DocumentId): Promise<DocumentDetail | null> {
@@ -82,7 +59,7 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
       });
       return document;
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      throw new Error("Failed to get document", { cause: error });
     }
   }
 
@@ -96,7 +73,7 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
         return summary;
       });
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      throw new Error("Failed to list documents by topic", { cause: error });
     }
   }
 
@@ -110,7 +87,7 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
         return summary;
       });
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      throw new Error("Failed to list documents by owner", { cause: error });
     }
   }
 
@@ -119,17 +96,18 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
       await this.transactionManager.executeInTx(async (tx) => {
         const existingDocument = await this.documentRepo.findById(tx, documentId);
         if (!existingDocument) {
-          throw new DocumentManagementUseCaseError(
-            "Document not found",
-            DocumentManagementUseCaseError.codes.DocumentNotFound,
-          );
+          throw new DocumentNotFoundError(`Document not found: ${documentId}`);
         }
 
         await this.documentRepo.delete(tx, documentId);
       });
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      // 個別にハンドリングが必要なエラーはそのまま再スロー
+      if (error instanceof DocumentNotFoundError) {
+        throw error;
+      }
+      // その他のエラーは一般的なErrorとしてスロー
+      throw new Error("Failed to delete document", { cause: error });
     }
   }
-
 }

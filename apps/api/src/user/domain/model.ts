@@ -1,8 +1,5 @@
 import { z } from "zod";
-
-import { UserDomainError } from "./error";
-
-const ErrCodes = UserDomainError.codes;
+import { UserValidationError } from "../errors";
 
 /**
  * ユーザーID値オブジェクト
@@ -26,7 +23,7 @@ export const UserId = {
   fromString: (id: string): UserId => {
     const validation = userIdSchema.safeParse(id);
     if (!validation.success) {
-      throw new UserDomainError(validation.error.message, ErrCodes.ModelValidationError);
+      throw new UserValidationError(validation.error.message);
     }
     return validation.data;
   },
@@ -69,7 +66,7 @@ export const UserModel = {
   fromObject: (input: UserModelInput): UserModel => {
     const validation = userModelSchema.safeParse(input);
     if (!validation.success) {
-      throw new UserDomainError(validation.error.message, ErrCodes.ModelValidationError);
+      throw new UserValidationError(validation.error.message);
     }
     return validation.data;
   },

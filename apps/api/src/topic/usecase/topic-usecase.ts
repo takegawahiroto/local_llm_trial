@@ -1,23 +1,8 @@
-import { type TransactionManager } from "@api/shared";
+import type { TransactionManager } from "@api/shared";
 import type { UserId } from "@api/user";
-import { TopicDomainError } from "../domain/error";
 import type { TopicListFilter, TopicRepository } from "../domain/repository";
 import { type TopicId, TopicModel } from "../domain/topic-model";
-
-import { DomainErrorMapper, createUseCaseError, CommonUseCaseErrorCodes } from "./shared-error-mapper";
-
-/**
- * トピック管理ユースケースエラー
- */
-export const TopicUseCaseError = createUseCaseError("TopicUseCaseError", {
-  TopicNotFound: CommonUseCaseErrorCodes.TopicNotFound,
-  ValidationError: CommonUseCaseErrorCodes.ValidationError,
-  PermissionDenied: CommonUseCaseErrorCodes.PermissionDenied,
-  DatabaseError: CommonUseCaseErrorCodes.DatabaseError,
-  InternalError: CommonUseCaseErrorCodes.InternalError,
-});
-
-export type TopicUseCaseError = InstanceType<typeof TopicUseCaseError>;
+import { TopicValidationError, TopicNotFoundError, TopicPermissionDeniedError } from "../errors";
 
 /**
  * トピック作成用入力型
@@ -83,14 +68,10 @@ export interface TopicUseCase {
 export class TopicUseCaseImpl implements TopicUseCase {
   private readonly transactionManager: TransactionManager;
   private readonly topicRepo: TopicRepository;
-  private readonly errorMapper: DomainErrorMapper<TopicUseCaseError>;
 
   constructor(transactionManager: TransactionManager, topicRepo: TopicRepository) {
     this.transactionManager = transactionManager;
     this.topicRepo = topicRepo;
-    this.errorMapper = new DomainErrorMapper({
-      useCaseErrorClass: TopicUseCaseError,
-    });
   }
 
   async createTopic(input: CreateTopicInput): Promise<TopicId> {
@@ -107,7 +88,12 @@ export class TopicUseCaseImpl implements TopicUseCase {
 
       return topic.id;
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      // バリデーションエラーなど個別処理が必要なエラーをチェック
+      if (error instanceof TopicValidationError) {
+        throw error;
+      }
+      // その他のエラーは一般的なErrorとしてスロー
+      throw new Error("Failed to create topic", { cause: error });
     }
   }
 
@@ -116,14 +102,13 @@ export class TopicUseCaseImpl implements TopicUseCase {
       await this.transactionManager.executeInTx(async (tx) => {
         const existingTopic = await this.topicRepo.findById(tx, input.id);
         if (!existingTopic) {
-          throw new TopicUseCaseError("Topic not found", TopicUseCaseError.codes.TopicNotFound);
+          throw new TopicNotFoundError(`Topic not found: ${input.id}`);
         }
 
         // 権限チェック: 作成者のみが更新可能
         if (existingTopic.creatorId !== requesterId) {
-          throw new TopicUseCaseError(
+          throw new TopicPermissionDeniedError(
             "Permission denied: Only the creator can update this topic",
-            TopicUseCaseError.codes.PermissionDenied,
           );
         }
 
@@ -135,7 +120,12 @@ export class TopicUseCaseImpl implements TopicUseCase {
         await this.topicRepo.save(tx, updatedTopic);
       });
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      // 個別にハンドリングが必要なエラーはそのまま再スロー
+      if (error instanceof TopicNotFoundError || error instanceof TopicPermissionDeniedError) {
+        throw error;
+      }
+      // その他のエラーは一般的なErrorとしてスロー
+      throw new Error("Failed to update topic", { cause: error });
     }
   }
 
@@ -146,7 +136,7 @@ export class TopicUseCaseImpl implements TopicUseCase {
       });
       return topic; // TopicModel は TopicDetail と互換
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      throw new Error("Failed to get topic", { cause: error });
     }
   }
 
@@ -161,7 +151,7 @@ export class TopicUseCaseImpl implements TopicUseCase {
         return summary;
       });
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      throw new Error("Failed to list topics", { cause: error });
     }
   }
 
@@ -170,22 +160,25 @@ export class TopicUseCaseImpl implements TopicUseCase {
       await this.transactionManager.executeInTx(async (tx) => {
         const existingTopic = await this.topicRepo.findById(tx, topicId);
         if (!existingTopic) {
-          throw new TopicUseCaseError("Topic not found", TopicUseCaseError.codes.TopicNotFound);
+          throw new TopicNotFoundError(`Topic not found: ${topicId}`);
         }
 
         // 権限チェック: 作成者のみが削除可能
         if (existingTopic.creatorId !== requesterId) {
-          throw new TopicUseCaseError(
+          throw new TopicPermissionDeniedError(
             "Permission denied: Only the creator can delete this topic",
-            TopicUseCaseError.codes.PermissionDenied,
           );
         }
 
         await this.topicRepo.delete(tx, topicId);
       });
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      // 個別にハンドリングが必要なエラーはそのまま再スロー
+      if (error instanceof TopicNotFoundError || error instanceof TopicPermissionDeniedError) {
+        throw error;
+      }
+      // その他のエラーは一般的なErrorとしてスロー
+      throw new Error("Failed to delete topic", { cause: error });
     }
   }
-
 }

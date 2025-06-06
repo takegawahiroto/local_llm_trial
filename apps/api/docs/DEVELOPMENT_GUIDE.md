@@ -1,4 +1,4 @@
-# 開発スタイルガイド
+# 開発ガイド
 
 このドキュメントは、Node.js APIサービスで使用されているコーディング規約と開発パターンについて説明します。
 
@@ -21,6 +21,7 @@ src/
 │   ├── domain/         # ドメインモデル、リポジトリ、エラー
 │   ├── usecase/        # アプリケーションサービスとビジネスロジック
 │   ├── infra/          # インフラストラクチャ実装
+│   ├── errors.ts       # コンテキスト横断で利用するエラー定義
 │   └── index.ts        # 依存性注入の設定
 ├── shared/             # 共有実装(エラー、DIコンテナ、トランザクション)
 └── schemas.ts          # データベーススキーマを全コンテキストからexport(マイグレーション生成用)
@@ -60,6 +61,7 @@ const userModelSchema = z.object({
 });
 
 export type UserModel = Readonly<z.infer<typeof userModelSchema>>;
+export type UserModelInput = z.input<typeof userModelSchema>;
 ```
 
 **モデル生成/操作は純粋関数としてエクスポートする**
@@ -90,38 +92,12 @@ export interface UserRepository {
 }
 ```
 
-**カスタムエラー型を使用してドメイン固有のエラーを定義する**
-```typescript
-import { defineCustomError } from "../../shared";
-export const UserDomainError = defineCustomError("UserDomainError", {
-  ModelValidationError: true,
-  UserNotFound: true,
-  DatabaseError: true,
-} as const);
-
-// 型としても使用するため、同名の型をエクスポートする
-export type UserDomainError = InstanceType<typeof UserDomainError>;
-```
-
 ## ユースケース層
 ### 役割・責務
 - コンテキスト外に公開されるロジックを定義・提供する
 - 同コンテキストのドメイン層の操作、モデルの操作・トランザクション管理・永続化・他のユースケースとの連携を実行する
 
 ### ユースケースの定義
-
-**ユースケース層のエラーを定義する**
-```typescript
-import { defineCustomError } from "../../shared";
-export const UserUseCaseError = defineCustomError("UserUseCaseError", {
-  UserAlreadyExists: true,
-  ValidationError: true,
-  PermissionDenied: true,
-} as const);
-
-// 型としても使用するため、同名の型をエクスポートする
-export type UserUseCaseError = InstanceType<typeof UserUseCaseError>;
-```
 
 **ユースケースはインターフェースとして定義し公開する(利用元での依存注入用)**
 ```typescript
@@ -146,35 +122,6 @@ export class UserUseCaseImpl implements UserUseCase {
 
   ...
 
-  private mapError(err: unknown): UserUseCaseError {
-    if (err instanceof UserDomainError) {
-      switch (err.code) {
-        case UserDomainError.codes.ModelValidationError:
-          return new UserUseCaseError(
-            "Invalid user data",
-            UserUseCaseError.codes.ValidationError,
-            { cause: err }
-          );
-        case UserDomainError.codes.UserNotFound:
-          return new UserUseCaseError(
-            "User not found",
-            UserUseCaseError.codes.UserNotFound
-          );
-        default:
-          return new UserUseCaseError(
-            "Domain error occurred",
-            UserUseCaseError.codes.InternalError,
-            { cause: err }
-          );
-      }
-    }
-    return new UserUseCaseError(
-      "An unexpected error occurred",
-      UserUseCaseError.codes.InternalError,
-      { cause: err }
-    );
-  }
-
   async createUser(userData: UserModelInput): Promise<UserModel> {
     const user = UserModel.fromObject(userData);
     try {
@@ -192,13 +139,11 @@ export class UserUseCaseImpl implements UserUseCase {
       });
     } catch(e) {
       // 個別にハンドリングすべきエラーがあれば、個別に処理
-      if (e instanceof UserDomainError) {
-        if (e.code === UserDomainError.codes.ModelValidationError) {
-          ...
-        }
+      if (e instanceof UserValidationError) {
+        ...
       } else {
-        // その他のエラーはユースケースエラーに変換
-        throw this.mapError(e);
+        // その他エラーはErrorとしてthrow
+        throw new Error("Failed to create user", { cause: e });
       }
     }
   }
@@ -223,10 +168,7 @@ export class DrizzleUserRepository implements UserRepository {
       return transaction
         ...;
     } catch (error) {
-      // 技術的エラーをドメインエラーに変換してスロー
-      throw new UserDomainError("Failed to list users", UserDomainError.codes.DatabaseError, {
-        cause: error,
-      });
+      ...;
     }
   }
 
@@ -238,51 +180,48 @@ export class DrizzleUserRepository implements UserRepository {
 
 ### エラーの使い分け
 
-各層で適切なエラー型を使用し、エラーの発生源と種類を明確にします：
+オニオンアーキテクチャの層分割に若干違反することにはなるが、以下の方針として、
+エラー変換による丸め込みやボイラープレート化を避ける
+
+- 各層のロジック上重要なエラー(ユーザーに通知・個別にアクションを取ってもらう必要があるものなど)は**カスタムエラー**を定義し、適切な情報を含める
+- 各層でのエラー変換等は行わない。`<context>/errors.ts`に各層で利用するエラーをまとめて定義し、モジュール(index.ts)でエクスポートする
+
 
 **ドメイン層でのエラー**
 ```typescript
-// ドメインルール違反やモデルのバリデーションエラー
-throw new UserDomainError(
-  "Invalid user data", 
-  UserDomainError.codes.ModelValidationError
-);
+// ドメインロジックで重要なエラーはカスタムエラーを定義
+// 命名は `<Context><エラー状況>Error`とし、`Domain`などは入れない
+class UserValidationError extends Error {
+  readonly name = "UserValidationError";
+  // コンストラクタ不要！
+}
+throw new UserValidationError("Invalid user data");
 ```
 
 **ユースケース層でのエラー**
 ```typescript
-// ビジネスロジックエラー（ドメインエラーをcauseに含める）
-try {
-  const user = UserModel.fromObject(userData);
-} catch (error) {
-  throw new UserUseCaseError(
-    "Failed to create user model",
-    UserUseCaseError.codes.ValidationError,
-    { cause: error }
-  );
+// ユースケース上で重要なエラーはカスタムエラーを定義
+// 命名は `<Context><エラー状況>Error`とし、`UseCase`などは入れない
+class UserAlreadyExistsError extends Error {
+  readonly name = "UserAlreadyExistsError";
+  // コンストラクタ不要！
 }
-
-// ユースケース固有のビジネスルール違反
-if (existingUser) {
-  throw new UserUseCaseError(
-    "User with this email already exists",
-    UserUseCaseError.codes.UserAlreadyExists
-  );
-}
+throw new UserAlreadyExistsError("User(xxx) already exists");
 ```
 
 **インフラ層でのエラー**
 ```typescript
-// 技術的エラーをドメインエラーに変換
-try {
-  const result = await transaction.select().from(users);
-} catch (error) {
-  throw new UserDomainError(
-    "Database query failed",
-    UserDomainError.codes.DatabaseError,
-    { cause: error }  // 元の技術的エラーを保持
-  );
+// ドメイン層で定義された区別が必要なエラーはカスタムエラーを使用
+// その他DBへの接続/書き込み・NWエラー等にはErrorを使用する
+class TooManyRequestsError extends Error {
+  readonly name = "TooManyRequestsError";
+  // コンストラクタ不要！
 }
+// 外部接続でスロットリング
+throw new TooManyRequestsError("Too many requests to external service");
+
+// その他の一時的と思われるError
+throw new Error("Temporary error occurred", { cause: originalError });
 ```
 
 ### エラーメッセージの指針
@@ -445,4 +384,4 @@ export async function checkPermission(userId: UserId, resourceId: ResourceId): P
 
 ---
 
-このスタイルガイドは、すべての新しいコードで従うべきであり、リファクタリング時に既存のコードに段階的に適用する必要があります。
+このガイドは、すべての新しいコードで従うべきであり、リファクタリング時に既存のコードに段階的に適用する必要があります。

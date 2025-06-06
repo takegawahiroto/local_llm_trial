@@ -26,7 +26,7 @@ describe("User.UseCase", () => {
 
     container = new DIContainer();
     registerDrizzlePgTransactionManager(container, db);
-    registerUserManagementModule(container, { impl: { type: "drizzlePg" } });
+    registerUserManagementModule(container, { db: { type: "drizzlePg" } });
   });
 
   afterEach(async () => {

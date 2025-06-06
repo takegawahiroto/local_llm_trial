@@ -5,15 +5,29 @@ import { DrizzleDocumentRepository } from "./infra/drizzle-pg/document-repositor
 import { DrizzleTopicRepository } from "./infra/drizzle-pg/topic-repository";
 
 import {
+  type DocumentUploadUseCase,
   type DocumentAnalysisQueue,
-  type DocumentUseCase,
-  DocumentUseCaseImpl,
   DocumentUploadUseCaseImpl,
+  type DocumentStorage,
+} from "./usecase/document-upload-usecase";
+import {
+  type DocumentManagementUseCase,
   DocumentManagementUseCaseImpl,
-} from "./usecase/document-usecase";
+} from "./usecase/document-management-usecase";
 import { type TopicUseCase, TopicUseCaseImpl } from "./usecase/topic-usecase";
-import { LocalDocumentStorage } from "./infra/storage/local-document-storage";
 import { FileProcessorImpl } from "./infra/file-processor/file-processor";
+import { LocalDocumentStorage } from "./infra/storage/local-document-storage";
+import { S3DocumentStorage } from "./infra/storage/s3-document-storage";
+
+// エラークラスをエクスポート
+export {
+  TopicValidationError,
+  TopicNotFoundError,
+  TopicPermissionDeniedError,
+  TopicAlreadyExistsError,
+  DocumentValidationError,
+  DocumentNotFoundError,
+} from "./errors";
 
 /**
  * トピック・ドキュメント管理コンテキストのモジュール定義
@@ -29,14 +43,6 @@ export type {
   TopicDetail,
   TopicSummary,
 } from "./usecase/topic-usecase";
-export type {
-  DocumentUseCase,
-  UploadDocumentInput,
-  AnalysisResultUpdate,
-  DocumentAnalysisQueue,
-  DocumentDetail,
-  DocumentSummary,
-} from "./usecase/document-usecase";
 export type { TopicListFilter } from "./domain/repository";
 
 /**
@@ -47,13 +53,20 @@ const topicUseCaseToken = defineDependency<TopicUseCase>("Topic.UseCase");
 /**
  * ドキュメント管理ユースケースの依存関係トークン
  */
-const documentUseCaseToken = defineDependency<DocumentUseCase>("Document.UseCase");
+const documentUploadUseCaseToken =
+  defineDependency<DocumentUploadUseCase>("Document.UploadUseCase");
+
+const documentManagementUseCaseToken = defineDependency<DocumentManagementUseCase>(
+  "Document.ManagementUseCase",
+);
 
 /**
- * ドキュメント解析キューの依存関係トークン（オプション）
+ * ドキュメント解析キューの依存関係トークン
  */
-export const documentAnalysisQueueToken =
+export const documentAnalysisQueue =
   defineDependency<DocumentAnalysisQueue>("Document.AnalysisQueue");
+
+export const documentStorage = defineDependency<DocumentStorage>("Document.Storage");
 
 /**
  * トピック管理ユースケースの実装定義
@@ -81,24 +94,46 @@ export const topicUseCase = {
 /**
  * ドキュメント管理ユースケースの実装定義
  */
-export const documentUseCase = {
+export const documentManagementUseCase = {
   /** ユースケースの依存関係トークン */
-  token: documentUseCaseToken,
+  token: documentManagementUseCaseToken,
+
+  /**
+   * Drizzle PostgreSQL実装を用いるDocumentManagementUseCase
+   */
+  drizzlePg: defineProvider(documentManagementUseCaseToken, {
+    dependencies: {
+      drizzlePgTransactionManager: drizzlePgTransactionManager.token,
+    },
+    factory: ({ drizzlePgTransactionManager }) => {
+      return new DocumentManagementUseCaseImpl(
+        drizzlePgTransactionManager,
+        new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),
+      );
+    },
+  }),
+};
+
+/**
+ * ドキュメントアップロードユースケースの実装定義
+ */
+export const documentUploadUseCase = {
+  /** ユースケースの依存関係トークン */
+  token: documentUploadUseCaseToken,
 
   /**
    * Drizzle PostgreSQL実装を用いるDocumentUseCase
    */
-  drizzlePg: defineProvider(documentUseCaseToken, {
+  drizzlePg: defineProvider(documentUploadUseCaseToken, {
     dependencies: {
       drizzlePgTransactionManager: drizzlePgTransactionManager.token,
-      documentAnalysisQueue: documentAnalysisQueueToken,
+      documentAnalysisQueue,
+      documentStorage,
     },
-    factory: ({ drizzlePgTransactionManager, documentAnalysisQueue }) => {
-      // FileProcessorとDocumentStorageの仮実装を作成
+    factory: ({ drizzlePgTransactionManager, documentAnalysisQueue, documentStorage }) => {
       const fileProcessor = new FileProcessorImpl();
-      const documentStorage = new LocalDocumentStorage("./uploads");
-      
-      const uploadUseCase = new DocumentUploadUseCaseImpl(
+
+      return new DocumentUploadUseCaseImpl(
         drizzlePgTransactionManager,
         new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),
         new DrizzleTopicRepository(drizzlePgTransactionManager.txAdapter),
@@ -106,13 +141,6 @@ export const documentUseCase = {
         documentStorage,
         documentAnalysisQueue,
       );
-      
-      const managementUseCase = new DocumentManagementUseCaseImpl(
-        drizzlePgTransactionManager,
-        new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),
-      );
-      
-      return new DocumentUseCaseImpl(uploadUseCase, managementUseCase);
     },
   }),
 };
@@ -123,21 +151,53 @@ export const documentUseCase = {
 export const registerTopicManagementModule = (
   container: DIContainer,
   args: {
-    impl: { type: "drizzlePg" };
-    documentAnalysisQueue?: DocumentAnalysisQueue;
+    db: { type: "drizzlePg" };
+    storage:
+      | { type: "local"; basePath: string }
+      | { type: "s3"; bucketName: string; prefix: string; endpointUrl?: string };
+    analysisQueue:
+      | { type: "mock" }
+      | { type: "aws-batch"; jobDefinitionName: string; jobQueueName: string };
   },
 ) => {
-  switch (args.impl.type) {
-    case "drizzlePg":
-      // オプションの解析キューを登録
-      if (args.documentAnalysisQueue) {
-        container.registerValue(documentAnalysisQueueToken, args.documentAnalysisQueue);
-      }
-
-      container.registerProvider(topicUseCase.drizzlePg);
-      container.registerProvider(documentUseCase.drizzlePg);
-      return;
+  switch (args.storage.type) {
+    case "local":
+      container.registerValue(documentStorage, new LocalDocumentStorage(args.storage.basePath));
+      break;
+    case "s3":
+      container.registerValue(
+        documentStorage,
+        new S3DocumentStorage({
+          bucketName: args.storage.bucketName,
+          prefix: args.storage.prefix,
+          endpointUrl: args.storage.endpointUrl,
+        }),
+      );
+      break;
     default:
-      throw new Error(`Unsupported TopicManagementModule implementation: ${args.impl}`);
+      throw new Error(`Unsupported DocumentStorage implementation: ${args.storage}`);
+  }
+
+  switch (args.analysisQueue.type) {
+    case "mock":
+      container.registerValue(documentAnalysisQueue, {
+        enqueue: async () => {},
+      });
+      break;
+    case "aws-batch":
+      // AWS Batchの実装はここに追加
+      throw new Error("AWS Batch implementation is not yet implemented.");
+    default:
+      throw new Error(`Unsupported DocumentAnalysisQueue implementation: ${args.analysisQueue}`);
+  }
+
+  switch (args.db.type) {
+    case "drizzlePg":
+      container.registerProvider(topicUseCase.drizzlePg);
+      container.registerProvider(documentUploadUseCase.drizzlePg);
+      container.registerProvider(documentManagementUseCase.drizzlePg);
+      break;
+    default:
+      throw new Error(`Unsupported TopicManagementModule implementation: ${args.db.type}`);
   }
 };

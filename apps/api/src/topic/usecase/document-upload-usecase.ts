@@ -1,13 +1,13 @@
-import { type TransactionManager } from "@api/shared";
+import type { TransactionManager } from "@api/shared";
 import type { UserId } from "@api/user/domain/model";
 import {
   type DocumentAnalysisResult,
   type DocumentId,
   DocumentModel,
 } from "../domain/document-model";
-import { DocumentDomainError, TopicDomainError } from "../domain/error";
 import type { DocumentRepository, TopicRepository } from "../domain/repository";
 import type { TopicId } from "../domain/topic-model";
+import { DocumentValidationError, DocumentNotFoundError, TopicNotFoundError } from "../errors";
 
 /**
  * ファイル処理Port
@@ -25,15 +25,18 @@ export interface FileProcessor {
  * 外部ストレージPort
  */
 export interface DocumentStorage {
-  uploadDocument(tempFilePath: string, metadata: {
-    topicId: TopicId;
-    ownerId: UserId;
-    filename: string;
-  }): Promise<{
+  uploadDocument(
+    tempFilePath: string,
+    metadata: {
+      topicId: TopicId;
+      ownerId: UserId;
+      filename: string;
+    },
+  ): Promise<{
     filePath: string;
     uploadedAt: Date;
   }>;
-  
+
   deleteDocument(filePath: string): Promise<void>;
 }
 
@@ -43,21 +46,6 @@ export interface DocumentStorage {
 export interface DocumentAnalysisQueue {
   enqueue(documentId: DocumentId, filePath: string): Promise<void>;
 }
-
-import { DomainErrorMapper, createUseCaseError, CommonUseCaseErrorCodes } from "./shared-error-mapper";
-
-/**
- * ドキュメントアップロードユースケースエラー
- */
-export const DocumentUploadUseCaseError = createUseCaseError("DocumentUploadUseCaseError", {
-  TopicNotFound: CommonUseCaseErrorCodes.TopicNotFound,
-  ValidationError: CommonUseCaseErrorCodes.ValidationError,
-  FileUploadError: CommonUseCaseErrorCodes.FileUploadError,
-  DatabaseError: CommonUseCaseErrorCodes.DatabaseError,
-  InternalError: CommonUseCaseErrorCodes.InternalError,
-});
-
-export type DocumentUploadUseCaseError = InstanceType<typeof DocumentUploadUseCaseError>;
 
 /**
  * ドキュメントアップロード用入力型
@@ -73,7 +61,13 @@ export type UploadDocumentInput = {
  */
 export type AnalysisResultUpdate =
   | { documentId: DocumentId; status: "PROCESSING" }
-  | { documentId: DocumentId; status: "COMPLETED"; outputPath: string; summary: string; title: string }
+  | {
+      documentId: DocumentId;
+      status: "COMPLETED";
+      outputPath: string;
+      summary: string;
+      title: string;
+    }
   | { documentId: DocumentId; status: "FAILED"; errorMessage: string; retryCount?: number };
 
 /**
@@ -101,7 +95,6 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
   private readonly fileProcessor: FileProcessor;
   private readonly documentStorage: DocumentStorage;
   private readonly analysisQueue: DocumentAnalysisQueue;
-  private readonly errorMapper: DomainErrorMapper<DocumentUploadUseCaseError>;
 
   constructor(
     transactionManager: TransactionManager,
@@ -117,9 +110,6 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
     this.fileProcessor = fileProcessor;
     this.documentStorage = documentStorage;
     this.analysisQueue = analysisQueue;
-    this.errorMapper = new DomainErrorMapper({
-      useCaseErrorClass: DocumentUploadUseCaseError,
-    });
   }
 
   async uploadDocument(input: UploadDocumentInput): Promise<DocumentId> {
@@ -131,21 +121,15 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
         // トピックの存在確認
         const topic = await this.topicRepo.findById(tx, input.topicId);
         if (!topic) {
-          throw new DocumentUploadUseCaseError(
-            "Topic not found",
-            DocumentUploadUseCaseError.codes.TopicNotFound,
-          );
+          throw new TopicNotFoundError(`Topic not found: ${input.topicId}`);
         }
 
         // 2. 外部ストレージに保存
-        const { filePath } = await this.documentStorage.uploadDocument(
-          input.tempLocalFilePath,
-          {
-            topicId: input.topicId,
-            ownerId: input.ownerId,
-            filename: fileInfo.filename,
-          }
-        );
+        const { filePath } = await this.documentStorage.uploadDocument(input.tempLocalFilePath, {
+          topicId: input.topicId,
+          ownerId: input.ownerId,
+          filename: fileInfo.filename,
+        });
 
         // 3. ドメインモデル作成（検証含む）
         const document = DocumentModel.create({
@@ -171,7 +155,12 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
 
       return document.id;
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      // 個別にハンドリングが必要なエラーはそのまま再スロー
+      if (error instanceof TopicNotFoundError || error instanceof DocumentValidationError) {
+        throw error;
+      }
+      // その他のエラーは一般的なErrorとしてスロー
+      throw new Error("Failed to upload document", { cause: error });
     }
   }
 
@@ -180,10 +169,7 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
       await this.transactionManager.executeInTx(async (tx) => {
         const existingDocument = await this.documentRepo.findById(tx, update.documentId);
         if (!existingDocument) {
-          throw new DocumentUploadUseCaseError(
-            "Document not found",
-            DocumentUploadUseCaseError.codes.InternalError,
-          );
+          throw new DocumentNotFoundError(`Document not found: ${update.documentId}`);
         }
 
         let analysisResult: DocumentAnalysisResult;
@@ -217,8 +203,12 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
         await this.documentRepo.save(tx, updatedDocument);
       });
     } catch (error) {
-      throw this.errorMapper.mapError(error);
+      // 個別にハンドリングが必要なエラーはそのまま再スロー
+      if (error instanceof DocumentNotFoundError) {
+        throw error;
+      }
+      // その他のエラーは一般的なErrorとしてスロー
+      throw new Error("Failed to update analysis result", { cause: error });
     }
   }
-
 }

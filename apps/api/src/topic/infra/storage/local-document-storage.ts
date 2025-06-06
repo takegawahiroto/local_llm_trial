@@ -2,20 +2,23 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { TopicId } from "@api/topic/domain/topic-model";
 import type { UserId } from "@api/user/domain/model";
-import type { DocumentStorage } from "../../usecase/document-usecase";
+import type { DocumentStorage } from "../../usecase/document-upload-usecase";
 
 export class LocalDocumentStorage implements DocumentStorage {
   private baseDir: string;
 
-  constructor(baseDir: string = "./uploads") {
+  constructor(baseDir = "./uploads") {
     this.baseDir = path.resolve(baseDir);
   }
 
-  async uploadDocument(tempFilePath: string, metadata: {
-    topicId: TopicId;
-    ownerId: UserId;
-    filename: string;
-  }): Promise<{
+  async uploadDocument(
+    tempFilePath: string,
+    metadata: {
+      topicId: TopicId;
+      ownerId: UserId;
+      filename: string;
+    },
+  ): Promise<{
     filePath: string;
     uploadedAt: Date;
   }> {
@@ -35,7 +38,7 @@ export class LocalDocumentStorage implements DocumentStorage {
     const fileExtension = path.extname(metadata.filename);
     const baseName = path.basename(metadata.filename, fileExtension);
     const uniqueFilename = `${baseName}_${timestamp}${fileExtension}`;
-    
+
     const destinationPath = path.join(userDir, uniqueFilename);
 
     // ファイルコピー
@@ -90,7 +93,7 @@ export class LocalDocumentStorage implements DocumentStorage {
   // テスト用ヘルパーメソッド
   async getStoredFileInfo(filePath: string): Promise<{
     exists: boolean;
-    metadata?: any;
+    metadata?: unknown;
   }> {
     const fullPath = path.join(this.baseDir, filePath);
     const metadataPath = `${fullPath}.meta.json`;

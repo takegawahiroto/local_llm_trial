@@ -1,8 +1,6 @@
 import { type UserId, UserId as UserIdFactory } from "@api/user/domain/model";
 import { z } from "zod";
-import { TopicDomainError } from "./error";
-
-const ErrCodes = TopicDomainError.codes;
+import { TopicValidationError } from "../errors";
 
 /**
  * UserIdのカスタムZodスキーマ
@@ -31,7 +29,7 @@ export const TopicId = {
   fromString: (id: string): TopicId => {
     const validation = topicIdSchema.safeParse(id);
     if (!validation.success) {
-      throw new TopicDomainError(validation.error.message, ErrCodes.ModelValidationError);
+      throw new TopicValidationError(validation.error.message);
     }
     return validation.data;
   },
@@ -70,7 +68,7 @@ export const TopicModel = {
   fromObject: (input: TopicModelInput): TopicModel => {
     const validation = topicModelSchema.safeParse(input);
     if (!validation.success) {
-      throw new TopicDomainError(validation.error.message, ErrCodes.ModelValidationError);
+      throw new TopicValidationError(validation.error.message);
     }
     return validation.data;
   },

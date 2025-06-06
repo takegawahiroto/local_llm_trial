@@ -3,8 +3,7 @@ import { createRequire } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-const require = createRequire(import.meta.url);
-const { pushSchema } = require("drizzle-kit/api");
+const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
 
 import { DIContainer } from "@api/shared";
 import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
@@ -33,8 +32,12 @@ describe("Topic.UseCase", () => {
 
     container = new DIContainer();
     registerDrizzlePgTransactionManager(container, db);
-    registerUserManagementModule(container, { impl: { type: "drizzlePg" } });
-    registerTopicManagementModule(container, { impl: { type: "drizzlePg" } });
+    registerUserManagementModule(container, { db: { type: "drizzlePg" } });
+    registerTopicManagementModule(container, {
+      db: { type: "drizzlePg" },
+      analysisQueue: { type: "mock" },
+      storage: { type: "local", basePath: "/tmp" },
+    });
   });
 
   afterEach(async () => {

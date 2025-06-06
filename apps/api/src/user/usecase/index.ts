@@ -1,21 +1,12 @@
-import { type TransactionManager, defineCustomError } from "@api/shared";
-import { UserDomainError } from "../domain/error";
+import { type TransactionManager } from "@api/shared";
 import { type UserId, UserModel, type UserModelInput } from "../domain/model";
 import type { UserRepository } from "../domain/repository";
-
-/**
- * ユースケースエラー
- */
-export const UserUseCaseError = defineCustomError("UserUseCaseError", {
-  UserNotFound: true,
-  UserAlreadyExists: true,
-  ValidationError: true,
-  PermissionDenied: true,
-  DatabaseError: true,
-  InternalError: true,
-} as const);
-
-export type UserUseCaseError = InstanceType<typeof UserUseCaseError>;
+import {
+  UserValidationError,
+  UserNotFoundError,
+  UserAlreadyExistsError,
+  UserPermissionDeniedError,
+} from "../errors";
 
 /**
  * ユーザープロファイル
@@ -105,42 +96,6 @@ export class UserUseCaseImpl implements UserUseCase {
     this.userRepo = userRepo;
   }
 
-  /**
-   * ドメインエラーをユースケースエラーに変換
-   */
-  private mapError(err: unknown): UserUseCaseError {
-    if (err instanceof UserDomainError) {
-      switch (err.code) {
-        case UserDomainError.codes.DatabaseError:
-          return new UserUseCaseError(
-            "Database operation failed",
-            UserUseCaseError.codes.DatabaseError,
-            { cause: err },
-          );
-        case UserDomainError.codes.UserNotFound:
-          return new UserUseCaseError("User not found", UserUseCaseError.codes.UserNotFound, {
-            cause: err,
-          });
-        case UserDomainError.codes.ModelValidationError:
-          return new UserUseCaseError(
-            "Invalid user data provided",
-            UserUseCaseError.codes.ValidationError,
-            { cause: err },
-          );
-        default:
-          return new UserUseCaseError(
-            "Domain error occurred",
-            UserUseCaseError.codes.InternalError,
-            { cause: err },
-          );
-      }
-    }
-    return new UserUseCaseError(
-      "An unexpected error occurred",
-      UserUseCaseError.codes.InternalError,
-      { cause: err },
-    );
-  }
 
   async listUsers(): Promise<UserId[]> {
     try {
@@ -148,7 +103,7 @@ export class UserUseCaseImpl implements UserUseCase {
         return await this.userRepo.listUsers(tx);
       });
     } catch (error) {
-      throw this.mapError(error);
+      throw new Error("Failed to list users", { cause: error });
     }
   }
 
@@ -158,7 +113,10 @@ export class UserUseCaseImpl implements UserUseCase {
         return this.userRepo.getUserById(tx, userId);
       });
     } catch (error) {
-      throw this.mapError(error);
+      if (error instanceof UserNotFoundError) {
+        throw error;
+      }
+      throw new Error("Failed to get user", { cause: error });
     }
   }
 
@@ -172,7 +130,10 @@ export class UserUseCaseImpl implements UserUseCase {
 
       return user.id;
     } catch (error) {
-      throw this.mapError(error);
+      if (error instanceof UserValidationError || error instanceof UserAlreadyExistsError) {
+        throw error;
+      }
+      throw new Error("Failed to create user", { cause: error });
     }
   }
 
@@ -184,7 +145,10 @@ export class UserUseCaseImpl implements UserUseCase {
         return this.userRepo.saveUser(tx, user);
       });
     } catch (error) {
-      throw this.mapError(error);
+      if (error instanceof UserValidationError || error instanceof UserNotFoundError) {
+        throw error;
+      }
+      throw new Error("Failed to update user", { cause: error });
     }
   }
 
@@ -194,7 +158,10 @@ export class UserUseCaseImpl implements UserUseCase {
         return this.userRepo.deleteUser(tx, userId);
       });
     } catch (error) {
-      throw this.mapError(error);
+      if (error instanceof UserNotFoundError || error instanceof UserPermissionDeniedError) {
+        throw error;
+      }
+      throw new Error("Failed to delete user", { cause: error });
     }
   }
 }

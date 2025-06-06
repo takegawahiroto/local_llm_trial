@@ -16,6 +16,14 @@ import { type UserUseCase, UserUseCaseImpl } from "./usecase";
 export { UserId } from "./domain/model";
 export type { Resource, UserProfile, UserUseCase as UseCase } from "./usecase";
 
+// エラークラスをエクスポート
+export {
+  UserValidationError,
+  UserNotFoundError,
+  UserAlreadyExistsError,
+  UserPermissionDeniedError,
+} from "./errors";
+
 /**
  * ユーザー管理ユースケースの依存関係トークン
  */
@@ -48,14 +56,14 @@ export const userUseCase = {
 export const registerUserManagementModule = (
   container: DIContainer,
   args: {
-    impl: { type: "drizzlePg" };
+    db: { type: "drizzlePg" };
   },
 ) => {
-  switch (args.impl.type) {
+  switch (args.db.type) {
     case "drizzlePg":
       container.registerProvider(userUseCase.drizzlePg);
       return;
     default:
-      throw new Error(`Unsupported UserManagementModule implementation: ${args.impl}`);
+      throw new Error(`Unsupported UserManagementModule implementation: ${args.db}`);
   }
 };
