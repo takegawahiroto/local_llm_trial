@@ -7,7 +7,8 @@ import { dirname } from "node:path";
 const require = createRequire(import.meta.url);
 const { pushSchema } = require("drizzle-kit/api");
 
-import { TopicId, registerTopicManagementModule, topicUseCase } from "..";
+import { TopicId, registerTopicManagementModule, topicUseCase, documentUploadUseCase, documentManagementUseCase } from "..";
+import type { UploadDocumentInput, AnalysisResultUpdate } from "./document-upload-usecase";
 
 import { DIContainer } from "@api/shared";
 import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
@@ -98,7 +99,7 @@ describe("Document.UploadUseCase", () => {
 
   describe("DocumentUploadUseCase", () => {
     test("uploadDocument でドキュメントをアップロードできる", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
+      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // ユーザーとトピックを作成
@@ -124,14 +125,15 @@ describe("Document.UploadUseCase", () => {
         tempLocalFilePath: testFilePath,
       };
 
-      const documentId = await documentUseCaseInstance.uploadDocument(input);
+      const documentId = await documentUploadUseCaseInstance.uploadDocument(input);
 
       expect(documentId).toBeDefined();
       expect(typeof documentId).toBe("string");
     });
 
     test("updateAnalysisResult で解析結果を更新できる", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
+      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
+      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
@@ -149,7 +151,7 @@ describe("Document.UploadUseCase", () => {
       // テスト用ファイルを作成
       createTestFile("/tmp/test.pdf");
 
-      const documentId = await documentUseCaseInstance.uploadDocument({
+      const documentId = await documentUploadUseCaseInstance.uploadDocument({
         topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/test.pdf",
@@ -160,9 +162,9 @@ describe("Document.UploadUseCase", () => {
         documentId: documentId,
         status: "PROCESSING",
       };
-      await documentUseCaseInstance.updateAnalysisResult(processingUpdate);
+      await documentUploadUseCaseInstance.updateAnalysisResult(processingUpdate);
 
-      let updatedDocument = await documentUseCaseInstance.getDocumentById(documentId);
+      let updatedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
       expect(updatedDocument?.analysisResult?.status).toBe("PROCESSING");
 
       // 解析完了に更新
@@ -173,9 +175,9 @@ describe("Document.UploadUseCase", () => {
         summary: "Test document analysis summary",
         title: "Analyzed Test Document",
       };
-      await documentUseCaseInstance.updateAnalysisResult(completedUpdate);
+      await documentUploadUseCaseInstance.updateAnalysisResult(completedUpdate);
 
-      updatedDocument = await documentUseCaseInstance.getDocumentById(documentId);
+      updatedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
       expect(updatedDocument?.analysisResult?.status).toBe("COMPLETED");
       if (updatedDocument?.analysisResult?.status === "COMPLETED") {
         expect(updatedDocument?.analysisResult.outputPath).toBe("/storage/analysis/doc123/");
@@ -184,7 +186,8 @@ describe("Document.UploadUseCase", () => {
     });
 
     test("updateAnalysisResult で解析失敗を記録できる", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
+      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
+      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
@@ -202,7 +205,7 @@ describe("Document.UploadUseCase", () => {
       // テスト用ファイルを作成
       createTestFile("/tmp/test.pdf");
 
-      const documentId = await documentUseCaseInstance.uploadDocument({
+      const documentId = await documentUploadUseCaseInstance.uploadDocument({
         topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/test.pdf",
@@ -215,9 +218,9 @@ describe("Document.UploadUseCase", () => {
         errorMessage: "PDF parsing failed due to corrupted file",
         retryCount: 1,
       };
-      await documentUseCaseInstance.updateAnalysisResult(failedUpdate);
+      await documentUploadUseCaseInstance.updateAnalysisResult(failedUpdate);
 
-      const updatedDocument = await documentUseCaseInstance.getDocumentById(documentId);
+      const updatedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
       expect(updatedDocument?.analysisResult?.status).toBe("FAILED");
       if (updatedDocument?.analysisResult?.status === "FAILED") {
         expect(updatedDocument?.analysisResult.errorMessage).toBe(
@@ -229,7 +232,7 @@ describe("Document.UploadUseCase", () => {
     });
 
     test("ファイルサイズ制限を超過するとエラーになる", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
+      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
@@ -254,13 +257,13 @@ describe("Document.UploadUseCase", () => {
         tempLocalFilePath: "/tmp/test.pdf",
       };
 
-      await expect(documentUseCaseInstance.uploadDocument(oversizedInput)).rejects.toThrow(
+      await expect(documentUploadUseCaseInstance.uploadDocument(oversizedInput)).rejects.toThrow(
         "File size",
       );
     });
 
     test("サポートされていないファイル形式だとエラーになる", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
+      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
       const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
@@ -284,13 +287,13 @@ describe("Document.UploadUseCase", () => {
         tempLocalFilePath: "/tmp/test.txt",
       };
 
-      await expect(documentUseCaseInstance.uploadDocument(unsupportedInput)).rejects.toThrow(
+      await expect(documentUploadUseCaseInstance.uploadDocument(unsupportedInput)).rejects.toThrow(
         "Unsupported file type",
       );
     });
 
     test("存在しないトピックにドキュメントをアップロードするとエラーになる", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
+      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
 
       // ユーザーのみ作成（トピックは作成しない）
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -310,7 +313,7 @@ describe("Document.UploadUseCase", () => {
         tempLocalFilePath: "/tmp/test.pdf",
       };
 
-      await expect(documentUseCaseInstance.uploadDocument(input)).rejects.toThrow(
+      await expect(documentUploadUseCaseInstance.uploadDocument(input)).rejects.toThrow(
         "Topic not found",
       );
     });
