@@ -144,17 +144,18 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("存在しないドキュメントを取得するとnullが返される", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
+      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
 
       const nonExistentDocumentId = DocumentId.fromString("non-existent-id");
-      const document = await documentUseCaseInstance.getDocumentById(nonExistentDocumentId);
+      const document = await documentManagementUseCaseInstance.getDocumentById(nonExistentDocumentId);
 
       expect(document).toBeNull();
     });
 
     test("listDocumentsByTopic でトピック別ドキュメント一覧を取得できる", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
+      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
+      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
+      const topicUseCaseInstance = await container.resolve(topicUseCase);
 
       // 準備
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -173,19 +174,19 @@ describe("Document.ManagementUseCase", () => {
       createTestFile("/tmp/doc2.pdf");
 
       // 複数ドキュメントをアップロード
-      const doc1Id = await documentUseCaseInstance.uploadDocument({
+      const doc1Id = await documentUploadUseCaseInstance.uploadDocument({
         topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/doc1.pdf",
       });
 
-      const doc2Id = await documentUseCaseInstance.uploadDocument({
+      const doc2Id = await documentUploadUseCaseInstance.uploadDocument({
         topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/doc2.pdf",
       });
 
-      const documents = await documentUseCaseInstance.listDocumentsByTopic(topicId);
+      const documents = await documentManagementUseCaseInstance.listDocumentsByTopic(topicId);
 
       expect(documents).toHaveLength(2);
       const documentIds = documents.map((d: any) => d.id);
@@ -194,8 +195,9 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("listDocumentsByOwner で所有者別ドキュメント一覧を取得できる", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
+      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
+      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
+      const topicUseCaseInstance = await container.resolve(topicUseCase);
 
       // 複数ユーザー作成
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -218,20 +220,20 @@ describe("Document.ManagementUseCase", () => {
       createTestFile("/tmp/user2-doc.pdf");
 
       // 各ユーザーでドキュメントをアップロード
-      const user1DocId = await documentUseCaseInstance.uploadDocument({
+      const user1DocId = await documentUploadUseCaseInstance.uploadDocument({
         topicId: topicId,
         ownerId: user1Id,
         tempLocalFilePath: "/tmp/user1-doc.pdf",
       });
 
-      await documentUseCaseInstance.uploadDocument({
+      await documentUploadUseCaseInstance.uploadDocument({
         topicId: topicId,
         ownerId: user2Id,
         tempLocalFilePath: "/tmp/user2-doc.pdf",
       });
 
       // ユーザー1のドキュメントのみを取得
-      const user1Documents = await documentUseCaseInstance.listDocumentsByOwner(user1Id);
+      const user1Documents = await documentManagementUseCaseInstance.listDocumentsByOwner(user1Id);
 
       expect(user1Documents).toHaveLength(1);
       expect(user1Documents[0].id).toBe(user1DocId);
@@ -241,8 +243,9 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("deleteDocumentById でドキュメントを削除できる", async () => {
-      const documentUseCaseInstance = await container.resolve(documentUseCase.token);
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
+      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
+      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
+      const topicUseCaseInstance = await container.resolve(topicUseCase);
 
       // 準備
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -260,21 +263,21 @@ describe("Document.ManagementUseCase", () => {
       createTestFile("/tmp/test.pdf");
 
       // ドキュメントアップロード
-      const documentId = await documentUseCaseInstance.uploadDocument({
+      const documentId = await documentUploadUseCaseInstance.uploadDocument({
         topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/test.pdf",
       });
 
       // 作成確認
-      const createdDocument = await documentUseCaseInstance.getDocumentById(documentId);
+      const createdDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
       expect(createdDocument).not.toBeNull();
 
       // ドキュメント削除
-      await documentUseCaseInstance.deleteDocumentById(documentId);
+      await documentManagementUseCaseInstance.deleteDocumentById(documentId);
 
       // 削除確認
-      const deletedDocument = await documentUseCaseInstance.getDocumentById(documentId);
+      const deletedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
       expect(deletedDocument).toBeNull();
     });
   });
