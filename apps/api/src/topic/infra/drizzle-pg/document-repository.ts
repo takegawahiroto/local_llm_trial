@@ -38,14 +38,13 @@ export class DrizzleDocumentRepository implements DocumentRepository {
           fileSize: document.fileSize,
           mimeType: document.mimeType,
           analysisResult: document.analysisResult || null,
-          uploadedAt: document.uploadedAt,
-          analyzedAt: document.analyzedAt || null,
+          // uploadedAt/analyzedAtはDBレベルのタイムスタンプで自動設定される
         })
         .onConflictDoUpdate({
           target: documents.id,
           set: {
             analysisResult: document.analysisResult || null,
-            analyzedAt: document.analyzedAt || null,
+            // analyzedAtは削除（DBレベルのupdated_atを使用）
           },
         });
     } catch (error) {
@@ -147,8 +146,7 @@ export class DrizzleDocumentRepository implements DocumentRepository {
         fileSize: row.fileSize,
         mimeType: row.mimeType as "application/pdf",
         analysisResult,
-        uploadedAt: row.uploadedAt,
-        analyzedAt: row.analyzedAt || undefined,
+        // uploadedAt/analyzedAtはDocumentModelから削除済み
       });
     } catch (error) {
       throw new DocumentDomainError(

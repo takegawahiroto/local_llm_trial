@@ -10,6 +10,8 @@ import {
   DocumentUseCaseImpl,
 } from "./usecase/document-usecase";
 import { type TopicUseCase, TopicUseCaseImpl } from "./usecase/topic-usecase";
+import { LocalDocumentStorage } from "./infra/storage/local-document-storage";
+import { FileProcessorImpl } from "./infra/file-processor/file-processor";
 
 /**
  * トピック・ドキュメント管理コンテキストのモジュール定義
@@ -90,10 +92,16 @@ export const documentUseCase = {
       documentAnalysisQueue: documentAnalysisQueueToken,
     },
     factory: ({ drizzlePgTransactionManager, documentAnalysisQueue }) => {
+      // FileProcessorとDocumentStorageの仮実装を作成
+      const fileProcessor = new FileProcessorImpl();
+      const documentStorage = new LocalDocumentStorage("./uploads");
+      
       return new DocumentUseCaseImpl(
         drizzlePgTransactionManager,
         new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),
         new DrizzleTopicRepository(drizzlePgTransactionManager.txAdapter),
+        fileProcessor,
+        documentStorage,
         documentAnalysisQueue,
       );
     },

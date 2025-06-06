@@ -93,8 +93,6 @@ describe("Topic.UseCase", () => {
       expect(retrievedTopic?.title).toBe("営業プロセス改善");
       expect(retrievedTopic?.description).toBe("効率的な営業プロセスの構築方法");
       expect(retrievedTopic?.creatorId).toBe(userId);
-      expect(retrievedTopic?.createdAt).toBeInstanceOf(Date);
-      expect(retrievedTopic?.updatedAt).toBeInstanceOf(Date);
     });
 
     test("存在しないトピックを取得するとnullが返される", async () => {
@@ -138,9 +136,6 @@ describe("Topic.UseCase", () => {
       const updatedTopic = await topicUseCaseInstance.getTopicById(topicId);
       expect(updatedTopic?.title).toBe("更新されたタイトル");
       expect(updatedTopic?.description).toBe("更新された説明");
-      expect(updatedTopic?.updatedAt.getTime()).toBeGreaterThan(
-        updatedTopic?.createdAt.getTime() ?? 0,
-      );
     });
 
     test("updateTopic で作成者以外が更新しようとすると権限エラーになる", async () => {

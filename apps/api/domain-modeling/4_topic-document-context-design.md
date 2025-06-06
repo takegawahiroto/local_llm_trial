@@ -19,8 +19,6 @@
 - `title: string` - トピック名（必須、1-200文字）
 - `description?: string` - トピックの詳細説明（オプション、最大2000文字）
 - `creatorId: UserId` - 作成者ID（ユーザー管理コンテキストへの依存）
-- `createdAt: Date` - 作成日時
-- `updatedAt: Date` - 更新日時
 
 
 **ビジネスルール**:
@@ -40,14 +38,12 @@
 - `fileSize: number` - ファイルサイズ（バイト）
 - `mimeType: string` - MIMEタイプ
 - `analysisResult?: DocumentAnalysisResult` - 解析結果（ステータスと結果情報を含む）
-- `uploadedAt: Date` - アップロード日時
-- `analyzedAt?: Date` - 解析完了日時（オプション）
 
 **DocumentAnalysisResult**（Union型でステータスと結果を統合管理）:
 ```typescript
 type DocumentAnalysisResult = 
   | { status: 'PENDING' | 'PROCESSING' }
-  | { status: 'COMPLETED'; outputPath: string }  // S3の解析結果フォルダパス
+  | { status: 'COMPLETED'; outputPath: string; summary: string, title: string }
   | { status: 'FAILED'; errorMessage: string; retryCount?: number };
 ```
 
@@ -97,6 +93,8 @@ type TopicListFilter = {
 
 **主要操作**:
 1. `uploadDocument(input: UploadDocumentInput): Promise<DocumentId>` - ドキュメントアップロード
+  - アップロードされたファイルからファイルサイズや MIMEタイプを取得し、検証を行う
+  - 検証に問題なければ、ドキュメントを外部ストレージに保存し、データベースにレコードを作成
 2. `getDocumentById(documentId: DocumentId): Promise<Document | null>` - ドキュメント取得
 3. `listDocumentsByTopic(topicId: TopicId): Promise<Document[]>` - トピック別ドキュメント一覧
 4. `listDocumentsByOwner(ownerId: UserId): Promise<Document[]>` - オーナー別ドキュメント一覧
@@ -107,7 +105,7 @@ type TopicListFilter = {
 ```typescript
 type AnalysisResultUpdate = 
   | { documentId: DocumentId; status: 'PROCESSING' }
-  | { documentId: DocumentId; status: 'COMPLETED'; outputPath: string }  // S3の解析結果フォルダパス
+  | { documentId: DocumentId; status: 'COMPLETED'; outputPath: string; summary: string; title: string }
   | { documentId: DocumentId; status: 'FAILED'; errorMessage: string; retryCount?: number };
 ```
 
@@ -116,15 +114,44 @@ type AnalysisResultUpdate =
 type UploadDocumentInput = {
   topicId: TopicId;
   ownerId: UserId;
-  filename: string;
-  filePath: string;
-  fileSize: number;
-  mimeType: string;
+  tempLocalFilePath: string; // アップロードされたファイルを格納した一時ローカルパス
 };
+```
 
-**非同期解析処理のPort**:
+## Portインターフェース
+
+### ファイル処理Port（同期処理）
 ```typescript
-// ドキュメント解析キューへの投入
+// ローカル一時ファイルからファイル情報を抽出
+interface FileProcessor {
+  extractFileInfo(tempFilePath: string): Promise<{
+    filename: string;
+    fileSize: number;
+    mimeType: string;
+    pageCount?: number; // PDFの場合のページ数
+  }>;
+}
+```
+
+### 外部ストレージPort（同期処理）
+```typescript
+// 外部ストレージ（S3等）へのファイル保存
+interface DocumentStorage {
+  uploadDocument(tempFilePath: string, metadata: {
+    topicId: TopicId;
+    ownerId: UserId;
+    filename: string;
+  }): Promise<{
+    filePath: string; // ストレージ上のパス
+  }>;
+  
+  deleteDocument(filePath: string): Promise<void>;
+}
+```
+
+### 非同期解析処理Port
+```typescript
+// ドキュメント解析キューへの投入（非同期処理）
 interface DocumentAnalysisQueue {
   enqueue(documentId: DocumentId, filePath: string): Promise<void>;
 }
@@ -135,6 +162,14 @@ interface AnalysisResultNotifier {
   onAnalysisFailed(documentId: DocumentId, errorMessage: string): Promise<void>;
 }
 ```
+
+## uploadDocument処理フロー
+
+1. **ファイル情報抽出**（同期）: `FileProcessor.extractFileInfo()` でローカル一時ファイルから情報取得
+2. **ドメイン検証**（同期）: `DocumentModel.create()` でビジネスルール検証（ファイルサイズ、形式等）
+3. **外部ストレージ保存**（同期）: `DocumentStorage.uploadDocument()` でS3等に永続保存
+4. **DB保存**（同期）: `documentRepo.save()` でドキュメント情報をデータベースに保存
+5. **解析キュー投入**（非同期）: `analysisQueue.enqueue()` で解析処理をキューに投入（失敗時は警告ログのみ）
 
 ## リポジトリインターフェース
 
@@ -185,8 +220,8 @@ CREATE TABLE documents (
   file_size integer NOT NULL,
   mime_type text NOT NULL,
   analysis_result jsonb, -- DocumentAnalysisResult Union型を格納
-  uploaded_at timestamp DEFAULT now() NOT NULL,
-  analyzed_at timestamp,
+  created_at timestamp DEFAULT now() NOT NULL,
+  updated_at timestamp DEFAULT now() NOT NULL,
   CONSTRAINT fk_documents_owner FOREIGN KEY (owner_id) REFERENCES users(id),
   CONSTRAINT fk_documents_topic FOREIGN KEY (topic_id) REFERENCES topics(id) ON DELETE CASCADE
 );
@@ -205,10 +240,7 @@ CREATE TABLE documents (
 - `DocumentNotFound` - ドキュメントが見つからない
 - `TopicNotFound` - 関連トピックが見つからない
 - `ValidationError` - 入力値検証エラー（ファイル名、サイズ、形式等）
-- `FileSizeExceeded` - ファイルサイズ制限超過
-- `UnsupportedFileType` - サポートされていないファイル形式
-- `FileUploadError` - ファイルアップロードエラー
-- `AnalysisQueueError` - 解析キューへの投入エラー
+- `FileUploadError` - ファイルアップロードエラー/解析キューへの投入エラー
 - `DatabaseError` - データベース操作エラー
 - `InternalError` - 内部エラー
 
@@ -223,7 +255,7 @@ CREATE TABLE documents (
 ## 設計上の考慮事項
 
 1. **外部依存の最小化**: ユーザー管理コンテキスト以外への依存を避ける
-2. **非同期処理対応**: ドキュメント解析は将来的に非同期処理として設計
+2. **非同期処理対応**: ドキュメント解析は非同期処理として設計。キューにジョブを投げて、ステータス更新を行う
 3. **スケーラビリティ**: 大量のドキュメント・トピックに対応可能な設計
 4. **データ整合性**: トピック削除時の関連ドキュメント削除（CASCADE）
 5. **監査ログ**: 作成・更新・削除のタイムスタンプ管理

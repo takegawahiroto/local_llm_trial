@@ -54,7 +54,7 @@ export const DocumentId = {
  */
 export type DocumentAnalysisResult =
   | { status: "PENDING" | "PROCESSING" }
-  | { status: "COMPLETED"; outputPath: string }
+  | { status: "COMPLETED"; outputPath: string; summary: string; title: string }
   | { status: "FAILED"; errorMessage: string; retryCount?: number };
 
 /**
@@ -87,7 +87,12 @@ const documentModelSchema = z
     analysisResult: z
       .union([
         z.object({ status: z.enum(["PENDING", "PROCESSING"]) }),
-        z.object({ status: z.literal("COMPLETED"), outputPath: z.string().min(1) }),
+        z.object({ 
+          status: z.literal("COMPLETED"), 
+          outputPath: z.string().min(1),
+          summary: z.string().min(1),
+          title: z.string().min(1)
+        }),
         z.object({
           status: z.literal("FAILED"),
           errorMessage: z.string().min(1),
@@ -108,6 +113,23 @@ export const DocumentModel = {
   fromObject: (input: DocumentModelInput): DocumentModel => {
     const validation = documentModelSchema.safeParse(input);
     if (!validation.success) {
+      // 特定のバリデーションエラーを確認して適切なエラーコードを設定
+      const issues = validation.error.issues;
+      for (const issue of issues) {
+        if (issue.path.includes("fileSize") && issue.code === "too_big") {
+          throw new DocumentDomainError(
+            `File size ${input.fileSize} bytes exceeds limit of ${50 * 1024 * 1024} bytes`,
+            ErrCodes.FileSizeExceeded
+          );
+        }
+        if (issue.path.includes("mimeType") && issue.code === "invalid_enum_value") {
+          throw new DocumentDomainError(
+            `Unsupported file type: ${input.mimeType}. Only PDF files are supported.`,
+            ErrCodes.UnsupportedFileType
+          );
+        }
+      }
+      // その他のバリデーションエラー
       throw new DocumentDomainError(validation.error.message, ErrCodes.ModelValidationError);
     }
     return validation.data;
@@ -117,7 +139,7 @@ export const DocumentModel = {
    * 自動生成IDで新しいDocumentModelを作成
    */
   create: (
-    input: Omit<DocumentModelInput, "id" | "uploadedAt" | "analyzedAt" | "analysisResult">,
+    input: Omit<DocumentModelInput, "id" | "analysisResult">,
   ): DocumentModel => {
     const documentData = {
       ...input,

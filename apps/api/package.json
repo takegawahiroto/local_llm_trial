@@ -3,15 +3,19 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "tsc --noEmit && npx biome check && vitest run"
+    "check": "tsc --noEmit && npx biome check",
+    "test": "npm run check && vitest run"
   },
   "packageManager": "pnpm@10.11.0",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.825.0",
     "@electric-sql/pglite": "^0.3.2",
     "dotenv": "^16.5.0",
     "drizzle-orm": "^0.43.1",
+    "file-type": "^21.0.0",
     "hono": "^4.7.10",
     "neverthrow": "^8.2.0",
+    "pdfjs-dist": "^5.3.31",
     "pg": "^8.16.0",
     "zod": "^3.25.28",
     "zod-openapi": "^4.2.4"

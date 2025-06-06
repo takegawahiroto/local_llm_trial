@@ -10,16 +10,48 @@ import type { DocumentRepository, TopicRepository } from "../domain/repository";
 import type { TopicId } from "../domain/topic-model";
 
 /**
+ * ファイル処理Port
+ */
+export interface FileProcessor {
+  extractFileInfo(tempFilePath: string): Promise<{
+    filename: string;
+    fileSize: number;
+    mimeType: string;
+    pageCount?: number;
+  }>;
+}
+
+/**
+ * 外部ストレージPort
+ */
+export interface DocumentStorage {
+  uploadDocument(tempFilePath: string, metadata: {
+    topicId: TopicId;
+    ownerId: UserId;
+    filename: string;
+  }): Promise<{
+    filePath: string;
+    uploadedAt: Date;
+  }>;
+  
+  deleteDocument(filePath: string): Promise<void>;
+}
+
+/**
+ * ドキュメント解析キューPort
+ */
+export interface DocumentAnalysisQueue {
+  enqueue(documentId: DocumentId, filePath: string): Promise<void>;
+}
+
+/**
  * ドキュメント管理ユースケースエラー
  */
 export const DocumentUseCaseError = defineCustomError("DocumentUseCaseError", {
   DocumentNotFound: true,
   TopicNotFound: true,
   ValidationError: true,
-  FileSizeExceeded: true,
-  UnsupportedFileType: true,
   FileUploadError: true,
-  AnalysisQueueError: true,
   DatabaseError: true,
   InternalError: true,
 } as const);
@@ -32,7 +64,7 @@ export type DocumentUseCaseError = InstanceType<typeof DocumentUseCaseError>;
 export type UploadDocumentInput = {
   topicId: TopicId;
   ownerId: UserId;
-  localTempFilePath: string; // ローカル一時ファイルパス
+  tempLocalFilePath: string; // アップロードされたファイルを格納した一時ローカルパス
 };
 
 /**
@@ -40,7 +72,7 @@ export type UploadDocumentInput = {
  */
 export type AnalysisResultUpdate =
   | { documentId: DocumentId; status: "PROCESSING" }
-  | { documentId: DocumentId; status: "COMPLETED"; outputPath: string }
+  | { documentId: DocumentId; status: "COMPLETED"; outputPath: string; summary: string; title: string }
   | { documentId: DocumentId; status: "FAILED"; errorMessage: string; retryCount?: number };
 
 /**
@@ -52,13 +84,6 @@ export type DocumentDetail = Omit<DocumentModel, never>; // 全プロパティ�
  * ドキュメント一覧項目（DTO）
  */
 export type DocumentSummary = Omit<DocumentDetail, "analysisResult" | "analyzedAt">;
-
-/**
- * ドキュメント解析キューインターフェース
- */
-export interface DocumentAnalysisQueue {
-  enqueue: (documentId: DocumentId, filePath: string) => Promise<void>;
-}
 
 /**
  * 解析結果通知インターフェース
@@ -110,22 +135,31 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
   private readonly transactionManager: TransactionManager;
   private readonly documentRepo: DocumentRepository;
   private readonly topicRepo: TopicRepository;
+  private readonly fileProcessor: FileProcessor;
+  private readonly documentStorage: DocumentStorage;
   private readonly analysisQueue: DocumentAnalysisQueue;
 
   constructor(
     transactionManager: TransactionManager,
     documentRepo: DocumentRepository,
     topicRepo: TopicRepository,
+    fileProcessor: FileProcessor,
+    documentStorage: DocumentStorage,
     analysisQueue: DocumentAnalysisQueue,
   ) {
     this.transactionManager = transactionManager;
     this.documentRepo = documentRepo;
     this.topicRepo = topicRepo;
+    this.fileProcessor = fileProcessor;
+    this.documentStorage = documentStorage;
     this.analysisQueue = analysisQueue;
   }
 
   async uploadDocument(input: UploadDocumentInput): Promise<DocumentId> {
     try {
+      // 1. ファイル情報抽出
+      const fileInfo = await this.fileProcessor.extractFileInfo(input.tempLocalFilePath);
+
       const document = await this.transactionManager.executeInTx(async (tx) => {
         // トピックの存在確認
         const topic = await this.topicRepo.findById(tx, input.topicId);
@@ -136,21 +170,37 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
           );
         }
 
-        // ローカルファイルを検証し、S3などのストレージにアップロードする処理を追加
+        // 2. 外部ストレージに保存
+        const { filePath } = await this.documentStorage.uploadDocument(
+          input.tempLocalFilePath,
+          {
+            topicId: input.topicId,
+            ownerId: input.ownerId,
+            filename: fileInfo.filename,
+          }
+        );
 
+        // 3. ドメインモデル作成（検証含む）
         const document = DocumentModel.create({
           topicId: input.topicId as string,
           ownerId: input.ownerId as string,
-          filename: input.filename,
-          filePath: input.filePath,
-          fileSize: input.fileSize,
-          mimeType: input.mimeType as "application/pdf",
+          filename: fileInfo.filename,
+          filePath: filePath,
+          fileSize: fileInfo.fileSize,
+          mimeType: fileInfo.mimeType as "application/pdf",
         });
 
-        await this.analysisQueue.enqueue(document.id, document.filePath); // enqueueが成功した場合のみ保存
+        // 4. DB保存
         await this.documentRepo.save(tx, document);
         return document;
       });
+
+      // 5. 解析キュー投入（非同期、失敗時は警告のみ）
+      try {
+        await this.analysisQueue.enqueue(document.id, document.filePath);
+      } catch (queueError) {
+        console.warn(`Failed to enqueue document analysis: ${document.id}`, queueError);
+      }
 
       return document.id;
     } catch (error) {
@@ -237,6 +287,8 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
             analysisResult = {
               status: "COMPLETED",
               outputPath: update.outputPath,
+              summary: update.summary,
+              title: update.title,
             };
             break;
           case "FAILED":
@@ -267,6 +319,18 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
 
     if (err instanceof DocumentDomainError) {
       switch (err.code) {
+        case DocumentDomainError.codes.FileSizeExceeded:
+          return new DocumentUseCaseError(
+            `File size exceeds the limit: ${err.message}`,
+            DocumentUseCaseError.codes.ValidationError,
+            { cause: err },
+          );
+        case DocumentDomainError.codes.UnsupportedFileType:
+          return new DocumentUseCaseError(
+            `Unsupported file type: ${err.message}`,
+            DocumentUseCaseError.codes.ValidationError,
+            { cause: err },
+          );
         case DocumentDomainError.codes.ModelValidationError:
           return new DocumentUseCaseError(
             "Invalid document data",
@@ -277,18 +341,6 @@ export class DocumentUseCaseImpl implements DocumentUseCase {
           return new DocumentUseCaseError(
             "Document not found",
             DocumentUseCaseError.codes.DocumentNotFound,
-            { cause: err },
-          );
-        case DocumentDomainError.codes.FileSizeExceeded:
-          return new DocumentUseCaseError(
-            "File size exceeds limit",
-            DocumentUseCaseError.codes.FileSizeExceeded,
-            { cause: err },
-          );
-        case DocumentDomainError.codes.UnsupportedFileType:
-          return new DocumentUseCaseError(
-            "Unsupported file type",
-            DocumentUseCaseError.codes.UnsupportedFileType,
             { cause: err },
           );
         case DocumentDomainError.codes.DatabaseError:

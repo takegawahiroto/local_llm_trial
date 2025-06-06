@@ -389,11 +389,12 @@ describe("<コンテキスト名>.<Domain/UseCase/Infra>", () => {
 
 ## その他コーディング規約
 
-### linter/formatter
-- biomeを利用する: `npx biome check`で実行し、エラーがあれば修正する。修正手順は以下の通り
+### linter/formatter/型チェック
+- linter/formatterはbiomeを利用する: `npx biome check`で実行し、エラーがあれば修正する。修正手順は以下の通り
   1. `npx biome format --fix`/`npx biome lint --fix`で自動修正可能なものは対応
   2. `npx biome check`で残りのエラーを確認し修正
-- `(p)npm test`で`biome check`も自動実行されます
+- 型チェックはTypeScriptのコンパイル時に行われるため、`tsc --noEmit`で実行
+- `(p)npm test`で`biome check`も自動実行されます。`(p)npm run check`でlint/format/型チェックのみ実行可能です。
 
 ### コメント
 

@@ -1,6 +1,6 @@
 import { type TransactionManager, defineCustomError } from "@api/shared";
 import { UserDomainError } from "../domain/error";
-import { type UserId, UserModel } from "../domain/model";
+import { type UserId, UserModel, type UserModelInput } from "../domain/model";
 import type { UserRepository } from "../domain/repository";
 
 /**
@@ -20,7 +20,7 @@ export type UserUseCaseError = InstanceType<typeof UserUseCaseError>;
 /**
  * ユーザープロファイル
  */
-export type UserProfile = Omit<UserModel, never>;
+export type UserProfile = Omit<UserModelInput, never>;
 
 /**
  * アクセス制御の対象となるリソース
