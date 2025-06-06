@@ -8,6 +8,8 @@ import {
   type DocumentAnalysisQueue,
   type DocumentUseCase,
   DocumentUseCaseImpl,
+  DocumentUploadUseCaseImpl,
+  DocumentManagementUseCaseImpl,
 } from "./usecase/document-usecase";
 import { type TopicUseCase, TopicUseCaseImpl } from "./usecase/topic-usecase";
 import { LocalDocumentStorage } from "./infra/storage/local-document-storage";
@@ -96,7 +98,7 @@ export const documentUseCase = {
       const fileProcessor = new FileProcessorImpl();
       const documentStorage = new LocalDocumentStorage("./uploads");
       
-      return new DocumentUseCaseImpl(
+      const uploadUseCase = new DocumentUploadUseCaseImpl(
         drizzlePgTransactionManager,
         new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),
         new DrizzleTopicRepository(drizzlePgTransactionManager.txAdapter),
@@ -104,6 +106,13 @@ export const documentUseCase = {
         documentStorage,
         documentAnalysisQueue,
       );
+      
+      const managementUseCase = new DocumentManagementUseCaseImpl(
+        drizzlePgTransactionManager,
+        new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),
+      );
+      
+      return new DocumentUseCaseImpl(uploadUseCase, managementUseCase);
     },
   }),
 };

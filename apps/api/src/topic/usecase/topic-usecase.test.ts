@@ -8,9 +8,8 @@ const { pushSchema } = require("drizzle-kit/api");
 
 import { DIContainer } from "@api/shared";
 import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
-
 import { registerUserManagementModule, userUseCase } from "@api/user";
-import { users } from "@api/user/infra/drizzle-pg/schema";
+import { users, documents, topics } from "@api/schemas";
 import {
   type CreateTopicInput,
   TopicId,
@@ -18,7 +17,6 @@ import {
   registerTopicManagementModule,
   topicUseCase,
 } from "../";
-import { documents, topics } from "../infra/drizzle-pg/schema";
 
 describe("Topic.UseCase", () => {
   let container: DIContainer;

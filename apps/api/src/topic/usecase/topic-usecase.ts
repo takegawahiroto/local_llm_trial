@@ -1,19 +1,21 @@
-import { type TransactionManager, defineCustomError } from "@api/shared";
+import { type TransactionManager } from "@api/shared";
 import type { UserId } from "@api/user";
 import { TopicDomainError } from "../domain/error";
 import type { TopicListFilter, TopicRepository } from "../domain/repository";
 import { type TopicId, TopicModel } from "../domain/topic-model";
 
+import { DomainErrorMapper, createUseCaseError, CommonUseCaseErrorCodes } from "./shared-error-mapper";
+
 /**
  * トピック管理ユースケースエラー
  */
-export const TopicUseCaseError = defineCustomError("TopicUseCaseError", {
-  TopicNotFound: true,
-  ValidationError: true,
-  PermissionDenied: true,
-  DatabaseError: true,
-  InternalError: true,
-} as const);
+export const TopicUseCaseError = createUseCaseError("TopicUseCaseError", {
+  TopicNotFound: CommonUseCaseErrorCodes.TopicNotFound,
+  ValidationError: CommonUseCaseErrorCodes.ValidationError,
+  PermissionDenied: CommonUseCaseErrorCodes.PermissionDenied,
+  DatabaseError: CommonUseCaseErrorCodes.DatabaseError,
+  InternalError: CommonUseCaseErrorCodes.InternalError,
+});
 
 export type TopicUseCaseError = InstanceType<typeof TopicUseCaseError>;
 
@@ -81,10 +83,14 @@ export interface TopicUseCase {
 export class TopicUseCaseImpl implements TopicUseCase {
   private readonly transactionManager: TransactionManager;
   private readonly topicRepo: TopicRepository;
+  private readonly errorMapper: DomainErrorMapper<TopicUseCaseError>;
 
   constructor(transactionManager: TransactionManager, topicRepo: TopicRepository) {
     this.transactionManager = transactionManager;
     this.topicRepo = topicRepo;
+    this.errorMapper = new DomainErrorMapper({
+      useCaseErrorClass: TopicUseCaseError,
+    });
   }
 
   async createTopic(input: CreateTopicInput): Promise<TopicId> {
@@ -101,7 +107,7 @@ export class TopicUseCaseImpl implements TopicUseCase {
 
       return topic.id;
     } catch (error) {
-      throw this.mapError(error);
+      throw this.errorMapper.mapError(error);
     }
   }
 
@@ -129,7 +135,7 @@ export class TopicUseCaseImpl implements TopicUseCase {
         await this.topicRepo.save(tx, updatedTopic);
       });
     } catch (error) {
-      throw this.mapError(error);
+      throw this.errorMapper.mapError(error);
     }
   }
 
@@ -140,7 +146,7 @@ export class TopicUseCaseImpl implements TopicUseCase {
       });
       return topic; // TopicModel は TopicDetail と互換
     } catch (error) {
-      throw this.mapError(error);
+      throw this.errorMapper.mapError(error);
     }
   }
 
@@ -155,7 +161,7 @@ export class TopicUseCaseImpl implements TopicUseCase {
         return summary;
       });
     } catch (error) {
-      throw this.mapError(error);
+      throw this.errorMapper.mapError(error);
     }
   }
 
@@ -178,46 +184,8 @@ export class TopicUseCaseImpl implements TopicUseCase {
         await this.topicRepo.delete(tx, topicId);
       });
     } catch (error) {
-      throw this.mapError(error);
+      throw this.errorMapper.mapError(error);
     }
   }
 
-  private mapError(err: unknown): TopicUseCaseError {
-    if (err instanceof TopicUseCaseError) {
-      return err;
-    }
-
-    if (err instanceof TopicDomainError) {
-      switch (err.code) {
-        case TopicDomainError.codes.ModelValidationError:
-          return new TopicUseCaseError(
-            "Invalid topic data",
-            TopicUseCaseError.codes.ValidationError,
-            { cause: err },
-          );
-        case TopicDomainError.codes.TopicNotFound:
-          return new TopicUseCaseError("Topic not found", TopicUseCaseError.codes.TopicNotFound, {
-            cause: err,
-          });
-        case TopicDomainError.codes.DatabaseError:
-          return new TopicUseCaseError(
-            "Database operation failed",
-            TopicUseCaseError.codes.DatabaseError,
-            { cause: err },
-          );
-        default:
-          return new TopicUseCaseError(
-            "Domain error occurred",
-            TopicUseCaseError.codes.InternalError,
-            { cause: err },
-          );
-      }
-    }
-
-    return new TopicUseCaseError(
-      "An unexpected error occurred",
-      TopicUseCaseError.codes.InternalError,
-      { cause: err },
-    );
-  }
 }
