@@ -18,6 +18,7 @@ import { type TopicUseCase, TopicUseCaseImpl } from "./usecase/topic-usecase";
 import { FileProcessorImpl } from "./infra/file-processor/file-processor";
 import { LocalDocumentStorage } from "./infra/storage/local-document-storage";
 import { S3DocumentStorage } from "./infra/storage/s3-document-storage";
+import { AwsBatchAnalysisQueue } from "./infra/analysis-queue/aws-batch-analysis-queue";
 
 // エラークラスをエクスポート
 export {
@@ -185,8 +186,14 @@ export const registerTopicManagementModule = (
       });
       break;
     case "aws-batch":
-      // AWS Batchの実装はここに追加
-      throw new Error("AWS Batch implementation is not yet implemented.");
+      container.registerValue(
+        documentAnalysisQueue,
+        new AwsBatchAnalysisQueue({
+          jobDefinitionName: args.analysisQueue.jobDefinitionName,
+          jobQueueName: args.analysisQueue.jobQueueName,
+        }),
+      );
+      break;
     default:
       throw new Error(`Unsupported DocumentAnalysisQueue implementation: ${args.analysisQueue}`);
   }

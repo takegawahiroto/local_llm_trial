@@ -8,6 +8,7 @@
   },
   "packageManager": "pnpm@10.11.0",
   "dependencies": {
+    "@aws-sdk/client-batch": "^3.825.0",
     "@aws-sdk/client-s3": "^3.825.0",
     "@electric-sql/pglite": "^0.3.2",
     "dotenv": "^16.5.0",
