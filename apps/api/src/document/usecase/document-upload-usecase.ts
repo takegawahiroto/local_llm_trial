@@ -5,9 +5,8 @@ import {
   type DocumentId,
   DocumentModel,
 } from "../domain/document-model";
-import type { DocumentRepository, TopicRepository } from "../domain/repository";
-import type { TopicId } from "../domain/topic-model";
-import { DocumentValidationError, DocumentNotFoundError, TopicNotFoundError } from "../errors";
+import type { DocumentRepository } from "../domain/repository";
+import { DocumentValidationError, DocumentNotFoundError } from "../errors";
 
 /**
  * ファイル処理Port
@@ -28,7 +27,6 @@ export interface DocumentStorage {
   uploadDocument(
     tempFilePath: string,
     metadata: {
-      topicId: TopicId;
       ownerId: UserId;
       filename: string;
     },
@@ -51,7 +49,6 @@ export interface DocumentAnalysisQueue {
  * ドキュメントアップロード用入力型
  */
 export type UploadDocumentInput = {
-  topicId: TopicId;
   ownerId: UserId;
   tempLocalFilePath: string;
 };
@@ -91,7 +88,6 @@ export interface DocumentUploadUseCase {
 export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
   private readonly transactionManager: TransactionManager;
   private readonly documentRepo: DocumentRepository;
-  private readonly topicRepo: TopicRepository;
   private readonly fileProcessor: FileProcessor;
   private readonly documentStorage: DocumentStorage;
   private readonly analysisQueue: DocumentAnalysisQueue;
@@ -99,14 +95,12 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
   constructor(
     transactionManager: TransactionManager,
     documentRepo: DocumentRepository,
-    topicRepo: TopicRepository,
     fileProcessor: FileProcessor,
     documentStorage: DocumentStorage,
     analysisQueue: DocumentAnalysisQueue,
   ) {
     this.transactionManager = transactionManager;
     this.documentRepo = documentRepo;
-    this.topicRepo = topicRepo;
     this.fileProcessor = fileProcessor;
     this.documentStorage = documentStorage;
     this.analysisQueue = analysisQueue;
@@ -118,22 +112,14 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
       const fileInfo = await this.fileProcessor.extractFileInfo(input.tempLocalFilePath);
 
       const document = await this.transactionManager.executeInTx(async (tx) => {
-        // トピックの存在確認
-        const topic = await this.topicRepo.findById(tx, input.topicId);
-        if (!topic) {
-          throw new TopicNotFoundError(`Topic not found: ${input.topicId}`);
-        }
-
         // 2. 外部ストレージに保存
         const { filePath } = await this.documentStorage.uploadDocument(input.tempLocalFilePath, {
-          topicId: input.topicId,
           ownerId: input.ownerId,
           filename: fileInfo.filename,
         });
 
         // 3. ドメインモデル作成（検証含む）
         const document = DocumentModel.create({
-          topicId: input.topicId as string,
           ownerId: input.ownerId as string,
           filename: fileInfo.filename,
           filePath: filePath,
@@ -156,7 +142,7 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
       return document.id;
     } catch (error) {
       // 個別にハンドリングが必要なエラーはそのまま再スロー
-      if (error instanceof TopicNotFoundError || error instanceof DocumentValidationError) {
+      if (error instanceof DocumentValidationError) {
         throw error;
       }
       // その他のエラーは一般的なErrorとしてスロー

@@ -12,8 +12,7 @@ import {
   DocumentId,
   documentManagementUseCase,
   documentUploadUseCase,
-  registerTopicManagementModule,
-  topicUseCase,
+  registerDocumentManagementModule,
 } from "..";
 import type { UploadDocumentInput } from "./document-upload-usecase";
 
@@ -22,7 +21,7 @@ import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/dri
 import { registerUserManagementModule, userUseCase } from "@api/user";
 import { users } from "@api/user/infra/drizzle-pg/schema";
 
-import { documents, topics } from "../infra/drizzle-pg/schema";
+import { documents } from "../infra/drizzle-pg/schema";
 
 describe("Document.ManagementUseCase", () => {
   let container: DIContainer;
@@ -84,14 +83,14 @@ describe("Document.ManagementUseCase", () => {
     const db = drizzle(client);
 
     // Drizzleスキーマから直接テーブル作成
-    const schema = { users, topics, documents };
+    const schema = { users, documents };
     const result = await pushSchema(schema, db);
     await result.apply();
 
     container = new DIContainer();
     registerDrizzlePgTransactionManager(container, db);
     registerUserManagementModule(container, { db: { type: "drizzlePg" } });
-    registerTopicManagementModule(container, {
+    registerDocumentManagementModule(container, {
       db: { type: "drizzlePg" },
       analysisQueue: { type: "mock" },
       storage: { type: "local", basePath: tempDir },
@@ -102,7 +101,6 @@ describe("Document.ManagementUseCase", () => {
     test("getDocumentById でアップロードしたドキュメントを取得できる", async () => {
       const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-      const topicUseCaseInstance = await container.resolve(topicUseCase);
 
       // 準備
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -111,17 +109,11 @@ describe("Document.ManagementUseCase", () => {
         roles: ["expert"],
       });
 
-      const topicId = await topicUseCaseInstance.createTopic({
-        title: "テストトピック",
-        creatorId: userId,
-      });
-
       // テスト用ファイルを作成
       const testFilePath = "/tmp/sample.pdf";
       createTestFile(testFilePath);
 
       const input: UploadDocumentInput = {
-        topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: testFilePath,
       };
@@ -137,7 +129,6 @@ describe("Document.ManagementUseCase", () => {
       expect(retrievedDocument?.fileSize).toBeGreaterThan(0);
       expect(retrievedDocument?.mimeType).toBe("application/pdf");
       expect(retrievedDocument?.ownerId).toBe(userId);
-      expect(retrievedDocument?.topicId).toBe(topicId);
       expect(retrievedDocument?.analysisResult?.status).toBe("PENDING");
       // uploadedAtフィールドは削除済み（DBレベルのcreated_atを使用）
     });
@@ -152,10 +143,9 @@ describe("Document.ManagementUseCase", () => {
       expect(document).toBeNull();
     });
 
-    test("listDocumentsByTopic でトピック別ドキュメント一覧を取得できる", async () => {
+    test("listDocumentsByOwner で所有者別でアップロードした複数ドキュメントを取得できる", async () => {
       const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-      const topicUseCaseInstance = await container.resolve(topicUseCase);
 
       // 準備
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -164,29 +154,22 @@ describe("Document.ManagementUseCase", () => {
         roles: ["expert"],
       });
 
-      const topicId = await topicUseCaseInstance.createTopic({
-        title: "テストトピック",
-        creatorId: userId,
-      });
-
       // テスト用ファイルを作成
       createTestFile("/tmp/doc1.pdf");
       createTestFile("/tmp/doc2.pdf");
 
       // 複数ドキュメントをアップロード
       const doc1Id = await documentUploadUseCaseInstance.uploadDocument({
-        topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/doc1.pdf",
       });
 
       const doc2Id = await documentUploadUseCaseInstance.uploadDocument({
-        topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/doc2.pdf",
       });
 
-      const documents = await documentManagementUseCaseInstance.listDocumentsByTopic(topicId);
+      const documents = await documentManagementUseCaseInstance.listDocumentsByOwner(userId);
 
       expect(documents).toHaveLength(2);
       const documentIds = documents.map((d) => d.id);
@@ -194,10 +177,9 @@ describe("Document.ManagementUseCase", () => {
       expect(documentIds).toContain(doc2Id);
     });
 
-    test("listDocumentsByOwner で所有者別ドキュメント一覧を取得できる", async () => {
+    test("listDocumentsByOwner で異なる所有者のドキュメントを区別できる", async () => {
       const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-      const topicUseCaseInstance = await container.resolve(topicUseCase);
 
       // 複数ユーザー作成
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -210,24 +192,17 @@ describe("Document.ManagementUseCase", () => {
         roles: ["expert"],
       });
 
-      const topicId = await topicUseCaseInstance.createTopic({
-        title: "共通トピック",
-        creatorId: user1Id,
-      });
-
       // テスト用ファイルを作成
       createTestFile("/tmp/user1-doc.pdf");
       createTestFile("/tmp/user2-doc.pdf");
 
       // 各ユーザーでドキュメントをアップロード
       const user1DocId = await documentUploadUseCaseInstance.uploadDocument({
-        topicId: topicId,
         ownerId: user1Id,
         tempLocalFilePath: "/tmp/user1-doc.pdf",
       });
 
       await documentUploadUseCaseInstance.uploadDocument({
-        topicId: topicId,
         ownerId: user2Id,
         tempLocalFilePath: "/tmp/user2-doc.pdf",
       });
@@ -245,7 +220,6 @@ describe("Document.ManagementUseCase", () => {
     test("deleteDocumentById でドキュメントを削除できる", async () => {
       const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-      const topicUseCaseInstance = await container.resolve(topicUseCase);
 
       // 準備
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -254,17 +228,11 @@ describe("Document.ManagementUseCase", () => {
         roles: ["expert"],
       });
 
-      const topicId = await topicUseCaseInstance.createTopic({
-        title: "テストトピック",
-        creatorId: userId,
-      });
-
       // テスト用ファイルを作成
       createTestFile("/tmp/test.pdf");
 
       // ドキュメントアップロード
       const documentId = await documentUploadUseCaseInstance.uploadDocument({
-        topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/test.pdf",
       });

@@ -7,9 +7,8 @@ import { dirname } from "node:path";
 const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
 
 import {
-  TopicId,
-  registerTopicManagementModule,
-  topicUseCase,
+  DocumentId,
+  registerDocumentManagementModule,
   documentUploadUseCase,
   documentManagementUseCase,
 } from "..";
@@ -18,9 +17,10 @@ import type { UploadDocumentInput, AnalysisResultUpdate } from "./document-uploa
 import { DIContainer } from "@api/shared";
 import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
 import { registerUserManagementModule, userUseCase } from "@api/user";
+import { UserId } from "@api/user/domain/model";
 import { users } from "@api/user/infra/drizzle-pg/schema";
 
-import { documents, topics } from "../infra/drizzle-pg/schema";
+import { documents } from "../infra/drizzle-pg/schema";
 
 describe("Document.UploadUseCase", () => {
   let container: DIContainer;
@@ -81,14 +81,14 @@ describe("Document.UploadUseCase", () => {
     const db = drizzle(client);
 
     // Drizzleスキーマから直接テーブル作成
-    const schema = { users, topics, documents };
+    const schema = { users, documents };
     const result = await pushSchema(schema, db);
     await result.apply();
 
     container = new DIContainer();
     registerDrizzlePgTransactionManager(container, db);
     registerUserManagementModule(container, { db: { type: "drizzlePg" } });
-    registerTopicManagementModule(container, {
+    registerDocumentManagementModule(container, {
       db: { type: "drizzlePg" },
       analysisQueue: { type: "mock" },
       storage: { type: "local", basePath: tempDir },
@@ -98,9 +98,8 @@ describe("Document.UploadUseCase", () => {
   describe("DocumentUploadUseCase", () => {
     test("uploadDocument でドキュメントをアップロードできる", async () => {
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
-      // ユーザーとトピックを作成
+      // ユーザーを作成
       const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "田中太郎",
@@ -108,17 +107,11 @@ describe("Document.UploadUseCase", () => {
         department: "開発部",
       });
 
-      const topicId = await topicUseCaseInstance.createTopic({
-        title: "テストトピック",
-        creatorId: userId,
-      });
-
       // テスト用ファイルを作成
       const testFilePath = "/tmp/test-document.pdf";
       createTestFile(testFilePath);
 
       const input: UploadDocumentInput = {
-        topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: testFilePath,
       };
@@ -132,7 +125,6 @@ describe("Document.UploadUseCase", () => {
     test("updateAnalysisResult で解析結果を更新できる", async () => {
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
       const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -141,16 +133,10 @@ describe("Document.UploadUseCase", () => {
         roles: ["expert"],
       });
 
-      const topicId = await topicUseCaseInstance.createTopic({
-        title: "テストトピック",
-        creatorId: userId,
-      });
-
       // テスト用ファイルを作成
       createTestFile("/tmp/test.pdf");
 
       const documentId = await documentUploadUseCaseInstance.uploadDocument({
-        topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/test.pdf",
       });
@@ -186,7 +172,6 @@ describe("Document.UploadUseCase", () => {
     test("updateAnalysisResult で解析失敗を記録できる", async () => {
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
       const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -195,16 +180,10 @@ describe("Document.UploadUseCase", () => {
         roles: ["expert"],
       });
 
-      const topicId = await topicUseCaseInstance.createTopic({
-        title: "テストトピック",
-        creatorId: userId,
-      });
-
       // テスト用ファイルを作成
       createTestFile("/tmp/test.pdf");
 
       const documentId = await documentUploadUseCaseInstance.uploadDocument({
-        topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/test.pdf",
       });
@@ -231,7 +210,6 @@ describe("Document.UploadUseCase", () => {
 
     test("ファイルサイズ制限を超過するとエラーになる", async () => {
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -240,17 +218,11 @@ describe("Document.UploadUseCase", () => {
         roles: ["expert"],
       });
 
-      const topicId = await topicUseCaseInstance.createTopic({
-        title: "テストトピック",
-        creatorId: userId,
-      });
-
       // 大きなテストファイルを作成（51MB超え）
       const largeContent = "x".repeat(51 * 1024 * 1024); // 51MB
       createTestFile("/tmp/test.pdf", largeContent);
 
       const oversizedInput: UploadDocumentInput = {
-        topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/test.pdf",
       };
@@ -262,7 +234,6 @@ describe("Document.UploadUseCase", () => {
 
     test("サポートされていないファイル形式だとエラーになる", async () => {
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-      const topicUseCaseInstance = await container.resolve(topicUseCase.token);
 
       // 準備
       const userUseCaseInstance = await container.resolve(userUseCase);
@@ -271,16 +242,10 @@ describe("Document.UploadUseCase", () => {
         roles: ["expert"],
       });
 
-      const topicId = await topicUseCaseInstance.createTopic({
-        title: "テストトピック",
-        creatorId: userId,
-      });
-
       // サポートされていないファイル形式でテストファイルを作成
       createTestFile("/tmp/test.txt", "This is a text file");
 
       const unsupportedInput: UploadDocumentInput = {
-        topicId: topicId,
         ownerId: userId,
         tempLocalFilePath: "/tmp/test.txt",
       };
@@ -290,30 +255,22 @@ describe("Document.UploadUseCase", () => {
       );
     });
 
-    test("存在しないトピックにドキュメントをアップロードするとエラーになる", async () => {
+    test("存在しないファイルパスでアップロードするとエラーになる", async () => {
       const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
 
-      // ユーザーのみ作成（トピックは作成しない）
+      // ユーザーを作成
       const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "エラーテストユーザー",
         roles: ["expert"],
       });
 
-      const nonExistentTopicId = TopicId.fromString("non-existent-topic");
-
-      // テスト用ファイルを作成
-      createTestFile("/tmp/test.pdf");
-
       const input: UploadDocumentInput = {
-        topicId: nonExistentTopicId,
         ownerId: userId,
-        tempLocalFilePath: "/tmp/test.pdf",
+        tempLocalFilePath: "/tmp/non-existent-file.pdf",
       };
 
-      await expect(documentUploadUseCaseInstance.uploadDocument(input)).rejects.toThrow(
-        "Topic not found",
-      );
+      await expect(documentUploadUseCaseInstance.uploadDocument(input)).rejects.toThrow();
     });
   });
 });

@@ -2,7 +2,6 @@ import type { TransactionManager } from "@api/shared";
 import type { UserId } from "@api/user/domain/model";
 import type { DocumentId, DocumentModel } from "../domain/document-model";
 import type { DocumentRepository } from "../domain/repository";
-import type { TopicId } from "../domain/topic-model";
 import { DocumentNotFoundError } from "../errors";
 
 /**
@@ -19,10 +18,6 @@ export interface DocumentManagementUseCase {
    */
   getDocumentById: (documentId: DocumentId) => Promise<DocumentDetail | null>;
 
-  /**
-   * 指定されたトピックのドキュメント一覧を取得
-   */
-  listDocumentsByTopic: (topicId: TopicId) => Promise<DocumentDetail[]>;
 
   /**
    * 指定された所有者のドキュメント一覧を取得
@@ -58,19 +53,6 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
     }
   }
 
-  async listDocumentsByTopic(topicId: TopicId): Promise<DocumentDetail[]> {
-    try {
-      const documents = await this.transactionManager.executeInTx(async (tx) => {
-        return await this.documentRepo.findByTopicId(tx, topicId);
-      });
-      return documents.map((document) => {
-        const { analysisResult, ...summary } = document;
-        return summary;
-      });
-    } catch (error) {
-      throw new Error("Failed to list documents by topic", { cause: error });
-    }
-  }
 
   async listDocumentsByOwner(ownerId: UserId): Promise<DocumentDetail[]> {
     try {

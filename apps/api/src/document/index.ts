@@ -2,7 +2,6 @@ import { type DIContainer, defineDependency, defineProvider } from "@api/shared"
 import { drizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
 
 import { DrizzleDocumentRepository } from "./infra/drizzle-pg/document-repository";
-import { DrizzleTopicRepository } from "./infra/drizzle-pg/topic-repository";
 
 import {
   type DocumentUploadUseCase,
@@ -14,7 +13,6 @@ import {
   type DocumentManagementUseCase,
   DocumentManagementUseCaseImpl,
 } from "./usecase/document-management-usecase";
-import { type TopicUseCase, TopicUseCaseImpl } from "./usecase/topic-usecase";
 import { FileProcessorImpl } from "./infra/file-processor/file-processor";
 import { LocalDocumentStorage } from "./infra/storage/local-document-storage";
 import { S3DocumentStorage } from "./infra/storage/s3-document-storage";
@@ -22,34 +20,16 @@ import { AwsBatchAnalysisQueue } from "./infra/analysis-queue/aws-batch-analysis
 
 // エラークラスをエクスポート
 export {
-  TopicValidationError,
-  TopicNotFoundError,
-  TopicPermissionDeniedError,
-  TopicAlreadyExistsError,
   DocumentValidationError,
   DocumentNotFoundError,
 } from "./errors";
 
 /**
- * トピック・ドキュメント管理コンテキストのモジュール定義
+ * ドキュメント管理コンテキストのモジュール定義
  */
 
 // 型エクスポート
-export { TopicId } from "./domain/topic-model";
 export { DocumentId } from "./domain/document-model";
-export type {
-  TopicUseCase,
-  CreateTopicInput,
-  UpdateTopicInput,
-  TopicDetail,
-  TopicSummary,
-} from "./usecase/topic-usecase";
-export type { TopicListFilter } from "./domain/repository";
-
-/**
- * トピック管理ユースケースの依存関係トークン
- */
-const topicUseCaseToken = defineDependency<TopicUseCase>("Topic.UseCase");
 
 /**
  * ドキュメント管理ユースケースの依存関係トークン
@@ -68,29 +48,6 @@ export const documentAnalysisQueue =
   defineDependency<DocumentAnalysisQueue>("Document.AnalysisQueue");
 
 export const documentStorage = defineDependency<DocumentStorage>("Document.Storage");
-
-/**
- * トピック管理ユースケースの実装定義
- */
-export const topicUseCase = {
-  /** ユースケースの依存関係トークン */
-  token: topicUseCaseToken,
-
-  /**
-   * Drizzle PostgreSQL実装を用いるTopicUseCase
-   */
-  drizzlePg: defineProvider(topicUseCaseToken, {
-    dependencies: {
-      drizzlePgTransactionManager: drizzlePgTransactionManager.token,
-    },
-    factory: ({ drizzlePgTransactionManager }) => {
-      return new TopicUseCaseImpl(
-        drizzlePgTransactionManager,
-        new DrizzleTopicRepository(drizzlePgTransactionManager.txAdapter),
-      );
-    },
-  }),
-};
 
 /**
  * ドキュメント管理ユースケースの実装定義
@@ -137,7 +94,6 @@ export const documentUploadUseCase = {
       return new DocumentUploadUseCaseImpl(
         drizzlePgTransactionManager,
         new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),
-        new DrizzleTopicRepository(drizzlePgTransactionManager.txAdapter),
         fileProcessor,
         documentStorage,
         documentAnalysisQueue,
@@ -147,9 +103,9 @@ export const documentUploadUseCase = {
 };
 
 /**
- * トピック・ドキュメント管理モジュールの登録
+ * ドキュメント管理モジュールの登録
  */
-export const registerTopicManagementModule = (
+export const registerDocumentManagementModule = (
   container: DIContainer,
   args: {
     db: { type: "drizzlePg" };
@@ -200,11 +156,10 @@ export const registerTopicManagementModule = (
 
   switch (args.db.type) {
     case "drizzlePg":
-      container.registerProvider(topicUseCase.drizzlePg);
       container.registerProvider(documentUploadUseCase.drizzlePg);
       container.registerProvider(documentManagementUseCase.drizzlePg);
       break;
     default:
-      throw new Error(`Unsupported TopicManagementModule implementation: ${args.db.type}`);
+      throw new Error(`Unsupported DocumentManagementModule implementation: ${args.db.type}`);
   }
 };

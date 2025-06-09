@@ -1,7 +1,6 @@
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import type { TopicId } from "@api/topic/domain/topic-model";
 import type { UserId } from "@api/user/domain/model";
 import type { DocumentStorage } from "../../usecase/document-upload-usecase";
 
@@ -27,7 +26,6 @@ export class S3DocumentStorage implements DocumentStorage {
   async uploadDocument(
     tempFilePath: string,
     metadata: {
-      topicId: TopicId;
       ownerId: UserId;
       filename: string;
     },
@@ -60,13 +58,12 @@ export class S3DocumentStorage implements DocumentStorage {
       Body: fileBuffer,
       ContentType: this.getMimeTypeFromExtension(path.extname(metadata.filename)),
       Metadata: {
-        topicId: metadata.topicId.toString(),
         ownerId: metadata.ownerId.toString(),
         originalFilename: metadata.filename,
         uploadedAt: uploadedAt.toISOString(),
       },
       // オブジェクトタグ設定
-      Tagging: `topicId=${metadata.topicId}&ownerId=${metadata.ownerId}`,
+      Tagging: `ownerId=${metadata.ownerId}`,
     });
 
     await this.s3Client.send(putCommand);

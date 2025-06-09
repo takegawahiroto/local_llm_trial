@@ -9,7 +9,6 @@ import {
   DocumentModel,
 } from "../../domain/document-model";
 import type { DocumentRepository } from "../../domain/repository";
-import { TopicId } from "../../domain/topic-model";
 import { documents } from "./schema";
 
 
@@ -30,7 +29,6 @@ export class DrizzleDocumentRepository implements DocumentRepository {
         .values({
           id: document.id as string,
           ownerId: document.ownerId,
-          topicId: document.topicId,
           filename: document.filename,
           filePath: document.filePath,
           fileSize: document.fileSize,
@@ -87,21 +85,6 @@ export class DrizzleDocumentRepository implements DocumentRepository {
     }
   }
 
-  async findByTopicId(tx: Tx, topicId: TopicId): Promise<DocumentModel[]> {
-    try {
-      const transaction = this.txAdapter.toNative(tx);
-
-      const results = await transaction
-        .select()
-        .from(documents)
-        .where(eq(documents.topicId, topicId as string))
-        .orderBy(documents.uploadedAt);
-
-      return results.map((row) => this.mapRowToModel(row));
-    } catch (error) {
-      throw new Error("Failed to find documents by topic ID", { cause: error });
-    }
-  }
 
   async delete(tx: Tx, documentId: DocumentId): Promise<void> {
     try {
@@ -120,7 +103,6 @@ export class DrizzleDocumentRepository implements DocumentRepository {
       return DocumentModel.fromObject({
         id: row.id,
         ownerId: UserId.fromString(row.ownerId),
-        topicId: TopicId.fromString(row.topicId),
         filename: row.filename,
         filePath: row.filePath,
         fileSize: row.fileSize,

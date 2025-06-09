@@ -1,6 +1,5 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import type { TopicId } from "@api/topic/domain/topic-model";
 import type { UserId } from "@api/user/domain/model";
 import type { DocumentStorage } from "../../usecase/document-upload-usecase";
 
@@ -14,7 +13,6 @@ export class LocalDocumentStorage implements DocumentStorage {
   async uploadDocument(
     tempFilePath: string,
     metadata: {
-      topicId: TopicId;
       ownerId: UserId;
       filename: string;
     },
@@ -29,8 +27,7 @@ export class LocalDocumentStorage implements DocumentStorage {
     }
 
     // 保存先ディレクトリ作成（階層構造）
-    const topicDir = path.join(this.baseDir, "topics", metadata.topicId.toString());
-    const userDir = path.join(topicDir, "users", metadata.ownerId.toString());
+    const userDir = path.join(this.baseDir, "users", metadata.ownerId.toString());
     await fs.mkdir(userDir, { recursive: true });
 
     // ファイル名の重複回避
@@ -48,7 +45,6 @@ export class LocalDocumentStorage implements DocumentStorage {
     const uploadedAt = new Date();
     const metadataPath = path.join(userDir, `${uniqueFilename}.meta.json`);
     const metadataContent = {
-      topicId: metadata.topicId.toString(),
       ownerId: metadata.ownerId.toString(),
       originalFilename: metadata.filename,
       uploadedAt: uploadedAt.toISOString(),

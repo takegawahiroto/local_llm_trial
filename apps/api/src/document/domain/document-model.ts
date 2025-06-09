@@ -1,7 +1,6 @@
 import { type UserId, UserId as UserIdFactory } from "@api/user/domain/model";
 import { z } from "zod";
 import { DocumentValidationError } from "../errors";
-import { type TopicId, TopicId as TopicIdFactory } from "./topic-model";
 
 /**
  * UserIdのカスタムZodスキーマ
@@ -10,14 +9,6 @@ const userIdZodSchema = z
   .string()
   .min(1)
   .transform((val) => UserIdFactory.fromString(val));
-
-/**
- * TopicIdのカスタムZodスキーマ
- */
-const topicIdZodSchema = z
-  .string()
-  .min(1)
-  .transform((val) => TopicIdFactory.fromString(val));
 
 /**
  * ドキュメントID値オブジェクト
@@ -71,7 +62,6 @@ const documentModelSchema = z
   .object({
     id: documentIdSchema,
     ownerId: userIdZodSchema,
-    topicId: topicIdZodSchema,
     filename: z.string().min(1, "Filename is required"),
     filePath: z.string().min(1, "File path is required"),
     fileSize: z
