@@ -11,11 +11,6 @@ import { DocumentNotFoundError } from "../errors";
 export type DocumentDetail = Omit<DocumentModel, never>;
 
 /**
- * ドキュメント一覧項目（DTO）
- */
-export type DocumentSummary = Omit<DocumentDetail, "analysisResult" | "analyzedAt">;
-
-/**
  * ドキュメント管理ユースケースインターフェース
  */
 export interface DocumentManagementUseCase {
@@ -27,12 +22,12 @@ export interface DocumentManagementUseCase {
   /**
    * 指定されたトピックのドキュメント一覧を取得
    */
-  listDocumentsByTopic: (topicId: TopicId) => Promise<DocumentSummary[]>;
+  listDocumentsByTopic: (topicId: TopicId) => Promise<DocumentDetail[]>;
 
   /**
    * 指定された所有者のドキュメント一覧を取得
    */
-  listDocumentsByOwner: (ownerId: UserId) => Promise<DocumentSummary[]>;
+  listDocumentsByOwner: (ownerId: UserId) => Promise<DocumentDetail[]>;
 
   /**
    * ドキュメントを削除
@@ -63,7 +58,7 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
     }
   }
 
-  async listDocumentsByTopic(topicId: TopicId): Promise<DocumentSummary[]> {
+  async listDocumentsByTopic(topicId: TopicId): Promise<DocumentDetail[]> {
     try {
       const documents = await this.transactionManager.executeInTx(async (tx) => {
         return await this.documentRepo.findByTopicId(tx, topicId);
@@ -77,7 +72,7 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
     }
   }
 
-  async listDocumentsByOwner(ownerId: UserId): Promise<DocumentSummary[]> {
+  async listDocumentsByOwner(ownerId: UserId): Promise<DocumentDetail[]> {
     try {
       const documents = await this.transactionManager.executeInTx(async (tx) => {
         return await this.documentRepo.findByOwnerId(tx, ownerId);
