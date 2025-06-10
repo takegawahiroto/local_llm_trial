@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 
-import type { DrizzlePgTransaction, TransactionAdapter, Tx } from "@api/shared";
+import type { TransactionAdapter, Tx } from "@api/shared";
+import type { DrizzlePgTransaction } from "@api/shared/transaction/drizzle-pg";
 import { UserId, UserModel } from "../../domain/model";
 import type { UserRepository } from "../../domain/repository";
 import { users } from "./schema";
-
 
 /**
  * Drizzle implementation of UserRepository

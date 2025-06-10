@@ -1,97 +1,37 @@
-import { createRequire } from "node:module";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { beforeEach, describe, expect, onTestFinished, test } from "vitest";
-import { writeFileSync, mkdirSync, rmSync, mkdtempSync } from "node:fs";
-import { dirname } from "node:path";
-const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
-
-import {
-  DocumentId,
-  registerDocumentManagementModule,
-  documentUploadUseCase,
-  documentManagementUseCase,
-} from "..";
-import type { UploadDocumentInput, AnalysisResultUpdate } from "./document-upload-usecase";
+import { beforeEach, describe, expect, test } from "vitest";
 
 import { DIContainer } from "@api/shared";
-import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
-import { registerUserManagementModule, userUseCase } from "@api/user";
-import { UserId } from "@api/user/domain/model";
-import { users } from "@api/user/infra/drizzle-pg/schema";
+import { createTempDir, createTestPdfFile, setupPgLiteDb } from "@api/test-shared";
 
-import { documents } from "../infra/drizzle-pg/schema";
+import { registerUserContext, userUseCase } from "@api/user";
+
+import {
+  documentUploadUseCase,
+  documentManagementUseCase,
+  registerDocumentContext,
+  LocalDocumentStorage,
+  type UploadDocumentInput,
+  type AnalysisResultUpdate,
+} from "..";
 
 describe("Document.UploadUseCase", () => {
   let container: DIContainer;
 
-  // テスト用の一時ファイルを作成
-  const createTestFile = (filePath: string, content?: string) => {
-    mkdirSync(dirname(filePath), { recursive: true });
-
-    if (content) {
-      writeFileSync(filePath, content);
-    } else if (filePath.endsWith(".pdf")) {
-      // 簡単なPDFヘッダーでfile-typeの検出を可能にする
-      const pdfHeader = Buffer.from([
-        0x25,
-        0x50,
-        0x44,
-        0x46,
-        0x2d,
-        0x31,
-        0x2e,
-        0x34, // %PDF-1.4
-        0x0a,
-        0x25,
-        0xc4,
-        0xe5,
-        0xf2,
-        0xe5,
-        0xeb,
-        0xa7,
-        0xf3,
-        0xa0,
-        0xd0,
-        0xc4,
-        0xc6,
-        0x0a,
-        // 簡単なPDFコンテンツ
-        ...Buffer.from(
-          "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj xref 0 4 0000000000 65535 f 0000000010 00000 n 0000000053 00000 n 0000000107 00000 n trailer<</Size 4/Root 1 0 R>>startxref 171 %%EOF",
-        ),
-      ]);
-      writeFileSync(filePath, pdfHeader);
-    } else {
-      writeFileSync(filePath, "dummy file content");
-    }
-  };
-
   beforeEach(async () => {
-    const client = new PGlite();
-    const tempDir = mkdtempSync("test-");
-    onTestFinished(() => {
-      client.close();
-      try {
-        rmSync(tempDir, { recursive: true, force: true });
-      } catch {
-        // エラーは無視
-      }
-    });
-    const db = drizzle(client);
-
-    // Drizzleスキーマから直接テーブル作成
-    const schema = { users, documents };
-    const result = await pushSchema(schema, db);
-    await result.apply();
-
     container = new DIContainer();
-    registerDrizzlePgTransactionManager(container, db);
-    registerUserManagementModule(container, { db: { type: "drizzlePg" } });
-    registerDocumentManagementModule(container, {
+
+    await setupPgLiteDb(container);
+    const tempDir = createTempDir();
+
+    registerUserContext(container, { db: { type: "drizzlePg" } });
+    registerDocumentContext(container, {
       db: { type: "drizzlePg" },
-      analysisQueue: { type: "mock" },
-      storage: { type: "local", basePath: tempDir },
+      storage: new LocalDocumentStorage(tempDir),
+      analysisQueue: {
+        enqueue: async () => {
+          // モックのキュー処理
+        },
+      },
     });
   });
 
@@ -109,7 +49,7 @@ describe("Document.UploadUseCase", () => {
 
       // テスト用ファイルを作成
       const testFilePath = "/tmp/test-document.pdf";
-      createTestFile(testFilePath);
+      createTestPdfFile(testFilePath);
 
       const input: UploadDocumentInput = {
         ownerId: userId,
@@ -134,7 +74,7 @@ describe("Document.UploadUseCase", () => {
       });
 
       // テスト用ファイルを作成
-      createTestFile("/tmp/test.pdf");
+      createTestPdfFile("/tmp/test.pdf");
 
       const documentId = await documentUploadUseCaseInstance.uploadDocument({
         ownerId: userId,
@@ -181,7 +121,7 @@ describe("Document.UploadUseCase", () => {
       });
 
       // テスト用ファイルを作成
-      createTestFile("/tmp/test.pdf");
+      createTestPdfFile("/tmp/test.pdf");
 
       const documentId = await documentUploadUseCaseInstance.uploadDocument({
         ownerId: userId,
@@ -220,7 +160,7 @@ describe("Document.UploadUseCase", () => {
 
       // 大きなテストファイルを作成（51MB超え）
       const largeContent = "x".repeat(51 * 1024 * 1024); // 51MB
-      createTestFile("/tmp/test.pdf", largeContent);
+      createTestPdfFile("/tmp/test.pdf", largeContent);
 
       const oversizedInput: UploadDocumentInput = {
         ownerId: userId,
@@ -243,7 +183,7 @@ describe("Document.UploadUseCase", () => {
       });
 
       // サポートされていないファイル形式でテストファイルを作成
-      createTestFile("/tmp/test.txt", "This is a text file");
+      createTestPdfFile("/tmp/test.txt", "This is a text file");
 
       const unsupportedInput: UploadDocumentInput = {
         ownerId: userId,

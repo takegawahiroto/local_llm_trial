@@ -1,41 +1,21 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 
 import { DIContainer } from "@api/shared";
-import { registerDrizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
-import { UserId, type UserProfile, registerUserManagementModule } from "..";
-import { users } from "../infra/drizzle-pg/schema";
-
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const { pushSchema } = require("drizzle-kit/api");
+import { UserId, type UserProfile, registerUserContext, userUseCase as useCase } from "..";
+import { setupPgLiteDb } from "@api/test-shared";
 
 describe("User.UseCase", () => {
   let container: DIContainer;
-  let client: PGlite;
 
   beforeEach(async () => {
-    client = new PGlite();
-    const db = drizzle(client);
-
-    // Drizzleスキーマから直接テーブル作成
-    const schema = { users };
-    const result = await pushSchema(schema, db);
-    await result.apply();
-
     container = new DIContainer();
-    registerDrizzlePgTransactionManager(container, db);
-    registerUserManagementModule(container, { db: { type: "drizzlePg" } });
-  });
 
-  afterEach(async () => {
-    await client.close();
+    await setupPgLiteDb(container);
+    registerUserContext(container, { db: { type: "drizzlePg" } });
   });
 
   describe("UserUseCaseImpl", () => {
     test("createUser でユーザーを作成できる", async () => {
-      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       const userProfile: Omit<UserProfile, "id"> = {
@@ -51,7 +31,6 @@ describe("User.UseCase", () => {
     });
 
     test("getUser で作成したユーザーを取得できる", async () => {
-      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       const userProfile: Omit<UserProfile, "id"> = {
@@ -72,7 +51,6 @@ describe("User.UseCase", () => {
     });
 
     test("存在しないユーザーを取得するとnullが返される", async () => {
-      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       const nonExistentUserId = UserId.fromString("non-existent-id");
@@ -82,7 +60,6 @@ describe("User.UseCase", () => {
     });
 
     test("updateUser でユーザー情報を更新できる", async () => {
-      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       // ユーザー作成
@@ -110,7 +87,6 @@ describe("User.UseCase", () => {
     });
 
     test("listUsers で全ユーザーのIDリストを取得できる", async () => {
-      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       // 複数ユーザーを作成
@@ -134,7 +110,6 @@ describe("User.UseCase", () => {
     });
 
     test("deleteUser でユーザーを削除できる", async () => {
-      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       // ユーザー作成
@@ -159,7 +134,6 @@ describe("User.UseCase", () => {
     });
 
     test("オプション項目なしでユーザーを作成できる", async () => {
-      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       const minimalProfile: Omit<UserProfile, "id"> = {
@@ -176,7 +150,6 @@ describe("User.UseCase", () => {
     });
 
     test("部分的な項目でユーザーを作成できる", async () => {
-      const { userUseCase: useCase } = await import("..");
       const userUseCase = await container.resolve(useCase.token);
 
       const partialProfile: Omit<UserProfile, "id"> = {

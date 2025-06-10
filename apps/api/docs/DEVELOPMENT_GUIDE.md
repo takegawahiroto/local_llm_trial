@@ -2,6 +2,16 @@
 
 このドキュメントは、Node.js APIサービスで使用されているコーディング規約と開発パターンについて説明します。
 
+## 開発フロー
+新規機能・追加開発を行う場合には以下の手順で進めること
+
+1. 仕様確認: 開発対象の機能について`docs/domain-modeling/`以下の関連ドキュメントを確認する
+  - 仕様が定義されていない場合、`docs/DOMAIN_MODELING_GUIDE.md`を参照し、モデリングセッションの実施・仕様修正の提案を行う
+2. テスト作成: 新規機能開発・変更の場合、[テスト規約](#テスト規約)に従い、主要なテストケースを実装に先立って作成する
+3. 実装: 以下のコーディング規約に従ってコードを実装する
+4. テスト追加/修正: 実装内容に基づき追加テストが必要な場合はテストを追加・修正する
+5. テスト実行: テスト/lint/formatを実行し、すべてが通過するまで修正を行う
+
 ## アーキテクチャ概要
 
 このプロジェクトは**ドメイン駆動設計（DDD）**の原則に従い、クリーンアーキテクチャパターンを採用しています：
@@ -14,16 +24,21 @@
 ## コード構成
 
 ### ディレクトリ構造
-
 ```
+docs/
+├── DEVELOPMENT_GUIDE.md          # 開発ガイド
+├── DOMAIN_MODELING_GUIDE.md      # ドメインモデリングガイド
+└── domain-modeling/              # ドメインモデリング結果が格納されるディレクトリ
 src/
 ├── {context}/          # ビジネスコンテキスト（例: user/, chat/）
 │   ├── domain/         # ドメインモデル、リポジトリ、エラー
 │   ├── usecase/        # アプリケーションサービスとビジネスロジック
 │   ├── infra/          # インフラストラクチャ実装
 │   ├── errors.ts       # コンテキスト横断で利用するエラー定義
-│   └── index.ts        # 依存性注入の設定
+│   ├── deps.ts         # 依存性注入で利用する定義
+│   └── index.ts        # コンテキスト外へのエクスポートをまとめたインデックスファイル
 ├── shared/             # 共有実装(エラー、DIコンテナ、トランザクション)
+├── test-shared.ts      # テスト用の共有ユーティリティ
 └── schemas.ts          # データベーススキーマを全コンテキストからexport(マイグレーション生成用)
 ```
 
@@ -239,7 +254,7 @@ throw new Error("Temporary error occurred", { cause: originalError });
 ### DIコンテナの使用
 
 カスタムDIコンテナを使用する。詳細は`src/shared/di.ts`を参照。
-各コンテキストで`<topic>/module.ts`を作成し、UseCase層のみを公開する。
+各コンテキストで`<topic>/deps.ts`を作成し、UseCase層を外部から利用するための依存・プロバイダを定義する。
 
 ```typescript
 import { defineDependency, defineProvider } from "../shared";
@@ -263,8 +278,8 @@ export const userUseCase = defineProvider(usecaseToken, {
   },
 });
 
-// モジュール登録を容易に行うための関数
-export const registerUserModule = (container: Container, args: { plugin: Plugin }) => {
+// 登録を容易に行うための関数
+export const registerUserContext = (container: Container, args: { plugin: Plugin }) => {
   container.registerValue(plugin, args.plugin);
   container.registerProvider(userUseCase);
 };

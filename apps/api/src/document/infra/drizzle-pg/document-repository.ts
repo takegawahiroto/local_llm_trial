@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { InferSelectModel } from "drizzle-orm";
 
-import type { DrizzlePgTransaction, TransactionAdapter, Tx } from "@api/shared";
+import type { TransactionAdapter, Tx } from "@api/shared";
+import type { DrizzlePgTransaction } from "@api/shared/transaction/drizzle-pg";
 import { UserId } from "@api/user/domain/model";
 import {
   type DocumentAnalysisResult,
@@ -10,7 +11,6 @@ import {
 } from "../../domain/document-model";
 import type { DocumentRepository } from "../../domain/repository";
 import { documents } from "./schema";
-
 
 type DocumentRow = InferSelectModel<typeof documents>;
 
@@ -84,7 +84,6 @@ export class DrizzleDocumentRepository implements DocumentRepository {
       throw new Error("Failed to find documents by owner ID", { cause: error });
     }
   }
-
 
   async delete(tx: Tx, documentId: DocumentId): Promise<void> {
     try {
