@@ -8,11 +8,11 @@ import {
   type DocumentAnalysisQueue,
   DocumentUploadUseCaseImpl,
   type DocumentStorage,
-} from "./usecase/document-upload-usecase";
+} from "./usecase/upload-usecase";
 import {
   type DocumentManagementUseCase,
   DocumentManagementUseCaseImpl,
-} from "./usecase/document-management-usecase";
+} from "./usecase/management-usecase";
 import { FileProcessorImpl } from "./infra/file-processor/file-processor";
 
 // 内部トークン
@@ -28,7 +28,7 @@ const documentStorage = defineDependency<DocumentStorage>("Document.Storage");
 /**
  * ドキュメント管理ユースケースの実装定義
  */
-export const documentManagementUseCase = {
+export const documentManagementUseCaseProvider = {
   /** ユースケースの依存関係トークン */
   token: documentManagementUseCaseToken,
 
@@ -51,7 +51,7 @@ export const documentManagementUseCase = {
 /**
  * ドキュメントアップロードユースケースの実装定義
  */
-export const documentUploadUseCase = {
+export const documentUploadUseCaseProvider = {
   /** ユースケースの依存関係トークン */
   token: documentUploadUseCaseToken,
 
@@ -93,7 +93,7 @@ export const registerDocumentUploadUseCase = (
   container.registerValue(documentAnalysisQueue, args.analysisQueue);
   switch (args.db.type) {
     case "drizzlePg":
-      container.registerProvider(documentUploadUseCase.drizzlePg);
+      container.registerProvider(documentUploadUseCaseProvider.drizzlePg);
       break;
     default:
       throw new Error(`Unsupported DocumentUploadUseCase implementation: ${args.db.type}`);
@@ -111,7 +111,7 @@ export const registerDocumentManagementUseCase = (
 ) => {
   switch (args.db.type) {
     case "drizzlePg":
-      container.registerProvider(documentManagementUseCase.drizzlePg);
+      container.registerProvider(documentManagementUseCaseProvider.drizzlePg);
       return;
     default:
       throw new Error(`Unsupported DocumentManagementUseCase implementation: ${args.db.type}`);

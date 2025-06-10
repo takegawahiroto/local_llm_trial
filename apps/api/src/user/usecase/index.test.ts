@@ -1,23 +1,29 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { DIContainer } from "@api/shared";
-import { UserId, type UserProfile, registerUserContext, userUseCase as useCase } from "..";
+import {
+  UserId,
+  type UserProfile,
+  type UserUseCase,
+  registerUserContext,
+  userUseCaseProvider,
+} from "..";
 import { setupPgLiteDb } from "@api/test-shared";
 
 describe("User.UseCase", () => {
-  let container: DIContainer;
+  let userUseCase: UserUseCase;
 
   beforeEach(async () => {
-    container = new DIContainer();
+    const container = new DIContainer();
 
     await setupPgLiteDb(container);
     registerUserContext(container, { db: { type: "drizzlePg" } });
+
+    userUseCase = await container.resolve(userUseCaseProvider);
   });
 
   describe("UserUseCaseImpl", () => {
     test("createUser でユーザーを作成できる", async () => {
-      const userUseCase = await container.resolve(useCase.token);
-
       const userProfile: Omit<UserProfile, "id"> = {
         name: "田中太郎",
         roles: ["expert"],
@@ -31,8 +37,6 @@ describe("User.UseCase", () => {
     });
 
     test("getUser で作成したユーザーを取得できる", async () => {
-      const userUseCase = await container.resolve(useCase.token);
-
       const userProfile: Omit<UserProfile, "id"> = {
         name: "佐藤花子",
         roles: ["junior"],
@@ -51,8 +55,6 @@ describe("User.UseCase", () => {
     });
 
     test("存在しないユーザーを取得するとnullが返される", async () => {
-      const userUseCase = await container.resolve(useCase.token);
-
       const nonExistentUserId = UserId.fromString("non-existent-id");
       const user = await userUseCase.getUser(nonExistentUserId);
 
@@ -60,8 +62,6 @@ describe("User.UseCase", () => {
     });
 
     test("updateUser でユーザー情報を更新できる", async () => {
-      const userUseCase = await container.resolve(useCase.token);
-
       // ユーザー作成
       const originalProfile: Omit<UserProfile, "id"> = {
         name: "山田一郎",
@@ -87,8 +87,6 @@ describe("User.UseCase", () => {
     });
 
     test("listUsers で全ユーザーのIDリストを取得できる", async () => {
-      const userUseCase = await container.resolve(useCase.token);
-
       // 複数ユーザーを作成
       const user1Id = await userUseCase.createUser({
         name: "ユーザー1",
@@ -110,8 +108,6 @@ describe("User.UseCase", () => {
     });
 
     test("deleteUser でユーザーを削除できる", async () => {
-      const userUseCase = await container.resolve(useCase.token);
-
       // ユーザー作成
       const userProfile: Omit<UserProfile, "id"> = {
         name: "削除テストユーザー",
@@ -134,8 +130,6 @@ describe("User.UseCase", () => {
     });
 
     test("オプション項目なしでユーザーを作成できる", async () => {
-      const userUseCase = await container.resolve(useCase.token);
-
       const minimalProfile: Omit<UserProfile, "id"> = {
         roles: ["default"],
       };
@@ -150,8 +144,6 @@ describe("User.UseCase", () => {
     });
 
     test("部分的な項目でユーザーを作成できる", async () => {
-      const userUseCase = await container.resolve(useCase.token);
-
       const partialProfile: Omit<UserProfile, "id"> = {
         roles: ["user"],
         name: "部分テストユーザー",

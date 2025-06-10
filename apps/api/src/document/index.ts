@@ -1,13 +1,13 @@
 // 型エクスポート
 export { DocumentId } from "./domain/document-model";
-export type { DocumentManagementUseCase } from "./usecase/document-management-usecase.ts";
+export type { DocumentManagementUseCase } from "./usecase/management-usecase";
 export type {
   DocumentUploadUseCase,
   DocumentAnalysisQueue,
   DocumentStorage,
   UploadDocumentInput,
   AnalysisResultUpdate,
-} from "./usecase/document-upload-usecase.ts";
+} from "./usecase/upload-usecase";
 
 // エラークラスをエクスポート
 export {
@@ -17,12 +17,13 @@ export {
 
 // DI用定義のエクスポート
 export {
-  documentUploadUseCase,
-  documentManagementUseCase,
+  documentUploadUseCaseProvider,
+  documentManagementUseCaseProvider,
   registerDocumentContext,
   registerDocumentUploadUseCase,
   registerDocumentManagementUseCase,
 } from "./deps";
 
+// UseCase Portのエクスポート
 export { LocalDocumentStorage } from "./infra/storage/local-document-storage";
 export { S3DocumentStorage } from "./infra/storage/s3-document-storage";

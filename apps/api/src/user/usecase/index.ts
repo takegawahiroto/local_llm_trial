@@ -1,4 +1,4 @@
-import { type TransactionManager } from "@api/shared";
+import type { TransactionManager } from "@api/shared";
 import { type UserId, UserModel, type UserModelInput } from "../domain/model";
 import type { UserRepository } from "../domain/repository";
 import {
@@ -95,7 +95,6 @@ export class UserUseCaseImpl implements UserUseCase {
     this.transactionManager = transactionManager;
     this.userRepo = userRepo;
   }
-
 
   async listUsers(): Promise<UserId[]> {
     try {

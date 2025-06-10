@@ -13,7 +13,7 @@ const useCaseToken = defineDependency<UserUseCase>("User.UseCase");
 /**
  * ユーザー管理ユースケースの実装定義
  */
-export const userUseCase = {
+export const userUseCaseProvider = {
   /** ユースケースの依存関係トークン */
   token: useCaseToken,
 
@@ -42,7 +42,7 @@ export const registerUserContext = (
 ) => {
   switch (args.db.type) {
     case "drizzlePg":
-      container.registerProvider(userUseCase.drizzlePg);
+      container.registerProvider(userUseCaseProvider.drizzlePg);
       return;
     default:
       throw new Error(`Unsupported UserManagementModule implementation: ${args.db}`);

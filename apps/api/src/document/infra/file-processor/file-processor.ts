@@ -2,7 +2,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { fileTypeFromFile } from "file-type";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
-import type { FileProcessor } from "../../usecase/document-upload-usecase";
+import type { FileProcessor } from "../../usecase/upload-usecase";
 
 export class FileProcessorImpl implements FileProcessor {
   async extractFileInfo(tempFilePath: string): Promise<{

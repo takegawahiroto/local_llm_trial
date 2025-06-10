@@ -1,6 +1,6 @@
 import { BatchClient, SubmitJobCommand } from "@aws-sdk/client-batch";
 import type { DocumentId } from "../../domain/document-model";
-import type { DocumentAnalysisQueue } from "../../usecase/document-upload-usecase";
+import type { DocumentAnalysisQueue } from "../../usecase/upload-usecase";
 
 export interface AwsBatchAnalysisQueueConfig {
   jobDefinitionName: string;

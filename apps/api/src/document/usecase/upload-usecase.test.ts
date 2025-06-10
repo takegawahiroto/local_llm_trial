@@ -3,22 +3,26 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { DIContainer } from "@api/shared";
 import { createTempDir, createTestPdfFile, setupPgLiteDb } from "@api/test-shared";
 
-import { registerUserContext, userUseCase } from "@api/user";
+import { registerUserContext, type UserUseCase, userUseCaseProvider } from "@api/user";
 
 import {
-  documentUploadUseCase,
-  documentManagementUseCase,
+  documentUploadUseCaseProvider,
+  documentManagementUseCaseProvider,
   registerDocumentContext,
   LocalDocumentStorage,
   type UploadDocumentInput,
   type AnalysisResultUpdate,
+  type DocumentUploadUseCase,
+  type DocumentManagementUseCase,
 } from "..";
 
 describe("Document.UploadUseCase", () => {
-  let container: DIContainer;
+  let userUseCaseInstance: UserUseCase;
+  let documentUploadUseCaseInstance: DocumentUploadUseCase;
+  let documentManagementUseCaseInstance: DocumentManagementUseCase;
 
   beforeEach(async () => {
-    container = new DIContainer();
+    const container = new DIContainer();
 
     await setupPgLiteDb(container);
     const tempDir = createTempDir();
@@ -33,14 +37,14 @@ describe("Document.UploadUseCase", () => {
         },
       },
     });
+    userUseCaseInstance = await container.resolve(userUseCaseProvider);
+    documentUploadUseCaseInstance = await container.resolve(documentUploadUseCaseProvider);
+    documentManagementUseCaseInstance = await container.resolve(documentManagementUseCaseProvider);
   });
 
   describe("DocumentUploadUseCase", () => {
     test("uploadDocument でドキュメントをアップロードできる", async () => {
-      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-
       // ユーザーを作成
-      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "田中太郎",
         roles: ["expert"],
@@ -63,11 +67,7 @@ describe("Document.UploadUseCase", () => {
     });
 
     test("updateAnalysisResult で解析結果を更新できる", async () => {
-      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
-
       // 準備
-      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "解析テストユーザー",
         roles: ["expert"],
@@ -110,11 +110,7 @@ describe("Document.UploadUseCase", () => {
     });
 
     test("updateAnalysisResult で解析失敗を記録できる", async () => {
-      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
-
       // 準備
-      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "エラーテストユーザー",
         roles: ["expert"],
@@ -149,10 +145,7 @@ describe("Document.UploadUseCase", () => {
     });
 
     test("ファイルサイズ制限を超過するとエラーになる", async () => {
-      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-
       // 準備
-      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "サイズテストユーザー",
         roles: ["expert"],
@@ -173,10 +166,7 @@ describe("Document.UploadUseCase", () => {
     });
 
     test("サポートされていないファイル形式だとエラーになる", async () => {
-      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-
       // 準備
-      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "形式テストユーザー",
         roles: ["expert"],
@@ -196,10 +186,7 @@ describe("Document.UploadUseCase", () => {
     });
 
     test("存在しないファイルパスでアップロードするとエラーになる", async () => {
-      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-
       // ユーザーを作成
-      const userUseCaseInstance = await container.resolve(userUseCase);
       const userId = await userUseCaseInstance.createUser({
         name: "エラーテストユーザー",
         roles: ["expert"],

@@ -1,12 +1,12 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { UserId } from "@api/user/domain/model";
-import type { DocumentStorage } from "../../usecase/document-upload-usecase";
+import type { DocumentStorage } from "../../usecase/upload-usecase";
 
 export class LocalDocumentStorage implements DocumentStorage {
   private baseDir: string;
 
-  constructor(baseDir = "./uploads") {
+  constructor(baseDir: string) {
     this.baseDir = path.resolve(baseDir);
   }
 

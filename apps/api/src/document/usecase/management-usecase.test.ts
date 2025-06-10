@@ -2,35 +2,39 @@ import { beforeEach, describe, expect, test } from "vitest";
 
 import { createTestPdfFile, setupPgLiteDb } from "@api/test-shared";
 import { DIContainer } from "@api/shared";
-import { registerUserContext, userUseCase } from "@api/user";
+import { registerUserContext, type UserUseCase, userUseCaseProvider } from "@api/user";
 
 import {
   DocumentId,
-  documentManagementUseCase,
-  documentUploadUseCase,
+  documentManagementUseCaseProvider,
+  documentUploadUseCaseProvider,
   registerDocumentManagementUseCase,
   type UploadDocumentInput,
+  type DocumentManagementUseCase,
+  type DocumentUploadUseCase,
 } from "..";
 
 describe("Document.ManagementUseCase", () => {
-  let container: DIContainer;
+  let userUseCase: UserUseCase;
+  let documentManagementUseCase: DocumentManagementUseCase;
+  let documentUploadUseCase: DocumentUploadUseCase;
 
   beforeEach(async () => {
-    container = new DIContainer();
+    const container = new DIContainer();
     await setupPgLiteDb(container);
 
     registerUserContext(container, { db: { type: "drizzlePg" } });
     registerDocumentManagementUseCase(container, { db: { type: "drizzlePg" } });
+
+    userUseCase = await container.resolve(userUseCaseProvider);
+    documentManagementUseCase = await container.resolve(documentManagementUseCaseProvider);
+    documentUploadUseCase = await container.resolve(documentUploadUseCaseProvider);
   });
 
   describe("DocumentManagementUseCase", () => {
     test("getDocumentById でアップロードしたドキュメントを取得できる", async () => {
-      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
-      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-
       // 準備
-      const userUseCaseInstance = await container.resolve(userUseCase);
-      const userId = await userUseCaseInstance.createUser({
+      const userId = await userUseCase.createUser({
         name: "佐藤花子",
         roles: ["expert"],
       });
@@ -44,8 +48,8 @@ describe("Document.ManagementUseCase", () => {
         tempLocalFilePath: testFilePath,
       };
 
-      const documentId = await documentUploadUseCaseInstance.uploadDocument(input);
-      const retrievedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
+      const documentId = await documentUploadUseCase.uploadDocument(input);
+      const retrievedDocument = await documentManagementUseCase.getDocumentById(documentId);
 
       expect(retrievedDocument).not.toBeNull();
       expect(retrievedDocument?.id).toBe(documentId);
@@ -60,26 +64,19 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("存在しないドキュメントを取得するとnullが返される", async () => {
-      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
-
       const nonExistentDocumentId = DocumentId.fromString("non-existent-id");
-      const document =
-        await documentManagementUseCaseInstance.getDocumentById(nonExistentDocumentId);
+      const document = await documentManagementUseCase.getDocumentById(nonExistentDocumentId);
 
       expect(document).toBeNull();
     });
 
     test("listDocumentsByOwner で所有者別ドキュメント一覧を取得できる", async () => {
-      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
-      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-
       // 複数ユーザー作成
-      const userUseCaseInstance = await container.resolve(userUseCase);
-      const user1Id = await userUseCaseInstance.createUser({
+      const user1Id = await userUseCase.createUser({
         name: "ユーザー1",
         roles: ["expert"],
       });
-      const user2Id = await userUseCaseInstance.createUser({
+      const user2Id = await userUseCase.createUser({
         name: "ユーザー2",
         roles: ["expert"],
       });
@@ -89,18 +86,18 @@ describe("Document.ManagementUseCase", () => {
       createTestPdfFile("/tmp/user2-doc.pdf");
 
       // 各ユーザーでドキュメントをアップロード
-      const user1DocId = await documentUploadUseCaseInstance.uploadDocument({
+      const user1DocId = await documentUploadUseCase.uploadDocument({
         ownerId: user1Id,
         tempLocalFilePath: "/tmp/user1-doc.pdf",
       });
 
-      await documentUploadUseCaseInstance.uploadDocument({
+      await documentUploadUseCase.uploadDocument({
         ownerId: user2Id,
         tempLocalFilePath: "/tmp/user2-doc.pdf",
       });
 
       // ユーザー1のドキュメントのみを取得
-      const user1Documents = await documentManagementUseCaseInstance.listDocumentsByOwner(user1Id);
+      const user1Documents = await documentManagementUseCase.listDocumentsByOwner(user1Id);
 
       expect(user1Documents).toHaveLength(1);
       expect(user1Documents[0].id).toBe(user1DocId);
@@ -110,12 +107,8 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("deleteDocumentById でドキュメントを削除できる", async () => {
-      const documentManagementUseCaseInstance = await container.resolve(documentManagementUseCase);
-      const documentUploadUseCaseInstance = await container.resolve(documentUploadUseCase);
-
       // 準備
-      const userUseCaseInstance = await container.resolve(userUseCase);
-      const userId = await userUseCaseInstance.createUser({
+      const userId = await userUseCase.createUser({
         name: "削除テストユーザー",
         roles: ["expert"],
       });
@@ -124,20 +117,20 @@ describe("Document.ManagementUseCase", () => {
       createTestPdfFile("/tmp/test.pdf");
 
       // ドキュメントアップロード
-      const documentId = await documentUploadUseCaseInstance.uploadDocument({
+      const documentId = await documentUploadUseCase.uploadDocument({
         ownerId: userId,
         tempLocalFilePath: "/tmp/test.pdf",
       });
 
       // 作成確認
-      const createdDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
+      const createdDocument = await documentManagementUseCase.getDocumentById(documentId);
       expect(createdDocument).not.toBeNull();
 
       // ドキュメント削除
-      await documentManagementUseCaseInstance.deleteDocumentById(documentId);
+      await documentManagementUseCase.deleteDocumentById(documentId);
 
       // 削除確認
-      const deletedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
+      const deletedDocument = await documentManagementUseCase.getDocumentById(documentId);
       expect(deletedDocument).toBeNull();
     });
   });

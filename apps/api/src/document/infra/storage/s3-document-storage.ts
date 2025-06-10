@@ -2,7 +2,7 @@ import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { UserId } from "@api/user/domain/model";
-import type { DocumentStorage } from "../../usecase/document-upload-usecase";
+import type { DocumentStorage } from "../../usecase/upload-usecase";
 
 export class S3DocumentStorage implements DocumentStorage {
   private s3Client: S3Client;

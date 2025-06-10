@@ -12,5 +12,5 @@ export {
 
 export {
   registerUserContext,
-  userUseCase,
+  userUseCaseProvider,
 } from "./deps";
