@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { createTestPdfFile, setupPgLiteDb } from "@api/test-shared";
+import { createTempDir, createTestPdfFile, setupPgLiteDb } from "@api/test-shared";
 import { DIContainer } from "@api/shared";
 import { registerUserContext, type UserUseCase, userUseCaseProvider } from "@api/user";
 
@@ -8,10 +8,11 @@ import {
   DocumentId,
   documentManagementUseCaseProvider,
   documentUploadUseCaseProvider,
-  registerDocumentManagementUseCase,
   type UploadDocumentInput,
   type DocumentManagementUseCase,
   type DocumentUploadUseCase,
+  LocalDocumentStorage,
+  registerDocumentContext,
 } from "..";
 
 describe("Document.ManagementUseCase", () => {
@@ -21,10 +22,17 @@ describe("Document.ManagementUseCase", () => {
 
   beforeEach(async () => {
     const container = new DIContainer();
+    const tempDir = createTempDir();
     await setupPgLiteDb(container);
 
     registerUserContext(container, { db: { type: "drizzlePg" } });
-    registerDocumentManagementUseCase(container, { db: { type: "drizzlePg" } });
+    registerDocumentContext(container, {
+      db: { type: "drizzlePg" },
+      storage: new LocalDocumentStorage(tempDir),
+      analysisQueue: {
+        enqueue: async () => {},
+      },
+    });
 
     userUseCase = await container.resolve(userUseCaseProvider);
     documentManagementUseCase = await container.resolve(documentManagementUseCaseProvider);
