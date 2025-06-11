@@ -2,17 +2,19 @@
  * Documentコンテキストで使用するエラー定義
  */
 
+import { CustomErrorBase } from "@api/shared";
+
 /**
  * ドキュメントのバリデーションエラー
  * ファイルサイズ超過、サポートされない形式なども含め違いはメッセージで区別
  */
-export class DocumentValidationError extends Error {
+export class DocumentValidationError extends CustomErrorBase {
   readonly name = "DocumentValidationError";
 }
 
 /**
  * ドキュメントが見つからないエラー
  */
-export class DocumentNotFoundError extends Error {
+export class DocumentNotFoundError extends CustomErrorBase {
   readonly name = "DocumentNotFoundError";
 }

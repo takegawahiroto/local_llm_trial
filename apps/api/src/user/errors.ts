@@ -2,30 +2,32 @@
  * Userコンテキストで使用するエラー定義
  */
 
+import { CustomErrorBase } from "@api/shared";
+
 /**
  * ユーザーのバリデーションエラー
  */
-export class UserValidationError extends Error {
+export class UserValidationError extends CustomErrorBase {
   readonly name = "UserValidationError";
 }
 
 /**
  * ユーザーが見つからないエラー
  */
-export class UserNotFoundError extends Error {
+export class UserNotFoundError extends CustomErrorBase {
   readonly name = "UserNotFoundError";
 }
 
 /**
  * ユーザーが既に存在するエラー
  */
-export class UserAlreadyExistsError extends Error {
+export class UserAlreadyExistsError extends CustomErrorBase {
   readonly name = "UserAlreadyExistsError";
 }
 
 /**
  * ユーザー操作の権限不足エラー
  */
-export class UserPermissionDeniedError extends Error {
+export class UserPermissionDeniedError extends CustomErrorBase {
   readonly name = "UserPermissionDeniedError";
 }

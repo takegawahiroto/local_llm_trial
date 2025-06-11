@@ -200,44 +200,39 @@ export class DrizzleUserRepository implements UserRepository {
 
 - 各層のロジック上重要なエラー(ユーザーに通知・個別にアクションを取ってもらう必要があるものなど)は**カスタムエラー**を定義し、適切な情報を含める
 - 各層でのエラー変換等は行わない。`<context>/errors.ts`に各層で利用するエラーをまとめて定義し、モジュール(index.ts)でエクスポートする
+- カスタムエラーを`shared/error.ts`に定義されている`CustomErrorBase`を継承して定義する。これによりusecase層での再throwが`throwIfCustomError`を使うことで容易になる。
 
 
-**ドメイン層でのエラー**
+**カスタムエラー定義**
 ```typescript
-// ドメインロジックで重要なエラーはカスタムエラーを定義
-// 命名は `<Context><エラー状況>Error`とし、`Domain`などは入れない
-class UserValidationError extends Error {
+import { CustomErrorBase } from "@api/shared";
+// 個別処置やエラーコード返却が必要などの重要なエラーはカスタムエラーを定義
+// 命名は `<Context><エラー状況>Error`とし、`Domain`/`UseCase`/`Infra`などは入れない
+class UserValidationError extends CustomErrorBase {
   readonly name = "UserValidationError";
   // コンストラクタ不要！
 }
 throw new UserValidationError("Invalid user data");
 ```
 
-**ユースケース層でのエラー**
+**カスタムエラーのハンドリング**
 ```typescript
-// ユースケース上で重要なエラーはカスタムエラーを定義
-// 命名は `<Context><エラー状況>Error`とし、`UseCase`などは入れない
-class UserAlreadyExistsError extends Error {
-  readonly name = "UserAlreadyExistsError";
-  // コンストラクタ不要！
+import { throwIfCustomError } from "@api/shared";
+
+try {
+  await userUseCase.createUser(userData);
+} catch (error) {
+  // エラーごとに個別の対処が必要な場合
+  if (error instanceof UserValidationError) {
+    // ...
+  }
+  // カスタムエラーを再throwするのみの場合
+  throwIfCustomError(error);
+  // その他エラーはErrorをthrow
+  throw new Error("Failed to create user", { cause: error });
 }
-throw new UserAlreadyExistsError("User(xxx) already exists");
 ```
 
-**インフラ層でのエラー**
-```typescript
-// ドメイン層で定義された区別が必要なエラーはカスタムエラーを使用
-// その他DBへの接続/書き込み・NWエラー等にはErrorを使用する
-class TooManyRequestsError extends Error {
-  readonly name = "TooManyRequestsError";
-  // コンストラクタ不要！
-}
-// 外部接続でスロットリング
-throw new TooManyRequestsError("Too many requests to external service");
-
-// その他の一時的と思われるError
-throw new Error("Temporary error occurred", { cause: originalError });
-```
 
 ### エラーメッセージの指針
 
@@ -266,9 +261,9 @@ type Plugin = {
 export const plugin = defineDependency<Plugin>("User.Plugin");
 
 
-// 依存の提供元を宣言
+// 依存の提供元を宣言: 命名は`xxxProvider`
 const usecaseToken = defineDependency<UserUseCase>("User.UseCase");
-export const userUseCase = defineProvider(usecaseToken, {
+export const userUseCaseProvider = defineProvider(usecaseToken, {
   dependencies: { transactionManager, plugin },
   factory: ({ transactionManager, plugin }) => {
     return new UserUseCaseImpl(
@@ -309,9 +304,9 @@ registerUserModule(container, {
 
 
 // ユースケースの取得
-import { userUseCase } from "./user/module";
+import { userUseCaseProvider } from "./user/module";
 import { container } from "../shared/di";
-const userUseCase = await container.resolve(userUseCase);
+const userUseCase = await container.resolve(userUseCaseProvider);
 ```
 
 ## テスト規約
@@ -373,11 +368,11 @@ export async function checkPermission(userId: UserId, resourceId: ResourceId): P
 
 ### typescriptのみで使える文法の排除
 - nodejsのstrip-typesを使用できるようにするため、型宣言以外のTypeScriptのみで使用できる文法は使用しない
-  - `constructor(private readonly foo: Foo) {}`のようなコンストラクタの引数でのアクセス修飾子は使用しない
-  - `namespace`は使用しない
-  - `enum`は使用しない
-  - デコレータ(`@Injectable()`など)は使用しない
+  - `constructor(private readonly foo: Foo) {}`のようなコンストラクタの引数でのアクセス修飾子は使用しない。代わりにpriveteフィールドとコンストラクタ内での代入を使用する。
+  - `namespace`は使用しない。 namespaceのような構造が必要な場合はファイルを作成してモジュールを利用する。
+  - `enum`は使用しない。union型({`type Foo = {type: "a", x: number} | {type: "b", y: string}`）を使用する。
   - 型しか利用しない`import`は`type`を付ける
+  - デコレータ(`@Injectable()`など)は使用しない
 
 ### 非同期操作
 

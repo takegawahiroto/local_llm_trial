@@ -1,4 +1,4 @@
-import type { TransactionManager } from "@api/shared";
+import { throwIfCustomError, type TransactionManager } from "@api/shared";
 import type { UserId } from "@api/user/domain/model";
 import {
   type DocumentAnalysisResult,
@@ -141,10 +141,7 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
 
       return document.id;
     } catch (error) {
-      // 個別にハンドリングが必要なエラーはそのまま再スロー
-      if (error instanceof DocumentValidationError) {
-        throw error;
-      }
+      throwIfCustomError(error);
       // その他のエラーは一般的なErrorとしてスロー
       throw new Error("Failed to upload document", { cause: error });
     }
@@ -189,11 +186,7 @@ export class DocumentUploadUseCaseImpl implements DocumentUploadUseCase {
         await this.documentRepo.save(tx, updatedDocument);
       });
     } catch (error) {
-      // 個別にハンドリングが必要なエラーはそのまま再スロー
-      if (error instanceof DocumentNotFoundError) {
-        throw error;
-      }
-      // その他のエラーは一般的なErrorとしてスロー
+      throwIfCustomError(error);
       throw new Error("Failed to update analysis result", { cause: error });
     }
   }

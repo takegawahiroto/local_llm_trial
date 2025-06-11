@@ -1,4 +1,4 @@
-import type { TransactionManager } from "@api/shared";
+import { throwIfCustomError, type TransactionManager } from "@api/shared";
 import type { UserId } from "@api/user/domain/model";
 import type { DocumentId, DocumentModel } from "../domain/document-model";
 import type { DocumentRepository } from "../domain/repository";
@@ -17,7 +17,6 @@ export interface DocumentManagementUseCase {
    * 指定されたIDのドキュメントを取得
    */
   getDocumentById: (documentId: DocumentId) => Promise<DocumentDetail | null>;
-
 
   /**
    * 指定された所有者のドキュメント一覧を取得
@@ -49,10 +48,10 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
       });
       return document;
     } catch (error) {
+      throwIfCustomError(error);
       throw new Error("Failed to get document", { cause: error });
     }
   }
-
 
   async listDocumentsByOwner(ownerId: UserId): Promise<DocumentDetail[]> {
     try {
@@ -64,6 +63,7 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
         return summary;
       });
     } catch (error) {
+      throwIfCustomError(error);
       throw new Error("Failed to list documents by owner", { cause: error });
     }
   }
@@ -79,11 +79,7 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
         await this.documentRepo.delete(tx, documentId);
       });
     } catch (error) {
-      // 個別にハンドリングが必要なエラーはそのまま再スロー
-      if (error instanceof DocumentNotFoundError) {
-        throw error;
-      }
-      // その他のエラーは一般的なErrorとしてスロー
+      throwIfCustomError(error);
       throw new Error("Failed to delete document", { cause: error });
     }
   }

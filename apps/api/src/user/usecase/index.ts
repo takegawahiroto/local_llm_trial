@@ -1,4 +1,4 @@
-import type { TransactionManager } from "@api/shared";
+import { throwIfCustomError, type TransactionManager } from "@api/shared";
 import { type UserId, UserModel, type UserModelInput } from "../domain/model";
 import type { UserRepository } from "../domain/repository";
 import {
@@ -102,6 +102,7 @@ export class UserUseCaseImpl implements UserUseCase {
         return await this.userRepo.listUsers(tx);
       });
     } catch (error) {
+      throwIfCustomError(error);
       throw new Error("Failed to list users", { cause: error });
     }
   }
@@ -112,9 +113,7 @@ export class UserUseCaseImpl implements UserUseCase {
         return this.userRepo.getUserById(tx, userId);
       });
     } catch (error) {
-      if (error instanceof UserNotFoundError) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to get user", { cause: error });
     }
   }
@@ -124,14 +123,16 @@ export class UserUseCaseImpl implements UserUseCase {
       const user = UserModel.create(userProfile);
 
       await this.transactionManager.executeInTx(async (tx) => {
+        const u = await this.userRepo.getUserById(tx, user.id);
+        if (u) {
+          throw new UserAlreadyExistsError(`User already exists: ${user.id}`);
+        }
         return this.userRepo.saveUser(tx, user);
       });
 
       return user.id;
     } catch (error) {
-      if (error instanceof UserValidationError || error instanceof UserAlreadyExistsError) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to create user", { cause: error });
     }
   }
@@ -144,9 +145,7 @@ export class UserUseCaseImpl implements UserUseCase {
         return this.userRepo.saveUser(tx, user);
       });
     } catch (error) {
-      if (error instanceof UserValidationError || error instanceof UserNotFoundError) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to update user", { cause: error });
     }
   }
@@ -157,9 +156,7 @@ export class UserUseCaseImpl implements UserUseCase {
         return this.userRepo.deleteUser(tx, userId);
       });
     } catch (error) {
-      if (error instanceof UserNotFoundError || error instanceof UserPermissionDeniedError) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to delete user", { cause: error });
     }
   }

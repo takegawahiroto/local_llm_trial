@@ -1,4 +1,4 @@
-import type { TransactionManager } from "@api/shared";
+import { throwIfCustomError, type TransactionManager } from "@api/shared";
 import { UserId } from "@api/user";
 
 import {
@@ -152,14 +152,7 @@ export class ChatMessageUseCaseImpl implements ChatMessageUseCase {
 
       return aiResponse;
     } catch (error) {
-      if (
-        error instanceof ChatValidationError ||
-        error instanceof ChatSessionNotFoundError ||
-        error instanceof ChatSessionPermissionDeniedError ||
-        error instanceof AIModuleCommunicationError
-      ) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to send message", { cause: error });
     }
   }
@@ -200,9 +193,7 @@ export class ChatMessageUseCaseImpl implements ChatMessageUseCase {
 
       return correctedMessage;
     } catch (error) {
-      if (error instanceof ChatValidationError || error instanceof MessageCorrectionError) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to correct message", { cause: error });
     }
   }
@@ -256,13 +247,7 @@ export class ChatMessageUseCaseImpl implements ChatMessageUseCase {
 
       return pageContent;
     } catch (error) {
-      if (
-        error instanceof ChatValidationError ||
-        error instanceof ChatSessionNotFoundError ||
-        error instanceof AIModuleCommunicationError
-      ) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to get page content", { cause: error });
     }
   }

@@ -1,4 +1,4 @@
-import type { TransactionManager } from "@api/shared";
+import { throwIfCustomError, type TransactionManager } from "@api/shared";
 import { UserId } from "@api/user";
 import { DocumentId } from "@api/document";
 import { ChatSessionId as ChatSessionIdFactory } from "../domain/chat-session-model";
@@ -101,14 +101,7 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
         }
       });
     } catch (error) {
-      if (
-        error instanceof ChatValidationError ||
-        error instanceof ChatSessionNotFoundError ||
-        error instanceof ChatSessionPermissionDeniedError ||
-        error instanceof AIModuleCommunicationError
-      ) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to select page", { cause: error });
     }
   }
@@ -148,13 +141,7 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
 
       return selectablePages;
     } catch (error) {
-      if (
-        error instanceof ChatValidationError ||
-        error instanceof ChatSessionNotFoundError ||
-        error instanceof AIModuleCommunicationError
-      ) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to get selectable pages", { cause: error });
     }
   }

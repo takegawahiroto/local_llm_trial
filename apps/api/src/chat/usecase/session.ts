@@ -1,4 +1,4 @@
-import type { TransactionManager } from "@api/shared";
+import { CustomErrorBase, throwIfCustomError, type TransactionManager } from "@api/shared";
 import { UserId, UserNotFoundError, type UserUseCase } from "@api/user";
 import { DocumentId, DocumentNotFoundError, type DocumentManagementUseCase } from "@api/document";
 
@@ -87,9 +87,7 @@ export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
 
       return chatSessionId;
     } catch (error) {
-      if (error instanceof DocumentNotFoundError || error instanceof UserNotFoundError) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to create chat session", { cause: error });
     }
   }
@@ -104,6 +102,7 @@ export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
 
       return sessions;
     } catch (error) {
+      throwIfCustomError(error);
       throw new Error("Failed to list chat sessions", { cause: error });
     }
   }
@@ -119,6 +118,7 @@ export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
 
       return sessions;
     } catch (error) {
+      throwIfCustomError(error);
       throw new Error("Failed to get chat sessions", { cause: error });
     }
   }
@@ -149,12 +149,7 @@ export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
         await this.chatSessionRepo.delete(tx, sessionIdObj);
       });
     } catch (error) {
-      if (
-        error instanceof ChatSessionNotFoundError ||
-        error instanceof ChatSessionPermissionDeniedError
-      ) {
-        throw error;
-      }
+      throwIfCustomError(error);
       throw new Error("Failed to delete chat session", { cause: error });
     }
   }
