@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { DIContainer } from "@api/shared";
-import { createTempDir, createTestPdfFile, setupPgLiteDb } from "@api/test-shared";
+import { createTempDir, createTestFile, setupPgLiteDb } from "@api/test-shared";
 import { registerUserContext, userUseCaseProvider, type UserUseCase } from "@api/user";
 import {
   registerDocumentContext,
@@ -77,6 +77,8 @@ describe("Chat.ContextUseCase", () => {
   let chatSessionUseCase: ChatSessionUseCase;
   let chatContextUseCase: ChatContextUseCase;
 
+  let testFilePath: string;
+
   beforeEach(async () => {
     const container = new DIContainer();
     mockContextManagementPort = new MockContextManagementPort();
@@ -103,6 +105,8 @@ describe("Chat.ContextUseCase", () => {
     documentUploadUseCase = await container.resolve(documentUploadUseCaseProvider);
     chatSessionUseCase = await container.resolve(chatSessionUseCaseProvider);
     chatContextUseCase = await container.resolve(chatContextUseCaseProvider);
+
+    testFilePath = await createTestFile("sample.pdf");
   });
 
   describe("ChatContextUseCase", () => {
@@ -115,8 +119,6 @@ describe("Chat.ContextUseCase", () => {
       });
 
       // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
@@ -174,10 +176,6 @@ describe("Chat.ContextUseCase", () => {
         roles: ["expert"],
       });
 
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
-
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
@@ -212,10 +210,6 @@ describe("Chat.ContextUseCase", () => {
         name: "AI通信エラーテストユーザー",
         roles: ["expert"],
       });
-
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
@@ -253,10 +247,6 @@ describe("Chat.ContextUseCase", () => {
         name: "選択可能ページ一覧テストユーザー",
         roles: ["expert"],
       });
-
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
@@ -303,10 +293,6 @@ describe("Chat.ContextUseCase", () => {
         name: "AI通信エラーテストユーザー",
         roles: ["expert"],
       });
-
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,

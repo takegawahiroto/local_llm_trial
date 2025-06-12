@@ -1,9 +1,11 @@
-import { type DIContainer, defineDependency, defineProvider } from "@api/shared";
+import { type DIContainer, defineDependency, defineProvider, createLogger } from "@api/shared";
 import { drizzlePgTransactionManager } from "@api/shared/transaction/drizzle-pg";
 
 import { DrizzleUserRepository } from "./infra/drizzle-pg/user-repository";
 
 import { type UserUseCase, UserUseCaseImpl } from "./usecase";
+
+const logger = createLogger("UserContext");
 
 /**
  * ユーザー管理ユースケースの依存関係トークン
@@ -40,6 +42,7 @@ export const registerUserContext = (
     db: { type: "drizzlePg" };
   },
 ) => {
+  logger.info("Registering UserContext", { context: args });
   switch (args.db.type) {
     case "drizzlePg":
       container.registerProvider(userUseCaseProvider.drizzlePg);

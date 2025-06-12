@@ -3,8 +3,11 @@ import * as path from "node:path";
 import { fileTypeFromFile } from "file-type";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { FileProcessor } from "../../usecase/upload-usecase";
+import { createLogger } from "@api/shared";
 
-export class FileProcessorImpl implements FileProcessor {
+const logger = createLogger("PdfFileProcessor");
+
+export class PdfFileProcessorImpl implements FileProcessor {
   async extractFileInfo(tempFilePath: string): Promise<{
     filename: string;
     fileSize: number;
@@ -31,8 +34,7 @@ export class FileProcessorImpl implements FileProcessor {
       try {
         pageCount = await this.extractPdfPageCount(tempFilePath);
       } catch (error) {
-        console.warn(`Failed to extract PDF page count: ${error}`);
-        // ページ数取得に失敗してもファイル処理は続行
+        logger.warn(`Failed to extract PDF page count: ${error}`);
       }
     }
 

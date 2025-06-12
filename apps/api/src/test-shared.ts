@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createWriteStream, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -6,6 +6,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 
 import { onTestFinished } from "vitest";
+
+import PDFDocument from "pdfkit";
 
 import { createRequire } from "node:module";
 const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
@@ -47,45 +49,50 @@ export const createTempDir = () => {
   return tempDir;
 };
 /**
- * テスト用のpdfファイル作成
+ * テスト用のファイル作成
+ *
+ * @param filename - 作成するファイル名
+ * @param content - ファイルに書き込む内容。省略時はPDFヘッダーを含むダミーPDFを作成
  */
-export const createTestPdfFile = (filePath: string, content?: string) => {
+export const createTestFile = async (filename: string, content?: string) => {
+  const tempDir = mkdtempSync(`${tmpdir()}/test-file`);
+  onTestFinished(() => {
+    try {
+      rmSync(tempDir, { recursive: true, force: true });
+    } catch {}
+  });
+  const filePath = `${tempDir}/${filename}`;
+
   mkdirSync(dirname(filePath), { recursive: true });
 
   if (content) {
     writeFileSync(filePath, content);
   } else if (filePath.endsWith(".pdf")) {
-    // 簡単なPDFヘッダーでfile-typeの検出を可能にする
-    const pdfHeader = Buffer.from([
-      0x25,
-      0x50,
-      0x44,
-      0x46,
-      0x2d,
-      0x31,
-      0x2e,
-      0x34, // %PDF-1.4
-      0x0a,
-      0x25,
-      0xc4,
-      0xe5,
-      0xf2,
-      0xe5,
-      0xeb,
-      0xa7,
-      0xf3,
-      0xa0,
-      0xd0,
-      0xc4,
-      0xc6,
-      0x0a,
-      // 簡単なPDFコンテンツ
-      ...Buffer.from(
-        "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj xref 0 4 0000000000 65535 f 0000000010 00000 n 0000000053 00000 n 0000000107 00000 n trailer<</Size 4/Root 1 0 R>>startxref 171 %%EOF",
-      ),
-    ]);
-    writeFileSync(filePath, pdfHeader);
+    await new Promise((resolve, reject) => {
+      const doc = new PDFDocument();
+      const strem = createWriteStream(filePath);
+      doc.pipe(strem);
+      doc.fontSize(25).text("ダミーPDFファイル", {
+        align: "center",
+      });
+      doc.moveDown();
+      doc.fontSize(16).text("これは Node.js と pdfkit ライブラリで生成されました。", {
+        align: "left",
+        indent: 20,
+        height: 100,
+        lineGap: 10,
+      });
+      strem.on("finish", () => {
+        resolve(filePath);
+      });
+      strem.on("error", (err) => {
+        reject(err);
+      });
+
+      doc.end();
+    });
   } else {
     writeFileSync(filePath, "dummy file content");
   }
+  return filePath;
 };

@@ -13,7 +13,7 @@ import {
   type DocumentManagementUseCase,
   DocumentManagementUseCaseImpl,
 } from "./usecase/management-usecase";
-import { FileProcessorImpl } from "./infra/file-processor/file-processor";
+import { PdfFileProcessorImpl } from "./infra/file-processor/file-processor";
 
 // 内部トークン
 const documentUploadUseCaseToken =
@@ -65,7 +65,7 @@ export const documentUploadUseCaseProvider = {
       documentStorage,
     },
     factory: ({ drizzlePgTransactionManager, documentAnalysisQueue, documentStorage }) => {
-      const fileProcessor = new FileProcessorImpl();
+      const fileProcessor = new PdfFileProcessorImpl();
 
       return new DocumentUploadUseCaseImpl(
         drizzlePgTransactionManager,

@@ -1,0 +1,192 @@
+/**
+ * loggingモジュール
+ *
+ * アーキテクチャ上の判断事項
+ * - 利用側はグローバルなLoggerManagerを通じてLoggerを取得し使用する。
+ *   - 隠れた依存となるが、すべての箇所でDIを行うのは非常に冗長になるため、パッケージレベルで静的にLoggerを取得し、利用する方式とする
+ * - Loggerの設定は環境変数経由のみで行う。
+ *   - 初期化順序の問題が発生しないため
+ * - ログをファイルに出力するような機能は持たない。
+ *   - AWS等で運用する場合、ファイル出力は使わないため
+ */
+
+/**
+ * ログ出力時のオプション
+ */
+export type LogOptions = {
+  context?: Record<string, unknown>;
+  error?: Error;
+};
+
+/**
+ * ログオブジェクトの型
+ */
+export type LogObject = {
+  name: string;
+  message: string;
+  context?: Record<string, unknown>;
+  error?: Error;
+};
+
+export interface Logger {
+  /**
+   * デバッグログ出力
+   * @param message - ログメッセージ
+   * @param context - 追加情報
+   */
+  debug(message: string, opts?: LogOptions): void;
+
+  /**
+   * 情報ログ出力
+   * @param message - ログメッセージ
+   * @param context - 追加情報
+   */
+  info(message: string, opts?: LogOptions): void;
+
+  /**
+   * 警告ログ出力
+   * @param message - ログメッセージ
+   * @param context - 追加情報
+   */
+  warn(message: string, opts?: { context?: Record<string, unknown>; error?: Error }): void;
+
+  /**
+   * エラーログ出力
+   * @param message - ログメッセージ
+   * @param context - 追加情報
+   */
+  error(message: string, opts?: { context?: Record<string, unknown>; error?: Error }): void;
+}
+
+/** ログレベルを表す型 */
+export type LogLevel = "debug" | "info" | "warn" | "error";
+
+/** ログフォーマット */
+export type LogFormat = "json" | "dev";
+
+const logLevel = (() => {
+  if (process.env.LOG_LEVEL === "debug") {
+    return "debug";
+  }
+  if (process.env.LOG_LEVEL === "info") {
+    return "info";
+  }
+  if (process.env.LOG_LEVEL === "warn") {
+    return "warn";
+  }
+  if (process.env.LOG_LEVEL === "error") {
+    return "error";
+  }
+  if (process.env.LOG_LEVEL !== undefined) {
+    console.warn("Unsupported log level. Defaulting to info.");
+  }
+  return "info";
+})();
+
+const logFormat: LogFormat = (() => {
+  if (process.env.LOG_FORMAT === "dev") {
+    return "dev";
+  }
+  if (process.env.LOG_FORMAT !== undefined) {
+    console.warn("Unsupported log format. Defaulting to json.");
+  }
+  return "json";
+})();
+
+const enableCapture = (() => {
+  if (process.env.LOG_CAPTURE === "true") {
+    return true;
+  }
+  if (process.env.LOG_CAPTURE !== undefined) {
+    console.warn("Unsupported log capture setting. Defaulting to false.");
+  }
+  return false;
+})();
+
+/////// 以降特定実装・ライブラリを想定したコード ///////
+import { pino } from "pino";
+
+const logObj = (name: string, message: string, opts?: LogOptions) => {
+  return {
+    name,
+    message,
+    context: opts?.context || {},
+    error: opts?.error,
+  };
+};
+
+const captures = new Map<string, LogObject[]>();
+
+export const createLogger = (name: string): Logger => {
+  const pinoLogger = (() => {
+    if (logFormat === "json") {
+      return pino({
+        level: logLevel,
+      }).child({ name });
+    }
+    return pino({
+      level: logLevel,
+      transport: {
+        target: "pino-pretty",
+        options: {
+          colorize: true,
+        },
+      },
+    }).child({ name });
+  })();
+
+  if (enableCapture) {
+    if (!captures.has(name)) {
+      captures.set(name, []);
+    }
+    return {
+      debug: (message, opts) => {
+        const logEntry = logObj(name, message, opts);
+        captures.get(name)?.push(logEntry);
+        pinoLogger.debug(logEntry);
+      },
+      info: (message, opts) => {
+        const logEntry = logObj(name, message, opts);
+        captures.get(name)?.push(logEntry);
+        pinoLogger.info(logEntry);
+      },
+      warn: (message, opts) => {
+        const logEntry = logObj(name, message, opts);
+        captures.get(name)?.push(logEntry);
+        pinoLogger.warn(logEntry);
+      },
+      error: (message, opts) => {
+        const logEntry = logObj(name, message, opts);
+        captures.get(name)?.push(logEntry);
+        pinoLogger.error(logEntry);
+      },
+    };
+  }
+  return {
+    debug: (message, opts) => {
+      pinoLogger.debug(logObj(name, message, opts));
+    },
+    info: (message, opts) => {
+      pinoLogger.info(logObj(name, message, opts));
+    },
+    warn: (message, opts) => {
+      pinoLogger.warn(logObj(name, message, opts));
+    },
+    error: (message, opts) => {
+      pinoLogger.error(logObj(name, message, opts));
+    },
+  };
+};
+
+export const getCapturedLogs = (name: string): LogObject[] => {
+  if (!enableCapture) {
+    throw new Error(
+      "Log capture is not enabled. Enable it by setting LOG_CAPTURE=true in environment variables.",
+    );
+  }
+  return captures.get(name) || [];
+};
+
+export const resetLoggerCaptures = () => {
+  captures.clear();
+};

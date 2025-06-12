@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { createTempDir, createTestPdfFile, setupPgLiteDb } from "@api/test-shared";
+import { createTempDir, createTestFile, setupPgLiteDb } from "@api/test-shared";
 import { DIContainer } from "@api/shared";
 
 import {
@@ -31,6 +31,7 @@ describe("Chat.SessionUseCase", () => {
   let userUseCaseInstance: UserUseCase;
   let documentUploadUseCaseInstance: DocumentUploadUseCase;
   let chatSessionUseCaseInstance: ChatSessionUseCase;
+  let testFilePath: string;
 
   beforeEach(async () => {
     const container = new DIContainer();
@@ -52,6 +53,8 @@ describe("Chat.SessionUseCase", () => {
     userUseCaseInstance = await container.resolve(userUseCaseProvider);
     documentUploadUseCaseInstance = await container.resolve(documentUploadUseCaseProvider);
     chatSessionUseCaseInstance = await container.resolve(chatSessionUseCaseProvider);
+
+    testFilePath = await createTestFile("sample.pdf");
   });
 
   describe("ChatSessionUseCase", () => {
@@ -63,8 +66,6 @@ describe("Chat.SessionUseCase", () => {
       });
 
       // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
@@ -92,10 +93,6 @@ describe("Chat.SessionUseCase", () => {
         name: "テストユーザー",
         roles: ["expert"],
       });
-
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
@@ -140,10 +137,6 @@ describe("Chat.SessionUseCase", () => {
         roles: ["expert"],
       });
 
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
-
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
@@ -174,10 +167,6 @@ describe("Chat.SessionUseCase", () => {
         name: "取得テストユーザー",
         roles: ["expert"],
       });
-
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
@@ -210,10 +199,6 @@ describe("Chat.SessionUseCase", () => {
         name: "削除テストユーザー",
         roles: ["expert"],
       });
-
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
@@ -272,10 +257,6 @@ describe("Chat.SessionUseCase", () => {
         name: "ユーザー2",
         roles: ["expert"],
       });
-
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const uploadInput: UploadDocumentInput = {
         ownerId: user1Id,

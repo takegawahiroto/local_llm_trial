@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { DIContainer } from "@api/shared";
-import { createTempDir, createTestPdfFile, setupPgLiteDb } from "@api/test-shared";
+import { createTempDir, createTestFile, setupPgLiteDb } from "@api/test-shared";
 
 import { registerUserContext, type UserUseCase, userUseCaseProvider } from "@api/user";
 
@@ -20,6 +20,7 @@ describe("Document.UploadUseCase", () => {
   let userUseCaseInstance: UserUseCase;
   let documentUploadUseCaseInstance: DocumentUploadUseCase;
   let documentManagementUseCaseInstance: DocumentManagementUseCase;
+  let testFilePath: string;
 
   beforeEach(async () => {
     const container = new DIContainer();
@@ -40,6 +41,8 @@ describe("Document.UploadUseCase", () => {
     userUseCaseInstance = await container.resolve(userUseCaseProvider);
     documentUploadUseCaseInstance = await container.resolve(documentUploadUseCaseProvider);
     documentManagementUseCaseInstance = await container.resolve(documentManagementUseCaseProvider);
+
+    testFilePath = await createTestFile("sample.pdf");
   });
 
   describe("DocumentUploadUseCase", () => {
@@ -50,10 +53,6 @@ describe("Document.UploadUseCase", () => {
         roles: ["expert"],
         department: "開発部",
       });
-
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/test-document.pdf";
-      createTestPdfFile(testFilePath);
 
       const input: UploadDocumentInput = {
         ownerId: userId,
@@ -73,12 +72,9 @@ describe("Document.UploadUseCase", () => {
         roles: ["expert"],
       });
 
-      // テスト用ファイルを作成
-      createTestPdfFile("/tmp/test.pdf");
-
       const documentId = await documentUploadUseCaseInstance.uploadDocument({
         ownerId: userId,
-        tempLocalFilePath: "/tmp/test.pdf",
+        tempLocalFilePath: testFilePath,
       });
 
       // 解析中に更新
@@ -116,12 +112,9 @@ describe("Document.UploadUseCase", () => {
         roles: ["expert"],
       });
 
-      // テスト用ファイルを作成
-      createTestPdfFile("/tmp/test.pdf");
-
       const documentId = await documentUploadUseCaseInstance.uploadDocument({
         ownerId: userId,
-        tempLocalFilePath: "/tmp/test.pdf",
+        tempLocalFilePath: testFilePath,
       });
 
       // 解析失敗に更新
@@ -153,11 +146,11 @@ describe("Document.UploadUseCase", () => {
 
       // 大きなテストファイルを作成（51MB超え）
       const largeContent = "x".repeat(51 * 1024 * 1024); // 51MB
-      createTestPdfFile("/tmp/test.pdf", largeContent);
+      const largeTestFilePath = await createTestFile("test.pdf", largeContent);
 
       const oversizedInput: UploadDocumentInput = {
         ownerId: userId,
-        tempLocalFilePath: "/tmp/test.pdf",
+        tempLocalFilePath: largeTestFilePath,
       };
 
       await expect(documentUploadUseCaseInstance.uploadDocument(oversizedInput)).rejects.toThrow(
@@ -173,11 +166,11 @@ describe("Document.UploadUseCase", () => {
       });
 
       // サポートされていないファイル形式でテストファイルを作成
-      createTestPdfFile("/tmp/test.txt", "This is a text file");
+      const textFilePath = await createTestFile("test.txt", "This is a text file");
 
       const unsupportedInput: UploadDocumentInput = {
         ownerId: userId,
-        tempLocalFilePath: "/tmp/test.txt",
+        tempLocalFilePath: textFilePath,
       };
 
       await expect(documentUploadUseCaseInstance.uploadDocument(unsupportedInput)).rejects.toThrow(

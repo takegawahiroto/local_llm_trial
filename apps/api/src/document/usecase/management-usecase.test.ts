@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { createTempDir, createTestPdfFile, setupPgLiteDb } from "@api/test-shared";
+import { createTempDir, createTestFile, setupPgLiteDb } from "@api/test-shared";
 import { DIContainer } from "@api/shared";
 import { registerUserContext, type UserUseCase, userUseCaseProvider } from "@api/user";
 
@@ -20,6 +20,8 @@ describe("Document.ManagementUseCase", () => {
   let documentManagementUseCase: DocumentManagementUseCase;
   let documentUploadUseCase: DocumentUploadUseCase;
 
+  let testFilePath: string;
+
   beforeEach(async () => {
     const container = new DIContainer();
     const tempDir = createTempDir();
@@ -37,6 +39,8 @@ describe("Document.ManagementUseCase", () => {
     userUseCase = await container.resolve(userUseCaseProvider);
     documentManagementUseCase = await container.resolve(documentManagementUseCaseProvider);
     documentUploadUseCase = await container.resolve(documentUploadUseCaseProvider);
+
+    testFilePath = await createTestFile("sample.pdf");
   });
 
   describe("DocumentManagementUseCase", () => {
@@ -46,10 +50,6 @@ describe("Document.ManagementUseCase", () => {
         name: "佐藤花子",
         roles: ["expert"],
       });
-
-      // テスト用ファイルを作成
-      const testFilePath = "/tmp/sample.pdf";
-      createTestPdfFile(testFilePath);
 
       const input: UploadDocumentInput = {
         ownerId: userId,
@@ -90,18 +90,18 @@ describe("Document.ManagementUseCase", () => {
       });
 
       // テスト用ファイルを作成
-      createTestPdfFile("/tmp/user1-doc.pdf");
-      createTestPdfFile("/tmp/user2-doc.pdf");
+      const user1doc = await createTestFile("user1-doc.pdf");
+      const user2doc = await createTestFile("user2-doc.pdf");
 
       // 各ユーザーでドキュメントをアップロード
       const user1DocId = await documentUploadUseCase.uploadDocument({
         ownerId: user1Id,
-        tempLocalFilePath: "/tmp/user1-doc.pdf",
+        tempLocalFilePath: user1doc,
       });
 
       await documentUploadUseCase.uploadDocument({
         ownerId: user2Id,
-        tempLocalFilePath: "/tmp/user2-doc.pdf",
+        tempLocalFilePath: user2doc,
       });
 
       // ユーザー1のドキュメントのみを取得
@@ -121,13 +121,10 @@ describe("Document.ManagementUseCase", () => {
         roles: ["expert"],
       });
 
-      // テスト用ファイルを作成
-      createTestPdfFile("/tmp/test.pdf");
-
       // ドキュメントアップロード
       const documentId = await documentUploadUseCase.uploadDocument({
         ownerId: userId,
-        tempLocalFilePath: "/tmp/test.pdf",
+        tempLocalFilePath: testFilePath,
       });
 
       // 作成確認
