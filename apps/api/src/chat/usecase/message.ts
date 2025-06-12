@@ -1,4 +1,4 @@
-import { throwIfCustomError, type TransactionManager } from "@api/shared";
+import { createLogger, throwIfCustomError, type TransactionManager } from "@api/shared";
 import { UserId } from "@api/user";
 
 import {
@@ -17,6 +17,8 @@ import {
   AIModuleCommunicationError,
   MessageCorrectionError,
 } from "../errors";
+
+const logger = createLogger("ChatMessageUseCase");
 
 /**
  * メッセージ送信用入力データ
@@ -189,7 +191,12 @@ export class ChatMessageUseCaseImpl implements ChatMessageUseCase {
         throw new MessageCorrectionError("Failed to correct message", { cause: error });
       }
 
-      // TODO: 補正処理の入出力をログ保存（ここではスキップ）
+      logger.info("Message corrected successfully", {
+        context: {
+          input,
+          correctedMessage,
+        },
+      });
 
       return correctedMessage;
     } catch (error) {
