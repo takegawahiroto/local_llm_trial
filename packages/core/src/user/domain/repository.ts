@@ -1,5 +1,6 @@
 import type { Tx } from "@core/shared";
 import type { UserId, UserModel } from "./model";
+import type { UserAuthInfo } from "../usecase";
 
 /**
  * ユーザーリポジトリインターフェース
@@ -47,4 +48,12 @@ export interface UserRepository {
    *
    */
   deleteUser: (tx: Tx, userId: UserId) => Promise<void>;
+
+  /**
+   * ユーザー名で認証情報を取得
+   *
+   * @param username - ユーザー名
+   * @returns 認証情報またはnull
+   */
+  getUserAuthInfoByUsername: (tx: Tx, username: string) => Promise<UserAuthInfo | null>;
 }

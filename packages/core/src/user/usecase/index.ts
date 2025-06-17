@@ -9,6 +9,18 @@ import { UserAlreadyExistsError } from "../errors";
 export type UserProfile = Omit<UserModelInput, never>;
 
 /**
+ * 認証結果
+ */
+export type AuthResult = {
+  /** 認証成功/失敗フラグ */
+  isAuthenticated: boolean;
+  /** 認証されたユーザーID（認証成功時のみ） */
+  userId?: UserId;
+  /** エラーコード（認証失敗時のみ） */
+  errorCode?: "INVALID_CREDENTIALS" | "INTERNAL_ERROR";
+};
+
+/**
  * アクセス制御の対象となるリソース
  */
 export type Resource = {
@@ -64,6 +76,38 @@ export interface UserUseCase {
    * @returns 更新成功時はundefined、エラー時はエラーを含むPromise<Result>
    */
   updateUser: (profile: UserProfile) => Promise<void>;
+
+  /**
+   * ユーザー認証（Basic認証）
+   *
+   * @param username - ユーザー名
+   * @param password - パスワード
+   * @returns 認証結果
+   */
+  authenticateUser: (username: string, password: string) => Promise<AuthResult>;
+}
+
+/**
+ * ユーザー認証情報
+ */
+export type UserAuthInfo = {
+  userId: UserId;
+  hashedPassword: string;
+};
+
+/**
+ * ユーザー認証サービスインターフェース
+ */
+export interface UserAuthService {
+  /**
+   * ユーザー認証を実行
+   * キャッシュチェック、パスワード検証、キャッシュ更新を行う
+   */
+  authenticate: (
+    username: string,
+    password: string,
+    getUserAuthInfo: (username: string) => Promise<UserAuthInfo | null>
+  ) => Promise<AuthResult>;
 }
 
 /**
@@ -74,6 +118,8 @@ export class UserUseCaseImpl implements UserUseCase {
   private readonly userRepo: UserRepository;
   /** トランザクション管理インスタンス */
   private readonly transactionManager: TransactionManager;
+  /** ユーザー認証サービス */
+  private readonly userAuthService: UserAuthService;
 
   /**
    * コンストラクタ
@@ -83,12 +129,16 @@ export class UserUseCaseImpl implements UserUseCase {
    *
    * @param transactionManager - トランザクション管理インスタンス
    * @param userRepo - ユーザーリポジトリインスタンス
-   * @param permissionRepo - 権限リポジトリインスタンス
-   * @param defaultPermissionPolicy - デフォルト権限ポリシー関数
+   * @param userAuthService - ユーザー認証サービス
    */
-  constructor(transactionManager: TransactionManager, userRepo: UserRepository) {
+  constructor(
+    transactionManager: TransactionManager,
+    userRepo: UserRepository,
+    userAuthService: UserAuthService
+  ) {
     this.transactionManager = transactionManager;
     this.userRepo = userRepo;
+    this.userAuthService = userAuthService;
   }
 
   async listUsers(): Promise<UserId[]> {
@@ -153,6 +203,24 @@ export class UserUseCaseImpl implements UserUseCase {
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to delete user", { cause: error });
+    }
+  }
+
+  async authenticateUser(username: string, password: string): Promise<AuthResult> {
+    try {
+      const getUserAuthInfo = async (username: string): Promise<UserAuthInfo | null> => {
+        return await this.transactionManager.executeInTx(async (tx) => {
+          return await this.userRepo.getUserAuthInfoByUsername(tx, username);
+        });
+      };
+
+      return await this.userAuthService.authenticate(username, password, getUserAuthInfo);
+    } catch (error) {
+      throwIfCustomError(error);
+      return {
+        isAuthenticated: false,
+        errorCode: "INTERNAL_ERROR"
+      };
     }
   }
 }

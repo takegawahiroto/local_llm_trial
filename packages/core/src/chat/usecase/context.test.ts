@@ -32,6 +32,8 @@ import {
 class MockContextManagementPort implements ContextManagementPort {
   private shouldFail = false;
   private selectedPages: number[] = [];
+  private chatSummary = "テストチャット概要";
+  private chatPrepared = false;
 
   setShouldFail(fail: boolean) {
     this.shouldFail = fail;
@@ -64,8 +66,37 @@ class MockContextManagementPort implements ContextManagementPort {
     ];
   }
 
+  async getChatSummary(sessionId: string): Promise<string> {
+    if (this.shouldFail) {
+      throw new Error("Failed to get chat summary");
+    }
+    return this.chatSummary;
+  }
+
+  async prepareChatSession(sessionId: string): Promise<void> {
+    if (this.shouldFail) {
+      throw new Error("Failed to prepare chat session");
+    }
+    this.chatPrepared = true;
+  }
+
+  async checkChatPreparationStatus(sessionId: string): Promise<boolean> {
+    if (this.shouldFail) {
+      throw new Error("Failed to check chat preparation status");
+    }
+    return this.chatPrepared;
+  }
+
   getSelectedPages(): number[] {
     return this.selectedPages;
+  }
+
+  setChatSummary(summary: string) {
+    this.chatSummary = summary;
+  }
+
+  setChatPrepared(prepared: boolean) {
+    this.chatPrepared = prepared;
   }
 }
 
@@ -313,6 +344,75 @@ describe("Chat.ContextUseCase", () => {
       };
 
       await expect(chatContextUseCase.getSelectablePages(getSelectablePagesInput)).rejects.toThrow(
+        AIModuleCommunicationError,
+      );
+    });
+
+    test("getChatSummary でチャット概要を取得できる", async () => {
+      const sessionId = "test-session-id";
+      mockContextManagementPort.setChatSummary("カスタムチャット概要");
+
+      const summary = await chatContextUseCase.getChatSummary(sessionId);
+
+      expect(summary).toBe("カスタムチャット概要");
+    });
+
+    test("空のsessionIdでgetChatSummaryするとエラーになる", async () => {
+      await expect(chatContextUseCase.getChatSummary("")).rejects.toThrow(ChatValidationError);
+    });
+
+    test("AIモジュール通信失敗時にgetChatSummaryでエラーになる", async () => {
+      mockContextManagementPort.setShouldFail(true);
+
+      await expect(chatContextUseCase.getChatSummary("test-session-id")).rejects.toThrow(
+        AIModuleCommunicationError,
+      );
+    });
+
+    test("prepareChatSession でチャット準備を指示できる", async () => {
+      const sessionId = "test-session-id";
+
+      await chatContextUseCase.prepareChatSession(sessionId);
+
+      // 準備状況を確認
+      const isReady = await chatContextUseCase.checkChatPreparationStatus(sessionId);
+      expect(isReady).toBe(true);
+    });
+
+    test("空のsessionIdでprepareChatSessionするとエラーになる", async () => {
+      await expect(chatContextUseCase.prepareChatSession("")).rejects.toThrow(ChatValidationError);
+    });
+
+    test("AIモジュール通信失敗時にprepareChatSessionでエラーになる", async () => {
+      mockContextManagementPort.setShouldFail(true);
+
+      await expect(chatContextUseCase.prepareChatSession("test-session-id")).rejects.toThrow(
+        AIModuleCommunicationError,
+      );
+    });
+
+    test("checkChatPreparationStatus で準備状況を確認できる", async () => {
+      const sessionId = "test-session-id";
+      mockContextManagementPort.setChatPrepared(false);
+
+      let isReady = await chatContextUseCase.checkChatPreparationStatus(sessionId);
+      expect(isReady).toBe(false);
+
+      mockContextManagementPort.setChatPrepared(true);
+      isReady = await chatContextUseCase.checkChatPreparationStatus(sessionId);
+      expect(isReady).toBe(true);
+    });
+
+    test("空のsessionIdでcheckChatPreparationStatusするとエラーになる", async () => {
+      await expect(chatContextUseCase.checkChatPreparationStatus("")).rejects.toThrow(
+        ChatValidationError,
+      );
+    });
+
+    test("AIモジュール通信失敗時にcheckChatPreparationStatusでエラーになる", async () => {
+      mockContextManagementPort.setShouldFail(true);
+
+      await expect(chatContextUseCase.checkChatPreparationStatus("test-session-id")).rejects.toThrow(
         AIModuleCommunicationError,
       );
     });

@@ -41,6 +41,21 @@ export interface ChatContextUseCase {
    * 対話セッション対象選択可能ページ一覧取得
    */
   getSelectablePages: (input: GetSelectablePagesInput) => Promise<SelectablePageInfo[]>;
+
+  /**
+   * チャット概要取得
+   */
+  getChatSummary: (sessionId: string) => Promise<string>;
+
+  /**
+   * チャット準備指示
+   */
+  prepareChatSession: (sessionId: string) => Promise<void>;
+
+  /**
+   * チャット準備状況確認
+   */
+  checkChatPreparationStatus: (sessionId: string) => Promise<boolean>;
 }
 
 /**
@@ -135,6 +150,63 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to get selectable pages", { cause: error });
+    }
+  }
+
+  async getChatSummary(sessionId: string): Promise<string> {
+    try {
+      // 入力値のバリデーション
+      if (!sessionId) {
+        throw new ChatValidationError("Session ID is required");
+      }
+
+      // コンテキスト管理ポートにチャット概要取得リクエストを送信
+      try {
+        return await this.contextManagementPort.getChatSummary(sessionId);
+      } catch (error) {
+        throw new AIModuleCommunicationError("Failed to get chat summary", { cause: error });
+      }
+    } catch (error) {
+      throwIfCustomError(error);
+      throw new Error("Failed to get chat summary", { cause: error });
+    }
+  }
+
+  async prepareChatSession(sessionId: string): Promise<void> {
+    try {
+      // 入力値のバリデーション
+      if (!sessionId) {
+        throw new ChatValidationError("Session ID is required");
+      }
+
+      // コンテキスト管理ポートにチャット準備指示を送信
+      try {
+        await this.contextManagementPort.prepareChatSession(sessionId);
+      } catch (error) {
+        throw new AIModuleCommunicationError("Failed to prepare chat session", { cause: error });
+      }
+    } catch (error) {
+      throwIfCustomError(error);
+      throw new Error("Failed to prepare chat session", { cause: error });
+    }
+  }
+
+  async checkChatPreparationStatus(sessionId: string): Promise<boolean> {
+    try {
+      // 入力値のバリデーション
+      if (!sessionId) {
+        throw new ChatValidationError("Session ID is required");
+      }
+
+      // コンテキスト管理ポートにチャット準備状況確認リクエストを送信
+      try {
+        return await this.contextManagementPort.checkChatPreparationStatus(sessionId);
+      } catch (error) {
+        throw new AIModuleCommunicationError("Failed to check chat preparation status", { cause: error });
+      }
+    } catch (error) {
+      throwIfCustomError(error);
+      throw new Error("Failed to check chat preparation status", { cause: error });
     }
   }
 }

@@ -2,6 +2,7 @@ import { type DIContainer, defineDependency, defineProvider, createLogger } from
 import { drizzlePgTransactionManager } from "@core/shared/transaction/drizzle-pg";
 
 import { DrizzleUserRepository } from "./infra/drizzle-pg/user-repository";
+import { UserAuthServiceImpl } from "./infra/auth-service";
 
 import { type UserUseCase, UserUseCaseImpl } from "./usecase";
 
@@ -31,6 +32,7 @@ export const userUseCaseProvider = {
       return new UserUseCaseImpl(
         drizzlePgTransactionManager,
         new DrizzleUserRepository(drizzlePgTransactionManager.txAdapter),
+        new UserAuthServiceImpl(),
       );
     },
   }),

@@ -10,15 +10,17 @@
   "dependencies": {
     "@aws-sdk/client-batch": "^3.825.0",
     "@aws-sdk/client-s3": "^3.825.0",
-    "@types/pdfkit": "^0.14.0",
+    "argon2": "^0.43.0",
     "drizzle-orm": "^0.43.1",
     "file-type": "^21.0.0",
+    "lru-cache": "^11.1.0",
     "pdfjs-dist": "^5.3.31",
     "pg": "^8.16.0",
     "pino": "^9.7.0",
     "zod": "^3.25.28"
   },
   "devDependencies": {
-    "pdfkit": "^0.17.1"
+    "pdfkit": "^0.17.1",
+    "@types/pdfkit": "^0.14.0"
   }
 }

@@ -20,4 +20,19 @@ export interface ContextManagementPort {
    * 対話セッションで選択可能なページ一覧を取得
    */
   getSelectablePages: (userId: string, sessionId: string, documentId: string) => Promise<SelectablePageInfo[]>;
+
+  /**
+   * チャット概要を取得
+   */
+  getChatSummary: (sessionId: string) => Promise<string>;
+
+  /**
+   * チャット準備を指示
+   */
+  prepareChatSession: (sessionId: string) => Promise<void>;
+
+  /**
+   * チャット準備状況を確認
+   */
+  checkChatPreparationStatus: (sessionId: string) => Promise<boolean>;
 }
