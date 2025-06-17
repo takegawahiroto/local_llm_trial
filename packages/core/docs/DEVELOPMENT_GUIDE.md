@@ -96,14 +96,12 @@ export const UserModel = {
 };
 ```
 
-**リポジトリはドメイン層のインターフェースとして定義。トランザクション操作が考えられるものは第一引数にTransactionHandleを受け取る**
+**リポジトリはドメイン層のインターフェースとして定義。トランザクションコンテキストの取得はリポジトリ内部で行うため、引数には含めない**
 ```typescript
-import { Tx } from "../../shared"; // TransactionHandleのalias
-
 export interface UserRepository {
-  listUsers: (tx: Tx) => Promise<UserId[]>;
-  getUserById: (tx: Tx, userId: UserId) => Promise<UserModel | null>;
-  saveUser: (tx: Tx, user: UserModel) => Promise<void>;
+  listUsers: () => Promise<UserId[]>;
+  getUserById: (userId: UserId) => Promise<UserModel | null>;
+  saveUser: (user: UserModel) => Promise<void>;
 }
 ```
 
@@ -123,15 +121,13 @@ export interface UserUseCase {
 }
 ```
 
-**ユースケースの実装でトランザクションやトランザクションが必要なリポジトリを扱う場合、TransactionManagerを受け取る**
+**トランザクション管理をアプリケーション最上位層及びインフラ層に移譲し、ユースケースでは行わない**
 ```typescript
 import type { UserRepository } from "../domain/repository";
 import type { UserDomainError } from "../domain/error";
-import type { TransactionManager } from "../../shared";
 
 export class UserUseCaseImpl implements UserUseCase {
   constructor(
-    private readonly transactionManager: TransactionManager,
     private readonly userRepository: UserRepository,
   ) {}
 
@@ -140,18 +136,16 @@ export class UserUseCaseImpl implements UserUseCase {
   async createUser(userData: UserModelInput): Promise<UserModel> {
     const user = UserModel.fromObject(userData);
     try {
-      return this.transactionManager.executeInTx(async (tx) => {
-        const existingUser = await this.userRepository.getUserById(tx, user.id);
-        if (existingUser) {
-          throw new UserUseCaseError(
-            "User already exists", 
-            UserUseCaseError.codes.UserAlreadyExists
-          );
-        }
-        await this.userRepository.saveUser(tx, user);
-        // ロールバックする場合はthrowが必要
-        return user;
-      });
+      // ユースケースではトランザクション管理を行わず、直接リポジトリを呼び出し
+      const existingUser = await this.userRepository.getUserById(user.id);
+      if (existingUser) {
+        throw new UserUseCaseError(
+          "User already exists", 
+          UserUseCaseError.codes.UserAlreadyExists
+        );
+      }
+      await this.userRepository.saveUser(user);
+      return user;
     } catch(e) {
       // 個別にハンドリングすべきエラーがあれば、個別に処理
       if (e instanceof UserValidationError) {
@@ -168,18 +162,21 @@ export class UserUseCaseImpl implements UserUseCase {
 ## インフラ層
 ### 役割・責務
 - ドメイン層/ユースケース層で定義されたインターフェース(Port)の具体的な実装を提供する
-- TransactionHandle(Tx)を具体実装のトランザクションオブジェクトに変換するため、TransactionAdapterを受け取る必要がある
+- 既存のトランザクションコンテキストを内部で取得し、データベース操作を実行する
 
 **リポジトリ実装例**
 ```typescript
-import type { Tx, TransactionAdapter, DrizzlePgTransaction } from "../../../shared";
+import type { TransactionManagerAsyncLocalStorage, DrizzlePgTransaction } from "../../../shared";
 
 export class DrizzleUserRepository implements UserRepository {
-  constructor(private readonly txAdapter: TransactionAdapter<DrizzlePgTransaction>) {}
+  constructor(
+    private readonly transactionManager: TransactionManagerAsyncLocalStorage<DrizzlePgTransaction>
+  ) {}
 
-  async listUsers(tx: Tx): Promise<UserId[]> {
+  async listUsers(): Promise<UserId[]> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      // リポジトリ内部で現在のトランザクションコンテキストを取得
+      const transaction = this.transactionManager.getCurrentTx();
       return transaction
         ...;
     } catch (error) {
@@ -190,6 +187,35 @@ export class DrizzleUserRepository implements UserRepository {
   ...
 }
 ```
+
+### トランザクション管理のアーキテクチャ
+
+このプロジェクトでは、**トランザクション管理をアプリケーション最上位層及びインフラ層に移譲し、リポジトリが自律的にトランザクションコンテキストを取得**するアーキテクチャを採用しています。
+
+#### 設計原則
+- **ユースケース層**: 純粋なビジネスロジックに集中し、トランザクション管理は行わない
+- **リポジトリ層**: 現在のトランザクションコンテキストを自律的に取得してデータアクセスを実行
+- **アプリケーション最上位層**: ビジネスプロセス全体のトランザクション境界を設定（executeInTx呼び出し）
+
+#### トランザクション境界の設定
+```typescript
+// アプリケーション最上位層（APIコントローラーなど）
+async function createUserHandler(req: Request, res: Response) {
+  const txManager = await container.resolve(drizzlePgTransactionManager.token);
+  
+  // ビジネスプロセス全体をトランザクションで囲む
+  await txManager.executeInTx(async () => {
+    const userUseCase = await container.resolve(userUseCaseProvider.token);
+    const result = await userUseCase.createUser(req.body);
+    res.json(result);
+  });
+}
+```
+
+#### 利点
+- **テスト容易性**: ユースケースのテストでリポジトリをモック化するだけで済む
+- **関心の分離**: ビジネスロジックと技術的詳細が明確に分離される  
+- **コードの簡潔性**: ユースケース層からトランザクション管理コードが除去される
 
 ## エラーハンドリングガイドライン
 
@@ -264,12 +290,10 @@ export const plugin = defineDependency<Plugin>("User.Plugin");
 // 依存の提供元を宣言: 命名は`xxxProvider`
 const usecaseToken = defineDependency<UserUseCase>("User.UseCase");
 export const userUseCaseProvider = defineProvider(usecaseToken, {
-  dependencies: { transactionManager, plugin },
-  factory: ({ transactionManager, plugin }) => {
-    return new UserUseCaseImpl(
-      transactionManager,
-      new DrizzlePgUserRepository(transactionManager.txAdapter),
-    );
+  dependencies: { drizzlePgTransactionManager, plugin },
+  factory: ({ drizzlePgTransactionManager, plugin }) => {
+    const userRepo = new DrizzlePgUserRepository(drizzlePgTransactionManager);
+    return new UserUseCaseImpl(userRepo);
   },
 });
 
@@ -313,6 +337,7 @@ const userUseCase = await container.resolve(userUseCaseProvider);
 ### テスト対象
 - 各コンテキストのユースケース層の公開インターフェース
   - ユースケースでのテストで極力モックを使用せずに、Dockerやシミュレーターを使用することで実際のデータベースや外部サービスとの統合をテストする
+  - **重要**: リポジトリ層でトランザクション管理を行うため、テスト実行時はアプリケーション最上位層でトランザクション境界を設定する必要がある
 - 複雑なロジックを持つドメイン層のモデル/関数
 - 複雑な操作を行うインフラ層のリポジトリ
 
@@ -329,8 +354,14 @@ const userUseCase = await container.resolve(userUseCaseProvider);
 ```typescript
 describe("<コンテキスト名>.<Domain/UseCase/Infra>", () => {
   describe("<対象の実装クラス/モデル/ユースケース名>", () => {
-    test("具体的な動作の説明", () => {
-      // テスト実装
+    test("具体的な動作の説明", async () => {
+      // データベースアクセスを含むテストの場合、トランザクション境界を設定
+      const txManager = await container.resolve(drizzlePgTransactionManager.token);
+      await txManager.executeInTx(async () => {
+        // テスト実装
+        const result = await useCase.someMethod();
+        expect(result).toBe(expected);
+      });
     });
   });
 });

@@ -29,11 +29,10 @@ export const userUseCaseProvider = {
       drizzlePgTransactionManager: drizzlePgTransactionManager.token,
     },
     factory: ({ drizzlePgTransactionManager }) => {
-      return new UserUseCaseImpl(
-        drizzlePgTransactionManager,
-        new DrizzleUserRepository(drizzlePgTransactionManager.txAdapter),
-        new UserAuthServiceImpl(),
-      );
+      const userRepo = new DrizzleUserRepository(drizzlePgTransactionManager);
+      const authService = new UserAuthServiceImpl();
+
+      return new UserUseCaseImpl(userRepo, authService);
     },
   }),
 };

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 
-import type { TransactionAdapter, Tx } from "@core/shared";
 import type { DrizzlePgTransaction } from "@core/shared/transaction/drizzle-pg";
+import type { TransactionManager } from "@core/shared";
 import { UserId, UserModel } from "../../domain/model";
 import type { UserRepository } from "../../domain/repository";
 import type { UserAuthInfo } from "../../usecase";
@@ -11,11 +11,11 @@ import { users, userCredentials } from "./schema";
  * Drizzle implementation of UserRepository
  */
 export class DrizzleUserRepository implements UserRepository {
-  constructor(private readonly txAdapter: TransactionAdapter<DrizzlePgTransaction>) {}
+  constructor(private readonly transactionManager: TransactionManager<DrizzlePgTransaction>) {}
 
-  async listUsers(tx: Tx): Promise<UserId[]> {
+  async listUsers(): Promise<UserId[]> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       const result = await transaction.select({ id: users.id }).from(users);
 
@@ -31,9 +31,9 @@ export class DrizzleUserRepository implements UserRepository {
     }
   }
 
-  async getUserById(tx: Tx, userId: UserId): Promise<UserModel | null> {
+  async getUserById(userId: UserId): Promise<UserModel | null> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       const result = await transaction
         .select()
@@ -59,10 +59,10 @@ export class DrizzleUserRepository implements UserRepository {
     }
   }
 
-  async saveUser(tx: Tx, user: UserModel): Promise<void> {
+  async saveUser(user: UserModel): Promise<void> {
     try {
       const now = new Date();
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       await transaction
         .insert(users)
@@ -88,18 +88,18 @@ export class DrizzleUserRepository implements UserRepository {
     }
   }
 
-  async deleteUser(tx: Tx, userId: UserId): Promise<void> {
+  async deleteUser(userId: UserId): Promise<void> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
       await transaction.delete(users).where(eq(users.id, userId as string));
     } catch (error) {
       throw new Error("Failed to delete user", { cause: error });
     }
   }
 
-  async getUserAuthInfoByUsername(tx: Tx, username: string): Promise<UserAuthInfo | null> {
+  async getUserAuthInfoByUsername(username: string): Promise<UserAuthInfo | null> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       const result = await transaction
         .select({

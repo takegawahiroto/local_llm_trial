@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { DIContainer } from "@core/shared";
-import { createTempDir, createTestFile, setupPgLiteDb } from "@core/test-shared";
+import { createTempDir, createTestFile, setupPgLiteDb, runInTransaction } from "@core/test-shared";
 
 import { registerUserContext, type UserUseCase, userUseCaseProvider } from "@core/user";
 
@@ -20,10 +20,11 @@ describe("Document.UploadUseCase", () => {
   let userUseCaseInstance: UserUseCase;
   let documentUploadUseCaseInstance: DocumentUploadUseCase;
   let documentManagementUseCaseInstance: DocumentManagementUseCase;
+  let container: DIContainer;
   let testFilePath: string;
 
   beforeEach(async () => {
-    const container = new DIContainer();
+    container = new DIContainer();
 
     await setupPgLiteDb(container);
     const tempDir = createTempDir();
@@ -47,6 +48,7 @@ describe("Document.UploadUseCase", () => {
 
   describe("DocumentUploadUseCase", () => {
     test("uploadDocument でドキュメントをアップロードできる", async () => {
+      await runInTransaction(container, async () => {
       // ユーザーを作成
       const userId = await userUseCaseInstance.createUser({
         name: "田中太郎",
@@ -63,9 +65,11 @@ describe("Document.UploadUseCase", () => {
 
       expect(documentId).toBeDefined();
       expect(typeof documentId).toBe("string");
+      });
     });
 
     test("updateAnalysisResult で解析結果を更新できる", async () => {
+      await runInTransaction(container, async () => {
       // 準備
       const userId = await userUseCaseInstance.createUser({
         name: "解析テストユーザー",
@@ -103,9 +107,11 @@ describe("Document.UploadUseCase", () => {
         expect(updatedDocument?.analysisResult.outputPath).toBe("/storage/analysis/doc123/");
       }
       // analyzedAtフィールドは削除済み（DBレベルのupdated_atを使用）
+      });
     });
 
     test("updateAnalysisResult で解析失敗を記録できる", async () => {
+      await runInTransaction(container, async () => {
       // 準備
       const userId = await userUseCaseInstance.createUser({
         name: "エラーテストユーザー",
@@ -135,9 +141,11 @@ describe("Document.UploadUseCase", () => {
         expect(updatedDocument?.analysisResult.retryCount).toBe(1);
       }
       // analyzedAtフィールドは削除済み（DBレベルのupdated_atを使用）
+      });
     });
 
     test("ファイルサイズ制限を超過するとエラーになる", async () => {
+      await runInTransaction(container, async () => {
       // 準備
       const userId = await userUseCaseInstance.createUser({
         name: "サイズテストユーザー",
@@ -156,9 +164,11 @@ describe("Document.UploadUseCase", () => {
       await expect(documentUploadUseCaseInstance.uploadDocument(oversizedInput)).rejects.toThrow(
         "File size",
       );
+      });
     });
 
     test("サポートされていないファイル形式だとエラーになる", async () => {
+      await runInTransaction(container, async () => {
       // 準備
       const userId = await userUseCaseInstance.createUser({
         name: "形式テストユーザー",
@@ -176,9 +186,11 @@ describe("Document.UploadUseCase", () => {
       await expect(documentUploadUseCaseInstance.uploadDocument(unsupportedInput)).rejects.toThrow(
         "Unsupported file type",
       );
+      });
     });
 
     test("存在しないファイルパスでアップロードするとエラーになる", async () => {
+      await runInTransaction(container, async () => {
       // ユーザーを作成
       const userId = await userUseCaseInstance.createUser({
         name: "エラーテストユーザー",
@@ -191,6 +203,7 @@ describe("Document.UploadUseCase", () => {
       };
 
       await expect(documentUploadUseCaseInstance.uploadDocument(input)).rejects.toThrow();
+      });
     });
   });
 });

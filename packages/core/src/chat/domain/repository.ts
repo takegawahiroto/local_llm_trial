@@ -1,4 +1,3 @@
-import type { Tx } from "@core/shared";
 import type { UserId } from "@core/user/domain/model";
 import type { DocumentId } from "@core/document/domain/document-model";
 import type { ChatSessionId, ChatSessionModel, ChatSessionSummary } from "./chat-session-model";
@@ -11,18 +10,17 @@ export interface ChatSessionRepository {
   /**
    * 対話セッションを保存（作成または更新）
    */
-  save: (tx: Tx, session: ChatSessionModel) => Promise<void>;
+  save: (session: ChatSessionModel) => Promise<void>;
 
   /**
    * 指定されたIDの対話セッションを取得
    */
-  findById: (tx: Tx, sessionId: ChatSessionId) => Promise<ChatSessionModel | null>;
+  findById: (sessionId: ChatSessionId) => Promise<ChatSessionModel | null>;
 
   /**
    * 指定されたユーザーIDとドキュメントIDの対話セッション一覧を取得
    */
   findByUserIdAndDocumentId: (
-    tx: Tx,
     userId: UserId,
     documentId: DocumentId,
   ) => Promise<ChatSessionModel[]>;
@@ -30,12 +28,12 @@ export interface ChatSessionRepository {
   /**
    * 指定されたユーザーIDの対話セッション概要一覧を取得
    */
-  findSummariesByUserId: (tx: Tx, userId?: UserId) => Promise<ChatSessionSummary[]>;
+  findSummariesByUserId: (userId?: UserId) => Promise<ChatSessionSummary[]>;
 
   /**
    * 指定されたIDの対話セッションを削除
    */
-  delete: (tx: Tx, sessionId: ChatSessionId) => Promise<void>;
+  delete: (sessionId: ChatSessionId) => Promise<void>;
 }
 
 /**
@@ -45,20 +43,20 @@ export interface ChatMessageRepository {
   /**
    * 対話メッセージを保存（作成のみ）
    */
-  save: (tx: Tx, message: ChatMessageModel) => Promise<void>;
+  save: (message: ChatMessageModel) => Promise<void>;
 
   /**
    * 指定されたIDの対話メッセージを取得
    */
-  findById: (tx: Tx, messageId: ChatMessageId) => Promise<ChatMessageModel | null>;
+  findById: (messageId: ChatMessageId) => Promise<ChatMessageModel | null>;
 
   /**
    * 指定されたセッションIDの対話メッセージ一覧を取得
    */
-  findBySessionId: (tx: Tx, sessionId: ChatSessionId) => Promise<ChatMessageModel[]>;
+  findBySessionId: (sessionId: ChatSessionId) => Promise<ChatMessageModel[]>;
 
   /**
    * 指定されたセッションIDの対話メッセージを全て削除（cascade削除用）
    */
-  deleteBySessionId: (tx: Tx, sessionId: ChatSessionId) => Promise<void>;
+  deleteBySessionId: (sessionId: ChatSessionId) => Promise<void>;
 }

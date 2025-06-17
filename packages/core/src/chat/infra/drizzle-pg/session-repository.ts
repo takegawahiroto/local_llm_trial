@@ -1,8 +1,8 @@
 import { eq, and } from "drizzle-orm";
 import type { InferSelectModel } from "drizzle-orm";
 
-import type { TransactionAdapter, Tx } from "@core/shared";
 import type { DrizzlePgTransaction } from "@core/shared/transaction/drizzle-pg";
+import type { TransactionManager } from "@core/shared";
 
 import { UserId } from "@core/user";
 import { DocumentId } from "@core/document";
@@ -21,11 +21,11 @@ type ChatSessionRow = InferSelectModel<typeof chatSessions>;
  * Drizzle implementation of ChatSessionRepository
  */
 export class DrizzleChatSessionRepository implements ChatSessionRepository {
-  constructor(private readonly txAdapter: TransactionAdapter<DrizzlePgTransaction>) {}
+  constructor(private readonly transactionManager: TransactionManager<DrizzlePgTransaction>) {}
 
-  async save(tx: Tx, session: ChatSessionModel): Promise<void> {
+  async save(session: ChatSessionModel): Promise<void> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       await transaction
         .insert(chatSessions)
@@ -49,9 +49,9 @@ export class DrizzleChatSessionRepository implements ChatSessionRepository {
     }
   }
 
-  async findById(tx: Tx, sessionId: ChatSessionId): Promise<ChatSessionModel | null> {
+  async findById(sessionId: ChatSessionId): Promise<ChatSessionModel | null> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       const result = await transaction
         .select()
@@ -71,12 +71,11 @@ export class DrizzleChatSessionRepository implements ChatSessionRepository {
   }
 
   async findByUserIdAndDocumentId(
-    tx: Tx,
     userId: UserId,
     documentId: DocumentId,
   ): Promise<ChatSessionModel[]> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       const results = await transaction
         .select()
@@ -96,9 +95,9 @@ export class DrizzleChatSessionRepository implements ChatSessionRepository {
     }
   }
 
-  async findSummariesByUserId(tx: Tx, userId?: UserId): Promise<ChatSessionSummary[]> {
+  async findSummariesByUserId(userId?: UserId): Promise<ChatSessionSummary[]> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       const results = await (() => {
         if (userId) {
@@ -133,9 +132,9 @@ export class DrizzleChatSessionRepository implements ChatSessionRepository {
     }
   }
 
-  async delete(tx: Tx, sessionId: ChatSessionId): Promise<void> {
+  async delete(sessionId: ChatSessionId): Promise<void> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
       await transaction.delete(chatSessions).where(eq(chatSessions.id, sessionId as string));
     } catch (error) {
       throw new Error("Failed to delete chat session", { cause: error });

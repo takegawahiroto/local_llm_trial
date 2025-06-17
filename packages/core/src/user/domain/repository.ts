@@ -1,4 +1,3 @@
-import type { Tx } from "@core/shared";
 import type { UserId, UserModel } from "./model";
 import type { UserAuthInfo } from "../usecase";
 
@@ -11,7 +10,7 @@ export interface UserRepository {
    *
    * @returns ユーザーIDの配列
    */
-  listUsers: (tx: Tx) => Promise<UserId[]>;
+  listUsers: () => Promise<UserId[]>;
 
   /**
    * 指定されたIDのユーザーを取得
@@ -23,7 +22,7 @@ export interface UserRepository {
    * @returns UserModelまたはnull
    *
    */
-  getUserById: (tx: Tx, userId: UserId) => Promise<UserModel | null>;
+  getUserById: (userId: UserId) => Promise<UserModel | null>;
 
   /**
    * ユーザーを保存（作成または更新）
@@ -35,7 +34,7 @@ export interface UserRepository {
    * @returns 保存されたUserModel
    *
    */
-  saveUser: (tx: Tx, user: UserModel) => Promise<void>;
+  saveUser: (user: UserModel) => Promise<void>;
 
   /**
    * 指定されたIDのユーザーを削除
@@ -47,7 +46,7 @@ export interface UserRepository {
    * @returns 削除成功時はvoid
    *
    */
-  deleteUser: (tx: Tx, userId: UserId) => Promise<void>;
+  deleteUser: (userId: UserId) => Promise<void>;
 
   /**
    * ユーザー名で認証情報を取得
@@ -55,5 +54,5 @@ export interface UserRepository {
    * @param username - ユーザー名
    * @returns 認証情報またはnull
    */
-  getUserAuthInfoByUsername: (tx: Tx, username: string) => Promise<UserAuthInfo | null>;
+  getUserAuthInfoByUsername: (username: string) => Promise<UserAuthInfo | null>;
 }

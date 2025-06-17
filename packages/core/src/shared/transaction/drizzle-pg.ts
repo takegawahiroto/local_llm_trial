@@ -1,7 +1,7 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
 import { type DIContainer, defineDependency, defineProvider } from "../di";
-import { TransactionManagerAsyncLocalStorage } from "./types";
+import { type TransactionManager, AsyncLocalStorageTransactionManager } from "./types";
 
 export type DrizzlePgDatabase = PgliteDatabase | NodePgDatabase;
 export type DrizzlePgTransaction = Parameters<Parameters<DrizzlePgDatabase["transaction"]>[0]>[0];
@@ -9,15 +9,13 @@ export type DrizzlePgTransaction = Parameters<Parameters<DrizzlePgDatabase["tran
 export const drizzlePgDatabase = defineDependency<DrizzlePgDatabase>("Shared.DrizzleDatabase");
 
 export const drizzlePgTransactionManager = defineProvider(
-  defineDependency<TransactionManagerAsyncLocalStorage<DrizzlePgTransaction>>(
-    "Shared.DrizzleTransactionManager",
-  ),
+  defineDependency<TransactionManager<DrizzlePgTransaction>>("Shared.DrizzleTransactionManager"),
   {
     dependencies: {
       drizzlePgDatabase,
     },
     factory: ({ drizzlePgDatabase }) => {
-      return new TransactionManagerAsyncLocalStorage<DrizzlePgTransaction>(drizzlePgDatabase);
+      return new AsyncLocalStorageTransactionManager<DrizzlePgTransaction>(drizzlePgDatabase);
     },
   },
 );

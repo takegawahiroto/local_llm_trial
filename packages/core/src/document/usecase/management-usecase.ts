@@ -1,4 +1,4 @@
-import { throwIfCustomError, type TransactionManager } from "@core/shared";
+import { throwIfCustomError } from "@core/shared";
 import type { UserId } from "@core/user/domain/model";
 import type { DocumentId, DocumentModel } from "../domain/document-model";
 import type { DocumentRepository } from "../domain/repository";
@@ -33,29 +33,25 @@ export interface DocumentManagementUseCase {
  * ドキュメント管理ユースケース実装クラス
  */
 export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase {
-  private readonly transactionManager: TransactionManager;
   private readonly documentRepo: DocumentRepository;
 
-  constructor(transactionManager: TransactionManager, documentRepo: DocumentRepository) {
-    this.transactionManager = transactionManager;
+  constructor(documentRepo: DocumentRepository) {
     this.documentRepo = documentRepo;
   }
 
   async getDocumentById(documentId: DocumentId, requestUserId: UserId): Promise<DocumentDetail | null> {
     try {
-      const document = await this.transactionManager.executeInTx(async (tx) => {
-        const doc = await this.documentRepo.findById(tx, documentId);
-        if (!doc) {
-          return null;
-        }
-        
-        // 所有者権限チェック
-        if (doc.ownerId !== requestUserId) {
-          throw new DocumentAccessDeniedError(`Access denied for document: ${documentId}`);
-        }
-        
-        return doc;
-      });
+      const doc = await this.documentRepo.findById(documentId);
+      if (!doc) {
+        return null;
+      }
+      
+      // 所有者権限チェック
+      if (doc.ownerId !== requestUserId) {
+        throw new DocumentAccessDeniedError(`Access denied for document: ${documentId}`);
+      }
+      
+      const document = doc;
       return document;
     } catch (error) {
       throwIfCustomError(error);
@@ -65,9 +61,7 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
 
   async listDocumentsByOwner(ownerId: UserId): Promise<DocumentDetail[]> {
     try {
-      const documents = await this.transactionManager.executeInTx(async (tx) => {
-        return await this.documentRepo.findByOwnerId(tx, ownerId);
-      });
+      const documents = await this.documentRepo.findByOwnerId(ownerId);
       return documents.map((document) => {
         const { analysisResult, ...summary } = document;
         return summary;
@@ -80,19 +74,17 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
 
   async deleteDocumentById(documentId: DocumentId, requestUserId: UserId): Promise<void> {
     try {
-      await this.transactionManager.executeInTx(async (tx) => {
-        const existingDocument = await this.documentRepo.findById(tx, documentId);
-        if (!existingDocument) {
-          throw new DocumentNotFoundError(`Document not found: ${documentId}`);
-        }
+      const existingDocument = await this.documentRepo.findById(documentId);
+      if (!existingDocument) {
+        throw new DocumentNotFoundError(`Document not found: ${documentId}`);
+      }
 
-        // 所有者権限チェック
-        if (existingDocument.ownerId !== requestUserId) {
-          throw new DocumentAccessDeniedError(`Access denied for document: ${documentId}`);
-        }
+      // 所有者権限チェック
+      if (existingDocument.ownerId !== requestUserId) {
+        throw new DocumentAccessDeniedError(`Access denied for document: ${documentId}`);
+      }
 
-        await this.documentRepo.delete(tx, documentId);
-      });
+      await this.documentRepo.delete(documentId);
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to delete document", { cause: error });

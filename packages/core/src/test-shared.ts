@@ -14,7 +14,7 @@ const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
 
 import type { DIContainer } from "./shared";
 import * as schema from "./schemas";
-import { registerDrizzlePgTransactionManager } from "./shared/transaction/drizzle-pg";
+import { registerDrizzlePgTransactionManager, drizzlePgTransactionManager } from "./shared/transaction/drizzle-pg";
 
 /**
  * テスト用のPgLiteデータベースを初期化し、テーブルを作成
@@ -48,6 +48,21 @@ export const createTempDir = () => {
   });
   return tempDir;
 };
+
+/**
+ * テスト内でトランザクション境界を設定してテストを実行するヘルパー関数
+ * リファクタリング後はアプリケーション層でトランザクション境界を設定する必要があるため
+ */
+export const runInTransaction = async <T>(
+  container: DIContainer,
+  testFn: () => Promise<T>
+): Promise<T> => {
+  const txManager = await container.resolve(drizzlePgTransactionManager.token);
+  return txManager.executeInTx(async () => {
+    return await testFn();
+  });
+};
+
 /**
  * テスト用のファイル作成
  *

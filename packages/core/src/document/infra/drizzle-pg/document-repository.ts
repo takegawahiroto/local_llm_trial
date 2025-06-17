@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import type { InferSelectModel } from "drizzle-orm";
 
-import type { TransactionAdapter, Tx } from "@core/shared";
 import type { DrizzlePgTransaction } from "@core/shared/transaction/drizzle-pg";
-import { UserId } from "@core/user/domain/model";
+import type { TransactionManager } from "@core/shared";
+import { UserId } from "@core/user";
 import {
   type DocumentAnalysisResult,
   type DocumentId,
@@ -18,11 +18,11 @@ type DocumentRow = InferSelectModel<typeof documents>;
  * Drizzle implementation of DocumentRepository
  */
 export class DrizzleDocumentRepository implements DocumentRepository {
-  constructor(private readonly txAdapter: TransactionAdapter<DrizzlePgTransaction>) {}
+  constructor(private readonly transactionManager: TransactionManager<DrizzlePgTransaction>) {}
 
-  async save(tx: Tx, document: DocumentModel): Promise<void> {
+  async save(document: DocumentModel): Promise<void> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       await transaction
         .insert(documents)
@@ -48,9 +48,9 @@ export class DrizzleDocumentRepository implements DocumentRepository {
     }
   }
 
-  async findById(tx: Tx, documentId: DocumentId): Promise<DocumentModel | null> {
+  async findById(documentId: DocumentId): Promise<DocumentModel | null> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       const result = await transaction
         .select()
@@ -69,9 +69,9 @@ export class DrizzleDocumentRepository implements DocumentRepository {
     }
   }
 
-  async findByOwnerId(tx: Tx, ownerId: UserId): Promise<DocumentModel[]> {
+  async findByOwnerId(ownerId: UserId): Promise<DocumentModel[]> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
 
       const results = await transaction
         .select()
@@ -85,9 +85,9 @@ export class DrizzleDocumentRepository implements DocumentRepository {
     }
   }
 
-  async delete(tx: Tx, documentId: DocumentId): Promise<void> {
+  async delete(documentId: DocumentId): Promise<void> {
     try {
-      const transaction = this.txAdapter.toNative(tx);
+      const transaction = this.transactionManager.getCurrentTx();
       await transaction.delete(documents).where(eq(documents.id, documentId as string));
     } catch (error) {
       throw new Error("Failed to delete document", { cause: error });

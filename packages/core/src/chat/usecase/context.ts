@@ -1,4 +1,4 @@
-import { throwIfCustomError, type TransactionManager } from "@core/shared";
+import { throwIfCustomError } from "@core/shared";
 import { UserId } from "@core/user";
 import { DocumentId } from "@core/document";
 import { ChatSessionId as ChatSessionIdFactory } from "../domain/chat-session-model";
@@ -63,7 +63,6 @@ export interface ChatContextUseCase {
  */
 export class ChatContextUseCaseImpl implements ChatContextUseCase {
   constructor(
-    private readonly transactionManager: TransactionManager,
     private readonly chatSessionRepo: ChatSessionRepository,
     private readonly contextManagementPort: ContextManagementPort,
   ) {}
@@ -79,34 +78,32 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
         throw new ChatValidationError("Page number must be a positive integer");
       }
 
-      await this.transactionManager.executeInTx(async (tx) => {
-        const sessionIdObj = ChatSessionIdFactory.fromString(input.sessionId);
-        const userIdObj = UserId.fromString(input.userId);
+      const sessionIdObj = ChatSessionIdFactory.fromString(input.sessionId);
+      const userIdObj = UserId.fromString(input.userId);
 
-        // 対話セッションの存在確認と権限チェック
-        const session = await this.chatSessionRepo.findById(tx, sessionIdObj);
-        if (!session) {
-          throw new ChatSessionNotFoundError(`Chat session not found: ${input.sessionId}`);
-        }
+      // 対話セッションの存在確認と権限チェック
+      const session = await this.chatSessionRepo.findById(sessionIdObj);
+      if (!session) {
+        throw new ChatSessionNotFoundError(`Chat session not found: ${input.sessionId}`);
+      }
 
-        if (session.userId !== (userIdObj as string)) {
-          throw new ChatSessionPermissionDeniedError(
-            `Permission denied for chat session: ${input.sessionId}`,
-          );
-        }
+      if (session.userId !== (userIdObj as string)) {
+        throw new ChatSessionPermissionDeniedError(
+          `Permission denied for chat session: ${input.sessionId}`,
+        );
+      }
 
-        // コンテキスト管理ポートにページ選択リクエストを送信
-        try {
-          await this.contextManagementPort.selectPages(
-            input.userId,
-            input.sessionId,
-            session.documentId,
-            [input.pageNumber],
-          );
-        } catch (error) {
-          throw new AIModuleCommunicationError("Failed to select page", { cause: error });
-        }
-      });
+      // コンテキスト管理ポートにページ選択リクエストを送信
+      try {
+        await this.contextManagementPort.selectPages(
+          input.userId,
+          input.sessionId,
+          session.documentId,
+          [input.pageNumber],
+        );
+      } catch (error) {
+        throw new AIModuleCommunicationError("Failed to select page", { cause: error });
+      }
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to select page", { cause: error });
@@ -120,31 +117,30 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
         throw new ChatValidationError("Session ID, Document ID, and User ID are required");
       }
 
-      const selectablePages = await this.transactionManager.executeInTx(async (tx) => {
-        const sessionIdObj = ChatSessionIdFactory.fromString(input.sessionId);
+      const sessionIdObj = ChatSessionIdFactory.fromString(input.sessionId);
 
-        // 対話セッションの存在確認
-        const session = await this.chatSessionRepo.findById(tx, sessionIdObj);
-        if (!session) {
-          throw new ChatSessionNotFoundError(`Chat session not found: ${input.sessionId}`);
-        }
+      // 対話セッションの存在確認
+      const session = await this.chatSessionRepo.findById(sessionIdObj);
+      if (!session) {
+        throw new ChatSessionNotFoundError(`Chat session not found: ${input.sessionId}`);
+      }
 
-        // 削除されたセッションの情報は取得不可
-        if (session.deleted) {
-          throw new ChatSessionNotFoundError("Cannot get selectable pages from deleted session");
-        }
+      // 削除されたセッションの情報は取得不可
+      if (session.deleted) {
+        throw new ChatSessionNotFoundError("Cannot get selectable pages from deleted session");
+      }
 
-        // コンテキスト管理ポートに選択可能ページ一覧取得リクエストを送信
-        try {
-          return await this.contextManagementPort.getSelectablePages(
-            input.userId,
-            input.sessionId,
-            session.documentId,
-          );
-        } catch (error) {
-          throw new AIModuleCommunicationError("Failed to get selectable pages", { cause: error });
-        }
-      });
+      // コンテキスト管理ポートに選択可能ページ一覧取得リクエストを送信
+      let selectablePages: SelectablePageInfo[];
+      try {
+        selectablePages = await this.contextManagementPort.getSelectablePages(
+          input.userId,
+          input.sessionId,
+          session.documentId,
+        );
+      } catch (error) {
+        throw new AIModuleCommunicationError("Failed to get selectable pages", { cause: error });
+      }
 
       return selectablePages;
     } catch (error) {

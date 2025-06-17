@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { DIContainer } from "@core/shared";
-import { createTempDir, createTestFile, setupPgLiteDb } from "@core/test-shared";
+import { createTempDir, createTestFile, setupPgLiteDb, runInTransaction } from "@core/test-shared";
 import { registerUserContext, userUseCaseProvider, type UserUseCase } from "@core/user";
 import {
   registerDocumentContext,
@@ -107,11 +107,12 @@ describe("Chat.ContextUseCase", () => {
   let documentUploadUseCase: DocumentUploadUseCase;
   let chatSessionUseCase: ChatSessionUseCase;
   let chatContextUseCase: ChatContextUseCase;
+  let container: DIContainer;
 
   let testFilePath: string;
 
   beforeEach(async () => {
-    const container = new DIContainer();
+    container = new DIContainer();
     mockContextManagementPort = new MockContextManagementPort();
     const tempDir = createTempDir();
     await setupPgLiteDb(container);
@@ -142,210 +143,220 @@ describe("Chat.ContextUseCase", () => {
 
   describe("ChatContextUseCase", () => {
     test("selectPage でページを選択できる", async () => {
-      // 準備
+      await runInTransaction(container, async () => {
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "ページ選択テストユーザー",
+          roles: ["expert"],
+        });
 
-      const userId = await userUseCase.createUser({
-        name: "ページ選択テストユーザー",
-        roles: ["expert"],
+        // テスト用ファイルを作成
+        const uploadInput: UploadDocumentInput = {
+          ownerId: userId,
+          tempLocalFilePath: testFilePath,
+        };
+
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+        // 対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId,
+          documentId,
+        };
+
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+
+        // ページ選択
+        const selectPageInput: SelectPageInput = {
+          userId,
+          sessionId,
+          pageNumber: 2,
+        };
+
+        await chatContextUseCase.selectPage(selectPageInput);
+
+        // モックでページが選択されたことを確認
+        expect(mockContextManagementPort.getSelectedPages()).toEqual([2]);
       });
-
-      // テスト用ファイルを作成
-
-      const uploadInput: UploadDocumentInput = {
-        ownerId: userId,
-        tempLocalFilePath: testFilePath,
-      };
-
-      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
-
-      // 対話セッション作成
-      const sessionInput: CreateChatSessionInput = {
-        userId,
-        documentId,
-      };
-
-      const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
-
-      // ページ選択
-      const selectPageInput: SelectPageInput = {
-        userId,
-        sessionId,
-        pageNumber: 2,
-      };
-
-      await chatContextUseCase.selectPage(selectPageInput);
-
-      // モックでページが選択されたことを確認
-      expect(mockContextManagementPort.getSelectedPages()).toEqual([2]);
     });
 
     test("存在しない対話セッションでページ選択するとエラーになる", async () => {
-      // 準備
-      const userId = await userUseCase.createUser({
-        name: "エラーテストユーザー",
-        roles: ["expert"],
+      await runInTransaction(container, async () => {
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "エラーテストユーザー",
+          roles: ["expert"],
+        });
+
+        // 存在しない対話セッションIDでページ選択
+        const selectPageInput: SelectPageInput = {
+          userId,
+          sessionId: "non-existent-session-id",
+          pageNumber: 1,
+        };
+
+        await expect(chatContextUseCase.selectPage(selectPageInput)).rejects.toThrow(
+          ChatSessionNotFoundError,
+        );
       });
-
-      // 存在しない対話セッションIDでページ選択
-      const selectPageInput: SelectPageInput = {
-        userId,
-        sessionId: "non-existent-session-id",
-        pageNumber: 1,
-      };
-
-      await expect(chatContextUseCase.selectPage(selectPageInput)).rejects.toThrow(
-        ChatSessionNotFoundError,
-      );
     });
 
     test("無効なページ番号でページ選択するとエラーになる", async () => {
-      // 準備
-      const userId = await userUseCase.createUser({
-        name: "バリデーションテストユーザー",
-        roles: ["expert"],
+      await runInTransaction(container, async () => {
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "バリデーションテストユーザー",
+          roles: ["expert"],
+        });
+
+        const uploadInput: UploadDocumentInput = {
+          ownerId: userId,
+          tempLocalFilePath: testFilePath,
+        };
+
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+        // 対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId,
+          documentId,
+        };
+
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+
+        // 無効なページ番号（0以下）
+        const selectPageInput: SelectPageInput = {
+          userId,
+          sessionId,
+          pageNumber: 0,
+        };
+
+        await expect(chatContextUseCase.selectPage(selectPageInput)).rejects.toThrow(
+          ChatValidationError,
+        );
       });
-
-      const uploadInput: UploadDocumentInput = {
-        ownerId: userId,
-        tempLocalFilePath: testFilePath,
-      };
-
-      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
-
-      // 対話セッション作成
-      const sessionInput: CreateChatSessionInput = {
-        userId,
-        documentId,
-      };
-
-      const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
-
-      // 無効なページ番号（0以下）
-      const selectPageInput: SelectPageInput = {
-        userId,
-        sessionId,
-        pageNumber: 0,
-      };
-
-      await expect(chatContextUseCase.selectPage(selectPageInput)).rejects.toThrow(
-        ChatValidationError,
-      );
     });
 
     test("AIモジュール通信失敗時にページ選択でエラーになる", async () => {
-      // 準備
-      const userId = await userUseCase.createUser({
-        name: "AI通信エラーテストユーザー",
-        roles: ["expert"],
+      await runInTransaction(container, async () => {
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "AI通信エラーテストユーザー",
+          roles: ["expert"],
+        });
+
+        const uploadInput: UploadDocumentInput = {
+          ownerId: userId,
+          tempLocalFilePath: testFilePath,
+        };
+
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+        // 対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId,
+          documentId,
+        };
+
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+
+        // コンテキスト管理ポートを失敗するように設定
+        mockContextManagementPort.setShouldFail(true);
+
+        const selectPageInput: SelectPageInput = {
+          userId,
+          sessionId,
+          pageNumber: 1,
+        };
+
+        await expect(chatContextUseCase.selectPage(selectPageInput)).rejects.toThrow(
+          AIModuleCommunicationError,
+        );
       });
-
-      const uploadInput: UploadDocumentInput = {
-        ownerId: userId,
-        tempLocalFilePath: testFilePath,
-      };
-
-      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
-
-      // 対話セッション作成
-      const sessionInput: CreateChatSessionInput = {
-        userId,
-        documentId,
-      };
-
-      const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
-
-      // コンテキスト管理ポートを失敗するように設定
-      mockContextManagementPort.setShouldFail(true);
-
-      const selectPageInput: SelectPageInput = {
-        userId,
-        sessionId,
-        pageNumber: 1,
-      };
-
-      await expect(chatContextUseCase.selectPage(selectPageInput)).rejects.toThrow(
-        AIModuleCommunicationError,
-      );
     });
 
     test("getSelectablePages で選択可能ページ一覧を取得できる", async () => {
-      // 準備
-      const userId = await userUseCase.createUser({
-        name: "選択可能ページ一覧テストユーザー",
-        roles: ["expert"],
-      });
+      await runInTransaction(container, async () => {
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "選択可能ページ一覧テストユーザー",
+          roles: ["expert"],
+        });
 
-      const uploadInput: UploadDocumentInput = {
-        ownerId: userId,
-        tempLocalFilePath: testFilePath,
-      };
+        const uploadInput: UploadDocumentInput = {
+          ownerId: userId,
+          tempLocalFilePath: testFilePath,
+        };
 
-      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
 
-      // 対話セッション作成
-      const sessionInput: CreateChatSessionInput = {
-        userId,
-        documentId,
-      };
+        // 対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId,
+          documentId,
+        };
 
-      const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
 
-      // 選択可能ページ一覧取得
-      const getSelectablePagesInput: GetSelectablePagesInput = {
-        userId,
-        sessionId,
-      };
+        // 選択可能ページ一覧取得
+        const getSelectablePagesInput: GetSelectablePagesInput = {
+          userId,
+          sessionId,
+        };
 
-      const selectablePages = await chatContextUseCase.getSelectablePages(getSelectablePagesInput);
+        const selectablePages = await chatContextUseCase.getSelectablePages(getSelectablePagesInput);
 
-      expect(selectablePages).toHaveLength(3);
-      expect(selectablePages[0]).toEqual({
-        pageNumber: 1,
-        pagePreview: "https://example.com/page1.jpg",
-      });
-      expect(selectablePages[1]).toEqual({
-        pageNumber: 2,
-        pagePreview: "https://example.com/page2.jpg",
-      });
-      expect(selectablePages[2]).toEqual({
-        pageNumber: 3,
-        pagePreview: "https://example.com/page3.jpg",
+        expect(selectablePages).toHaveLength(3);
+        expect(selectablePages[0]).toEqual({
+          pageNumber: 1,
+          pagePreview: "https://example.com/page1.jpg",
+        });
+        expect(selectablePages[1]).toEqual({
+          pageNumber: 2,
+          pagePreview: "https://example.com/page2.jpg",
+        });
+        expect(selectablePages[2]).toEqual({
+          pageNumber: 3,
+          pagePreview: "https://example.com/page3.jpg",
+        });
       });
     });
 
     test("AIモジュール通信失敗時に選択可能ページ一覧取得でエラーになる", async () => {
-      // 準備
-      const userId = await userUseCase.createUser({
-        name: "AI通信エラーテストユーザー",
-        roles: ["expert"],
+      await runInTransaction(container, async () => {
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "AI通信エラーテストユーザー",
+          roles: ["expert"],
+        });
+
+        const uploadInput: UploadDocumentInput = {
+          ownerId: userId,
+          tempLocalFilePath: testFilePath,
+        };
+
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+        // 対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId,
+          documentId,
+        };
+
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+
+        // コンテキスト管理ポートを失敗するように設定
+        mockContextManagementPort.setShouldFail(true);
+
+        const getSelectablePagesInput: GetSelectablePagesInput = {
+          userId,
+          sessionId,
+        };
+
+        await expect(chatContextUseCase.getSelectablePages(getSelectablePagesInput)).rejects.toThrow(
+          AIModuleCommunicationError,
+        );
       });
-
-      const uploadInput: UploadDocumentInput = {
-        ownerId: userId,
-        tempLocalFilePath: testFilePath,
-      };
-
-      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
-
-      // 対話セッション作成
-      const sessionInput: CreateChatSessionInput = {
-        userId,
-        documentId,
-      };
-
-      const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
-
-      // コンテキスト管理ポートを失敗するように設定
-      mockContextManagementPort.setShouldFail(true);
-
-      const getSelectablePagesInput: GetSelectablePagesInput = {
-        userId,
-        sessionId,
-      };
-
-      await expect(chatContextUseCase.getSelectablePages(getSelectablePagesInput)).rejects.toThrow(
-        AIModuleCommunicationError,
-      );
     });
 
     test("getChatSummary でチャット概要を取得できる", async () => {

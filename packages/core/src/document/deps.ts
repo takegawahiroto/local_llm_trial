@@ -40,9 +40,10 @@ export const documentManagementUseCaseProvider = {
       drizzlePgTransactionManager: drizzlePgTransactionManager.token,
     },
     factory: ({ drizzlePgTransactionManager }) => {
+      const documentRepo = new DrizzleDocumentRepository(drizzlePgTransactionManager);
+      
       return new DocumentManagementUseCaseImpl(
-        drizzlePgTransactionManager,
-        new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),
+        documentRepo,
       );
     },
   }),
@@ -66,10 +67,10 @@ export const documentUploadUseCaseProvider = {
     },
     factory: ({ drizzlePgTransactionManager, documentAnalysisQueue, documentStorage }) => {
       const fileProcessor = new PdfFileProcessorImpl();
+      const documentRepo = new DrizzleDocumentRepository(drizzlePgTransactionManager);
 
       return new DocumentUploadUseCaseImpl(
-        drizzlePgTransactionManager,
-        new DrizzleDocumentRepository(drizzlePgTransactionManager.txAdapter),
+        documentRepo,
         fileProcessor,
         documentStorage,
         documentAnalysisQueue,

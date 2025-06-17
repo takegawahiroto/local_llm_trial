@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { createTempDir, createTestFile, setupPgLiteDb } from "@core/test-shared";
+import { createTempDir, createTestFile, setupPgLiteDb, runInTransaction } from "@core/test-shared";
 import { DIContainer } from "@core/shared";
 import { registerUserContext, type UserUseCase, userUseCaseProvider } from "@core/user";
 
@@ -19,12 +19,13 @@ import {
 describe("Document.ManagementUseCase", () => {
   let userUseCase: UserUseCase;
   let documentManagementUseCase: DocumentManagementUseCase;
-  let documentUploadUseCase: DocumentUploadUseCase;
+  let documentUploadUseCase: DocumentUploadUseCase; 
+  let container: DIContainer;
 
   let testFilePath: string;
 
   beforeEach(async () => {
-    const container = new DIContainer();
+    container = new DIContainer();
     const tempDir = createTempDir();
     await setupPgLiteDb(container);
 
@@ -46,6 +47,7 @@ describe("Document.ManagementUseCase", () => {
 
   describe("DocumentManagementUseCase", () => {
     test("getDocumentById でアップロードしたドキュメントを取得できる", async () => {
+      await runInTransaction(container, async () => {
       // 準備
       const userId = await userUseCase.createUser({
         name: "佐藤花子",
@@ -70,9 +72,11 @@ describe("Document.ManagementUseCase", () => {
       expect(retrievedDocument?.ownerId).toBe(userId);
       expect(retrievedDocument?.analysisResult?.status).toBe("PENDING");
       // uploadedAtフィールドは削除済み（DBレベルのcreated_atを使用）
+      });
     });
 
     test("存在しないドキュメントを取得するとnullが返される", async () => {
+      await runInTransaction(container, async () => {
       const userId = await userUseCase.createUser({
         name: "テストユーザー",
         roles: ["expert"],
@@ -81,9 +85,11 @@ describe("Document.ManagementUseCase", () => {
       const document = await documentManagementUseCase.getDocumentById(nonExistentDocumentId, userId);
 
       expect(document).toBeNull();
+      });
     });
 
     test("listDocumentsByOwner で所有者別ドキュメント一覧を取得できる", async () => {
+      await runInTransaction(container, async () => {
       // 複数ユーザー作成
       const user1Id = await userUseCase.createUser({
         name: "ユーザー1",
@@ -117,9 +123,11 @@ describe("Document.ManagementUseCase", () => {
       // filenameはFileProcessorの実装に依存
       expect(user1Documents[0].filename).toBeDefined();
       expect(user1Documents[0].ownerId).toBe(user1Id);
+      });
     });
 
     test("deleteDocumentById でドキュメントを削除できる", async () => {
+      await runInTransaction(container, async () => {
       // 準備
       const userId = await userUseCase.createUser({
         name: "削除テストユーザー",
@@ -142,9 +150,11 @@ describe("Document.ManagementUseCase", () => {
       // 削除確認
       const deletedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
       expect(deletedDocument).toBeNull();
+      });
     });
 
     test("他の所有者のドキュメントを取得しようとするとアクセス拒否エラーになる", async () => {
+      await runInTransaction(container, async () => {
       // 2つのユーザーを作成
       const owner = await userUseCase.createUser({
         name: "所有者",
@@ -169,9 +179,11 @@ describe("Document.ManagementUseCase", () => {
       await expect(
         documentManagementUseCase.getDocumentById(documentId, otherUser)
       ).rejects.toThrow(DocumentAccessDeniedError);
+      });
     });
 
     test("他の所有者のドキュメントを削除しようとするとアクセス拒否エラーになる", async () => {
+      await runInTransaction(container, async () => {
       // 2つのユーザーを作成
       const owner = await userUseCase.createUser({
         name: "所有者",
@@ -196,6 +208,7 @@ describe("Document.ManagementUseCase", () => {
       // ドキュメントが削除されていないことを確認
       const document = await documentManagementUseCase.getDocumentById(documentId, owner);
       expect(document).not.toBeNull();
+      });
     });
   });
 });

@@ -1,4 +1,4 @@
-import { throwIfCustomError, type TransactionManager } from "@core/shared";
+import { throwIfCustomError } from "@core/shared";
 import { type UserId, UserModel, type UserModelInput } from "../domain/model";
 import type { UserRepository } from "../domain/repository";
 import { UserAlreadyExistsError } from "../errors";
@@ -116,8 +116,6 @@ export interface UserAuthService {
 export class UserUseCaseImpl implements UserUseCase {
   /** ユーザーデータアクセス用リポジトリ */
   private readonly userRepo: UserRepository;
-  /** トランザクション管理インスタンス */
-  private readonly transactionManager: TransactionManager;
   /** ユーザー認証サービス */
   private readonly userAuthService: UserAuthService;
 
@@ -127,25 +125,20 @@ export class UserUseCaseImpl implements UserUseCase {
    * ユースケースの実行に必要な依存関係を受け取り、
    * インスタンスを初期化します。
    *
-   * @param transactionManager - トランザクション管理インスタンス
    * @param userRepo - ユーザーリポジトリインスタンス
    * @param userAuthService - ユーザー認証サービス
    */
   constructor(
-    transactionManager: TransactionManager,
     userRepo: UserRepository,
     userAuthService: UserAuthService
   ) {
-    this.transactionManager = transactionManager;
     this.userRepo = userRepo;
     this.userAuthService = userAuthService;
   }
 
   async listUsers(): Promise<UserId[]> {
     try {
-      return await this.transactionManager.executeInTx(async (tx) => {
-        return await this.userRepo.listUsers(tx);
-      });
+      return await this.userRepo.listUsers();
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to list users", { cause: error });
@@ -154,9 +147,7 @@ export class UserUseCaseImpl implements UserUseCase {
 
   async getUser(userId: UserId): Promise<UserProfile | null> {
     try {
-      return await this.transactionManager.executeInTx(async (tx) => {
-        return this.userRepo.getUserById(tx, userId);
-      });
+      return await this.userRepo.getUserById(userId);
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to get user", { cause: error });
@@ -167,14 +158,12 @@ export class UserUseCaseImpl implements UserUseCase {
     try {
       const user = UserModel.create(userProfile);
 
-      await this.transactionManager.executeInTx(async (tx) => {
-        const u = await this.userRepo.getUserById(tx, user.id);
-        if (u) {
-          throw new UserAlreadyExistsError(`User already exists: ${user.id}`);
-        }
-        return this.userRepo.saveUser(tx, user);
-      });
-
+      const existingUser = await this.userRepo.getUserById(user.id);
+      if (existingUser) {
+        throw new UserAlreadyExistsError(`User already exists: ${user.id}`);
+      }
+      
+      await this.userRepo.saveUser(user);
       return user.id;
     } catch (error) {
       throwIfCustomError(error);
@@ -185,10 +174,7 @@ export class UserUseCaseImpl implements UserUseCase {
   async updateUser(userProfile: UserProfile): Promise<void> {
     try {
       const user = UserModel.fromObject(userProfile);
-
-      await this.transactionManager.executeInTx(async (tx) => {
-        return this.userRepo.saveUser(tx, user);
-      });
+      await this.userRepo.saveUser(user);
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to update user", { cause: error });
@@ -197,9 +183,7 @@ export class UserUseCaseImpl implements UserUseCase {
 
   async deleteUser(userId: UserId): Promise<void> {
     try {
-      await this.transactionManager.executeInTx(async (tx) => {
-        return this.userRepo.deleteUser(tx, userId);
-      });
+      await this.userRepo.deleteUser(userId);
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to delete user", { cause: error });
@@ -209,9 +193,7 @@ export class UserUseCaseImpl implements UserUseCase {
   async authenticateUser(username: string, password: string): Promise<AuthResult> {
     try {
       const getUserAuthInfo = async (username: string): Promise<UserAuthInfo | null> => {
-        return await this.transactionManager.executeInTx(async (tx) => {
-          return await this.userRepo.getUserAuthInfoByUsername(tx, username);
-        });
+        return await this.userRepo.getUserAuthInfoByUsername(username);
       };
 
       return await this.userAuthService.authenticate(username, password, getUserAuthInfo);

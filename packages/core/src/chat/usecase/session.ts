@@ -1,4 +1,4 @@
-import { CustomErrorBase, throwIfCustomError, type TransactionManager } from "@core/shared";
+import { CustomErrorBase, throwIfCustomError } from "@core/shared";
 import { UserId, UserNotFoundError, type UserUseCase } from "@core/user";
 import { DocumentId, DocumentNotFoundError, type DocumentManagementUseCase } from "@core/document";
 
@@ -49,7 +49,6 @@ export interface ChatSessionUseCase {
  */
 export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
   constructor(
-    private readonly transactionManager: TransactionManager,
     private readonly chatSessionRepo: ChatSessionRepository,
     private readonly chatMessageRepo: ChatMessageRepository,
     private readonly userUseCase: UserUseCase,
@@ -58,32 +57,30 @@ export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
 
   async createChatSession(input: CreateChatSessionInput): Promise<string> {
     try {
-      const chatSessionId = await this.transactionManager.executeInTx(async (tx) => {
-        const userId = UserId.fromString(input.userId);
-        const documentId = DocumentId.fromString(input.documentId);
+      const userId = UserId.fromString(input.userId);
+      const documentId = DocumentId.fromString(input.documentId);
 
-        // ユーザーの存在確認
-        const user = await this.userUseCase.getUser(userId);
-        if (!user) {
-          throw new UserNotFoundError(`User not found: ${input.userId}`);
-        }
+      // ユーザーの存在確認
+      const user = await this.userUseCase.getUser(userId);
+      if (!user) {
+        throw new UserNotFoundError(`User not found: ${input.userId}`);
+      }
 
-        // ドキュメントの存在確認
-        const document = await this.documentManagementUseCase.getDocumentById(documentId, userId);
-        if (!document) {
-          throw new DocumentNotFoundError(`Document not found: ${input.documentId}`);
-        }
+      // ドキュメントの存在確認
+      const document = await this.documentManagementUseCase.getDocumentById(documentId, userId);
+      if (!document) {
+        throw new DocumentNotFoundError(`Document not found: ${input.documentId}`);
+      }
 
-        // 対話セッション作成
-        const chatSession = ChatSessionModelFactory.create({
-          userId,
-          documentId,
-        });
-
-        await this.chatSessionRepo.save(tx, chatSession);
-
-        return chatSession.id as string;
+      // 対話セッション作成
+      const chatSession = ChatSessionModelFactory.create({
+        userId,
+        documentId,
       });
+
+      await this.chatSessionRepo.save(chatSession);
+
+      const chatSessionId = chatSession.id as string;
 
       return chatSessionId;
     } catch (error) {
@@ -96,9 +93,7 @@ export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
     try {
       const userIdObj = userId ? UserId.fromString(userId) : undefined;
 
-      const sessions = await this.transactionManager.executeInTx(async (tx) => {
-        return await this.chatSessionRepo.findSummariesByUserId(tx, userIdObj);
-      });
+      const sessions = await this.chatSessionRepo.findSummariesByUserId(userIdObj);
 
       return sessions;
     } catch (error) {
@@ -112,9 +107,7 @@ export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
       const userIdObj = UserId.fromString(userId);
       const documentIdObj = DocumentId.fromString(documentId);
 
-      const sessions = await this.transactionManager.executeInTx(async (tx) => {
-        return await this.chatSessionRepo.findByUserIdAndDocumentId(tx, userIdObj, documentIdObj);
-      });
+      const sessions = await this.chatSessionRepo.findByUserIdAndDocumentId(userIdObj, documentIdObj);
 
       return sessions;
     } catch (error) {
@@ -125,29 +118,27 @@ export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
 
   async deleteChatSession(sessionId: string, requesterId: string): Promise<void> {
     try {
-      await this.transactionManager.executeInTx(async (tx) => {
-        const sessionIdObj = ChatSessionId.fromString(sessionId);
-        const requesterIdObj = UserId.fromString(requesterId);
+      const sessionIdObj = ChatSessionId.fromString(sessionId);
+      const requesterIdObj = UserId.fromString(requesterId);
 
-        // 対話セッションの存在確認
-        const session = await this.chatSessionRepo.findById(tx, sessionIdObj);
-        if (!session) {
-          throw new ChatSessionNotFoundError(`Chat session not found: ${sessionId}`);
-        }
+      // 対話セッションの存在確認
+      const session = await this.chatSessionRepo.findById(sessionIdObj);
+      if (!session) {
+        throw new ChatSessionNotFoundError(`Chat session not found: ${sessionId}`);
+      }
 
-        // 権限チェック
-        if (session.userId !== (requesterIdObj as string)) {
-          throw new ChatSessionPermissionDeniedError(
-            `Permission denied for chat session: ${sessionId}`,
-          );
-        }
+      // 権限チェック
+      if (session.userId !== (requesterIdObj as string)) {
+        throw new ChatSessionPermissionDeniedError(
+          `Permission denied for chat session: ${sessionId}`,
+        );
+      }
 
-        // 関連メッセージを削除
-        await this.chatMessageRepo.deleteBySessionId(tx, sessionIdObj);
+      // 関連メッセージを削除
+      await this.chatMessageRepo.deleteBySessionId(sessionIdObj);
 
-        // セッションを削除
-        await this.chatSessionRepo.delete(tx, sessionIdObj);
-      });
+      // セッションを削除
+      await this.chatSessionRepo.delete(sessionIdObj);
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to delete chat session", { cause: error });

@@ -1,4 +1,4 @@
-import { createLogger, throwIfCustomError, type TransactionManager } from "@core/shared";
+import { createLogger, throwIfCustomError } from "@core/shared";
 import { UserId } from "@core/user";
 
 import {
@@ -82,7 +82,6 @@ export interface ChatMessageUseCase {
  */
 export class ChatMessageUseCaseImpl implements ChatMessageUseCase {
   constructor(
-    private readonly transactionManager: TransactionManager,
     private readonly chatSessionRepo: ChatSessionRepository,
     private readonly chatMessageRepo: ChatMessageRepository,
     private readonly conversationPort: ConversationPort,
@@ -100,57 +99,55 @@ export class ChatMessageUseCaseImpl implements ChatMessageUseCase {
         throw new ChatValidationError("Message content exceeds maximum length of 10000 characters");
       }
 
-      const aiResponse = await this.transactionManager.executeInTx(async (tx) => {
-        const sessionIdObj = ChatSessionIdFactory.fromString(input.sessionId);
-        const userIdObj = UserId.fromString(input.userId);
+      const sessionIdObj = ChatSessionIdFactory.fromString(input.sessionId);
+      const userIdObj = UserId.fromString(input.userId);
 
-        // 対話セッションの存在確認と権限チェック
-        const session = await this.chatSessionRepo.findById(tx, sessionIdObj);
-        if (!session) {
-          throw new ChatSessionNotFoundError(`Chat session not found: ${input.sessionId}`);
-        }
+      // 対話セッションの存在確認と権限チェック
+      const session = await this.chatSessionRepo.findById(sessionIdObj);
+      if (!session) {
+        throw new ChatSessionNotFoundError(`Chat session not found: ${input.sessionId}`);
+      }
 
-        if (session.userId !== (userIdObj as string)) {
-          throw new ChatSessionPermissionDeniedError(
-            `Permission denied for chat session: ${input.sessionId}`,
-          );
-        }
+      if (session.userId !== (userIdObj as string)) {
+        throw new ChatSessionPermissionDeniedError(
+          `Permission denied for chat session: ${input.sessionId}`,
+        );
+      }
 
-        // 対話ポートに人間メッセージを送信してAI応答を取得
-        let aiResponseContent: string;
-        try {
-          aiResponseContent = await this.conversationPort.sendMessage(
-            input.sessionId,
-            input.humanMessage,
-          );
-        } catch (error) {
-          throw new AIModuleCommunicationError("Failed to communicate with conversation port", {
-            cause: error,
-          });
-        }
-
-        // 人間メッセージを保存
-        const humanMessage = ChatMessageModel.createHumanMessage({
-          sessionId: sessionIdObj,
-          userId: userIdObj,
-          content: input.humanMessage,
+      // 対話ポートに人間メッセージを送信してAI応答を取得
+      let aiResponseContent: string;
+      try {
+        aiResponseContent = await this.conversationPort.sendMessage(
+          input.sessionId,
+          input.humanMessage,
+        );
+      } catch (error) {
+        throw new AIModuleCommunicationError("Failed to communicate with conversation port", {
+          cause: error,
         });
-        await this.chatMessageRepo.save(tx, humanMessage);
+      }
 
-        // AI応答メッセージを保存
-        const aiMessage = ChatMessageModel.createAIMessage({
-          sessionId: sessionIdObj,
-          userId: userIdObj,
-          content: aiResponseContent,
-        });
-        await this.chatMessageRepo.save(tx, aiMessage);
-
-        // 対話セッションの最終更新日時を更新
-        const updatedSession = ChatSessionModelClass.updateLastUpdatedAt(session);
-        await this.chatSessionRepo.save(tx, updatedSession);
-
-        return aiResponseContent;
+      // 人間メッセージを保存
+      const humanMessage = ChatMessageModel.createHumanMessage({
+        sessionId: sessionIdObj,
+        userId: userIdObj,
+        content: input.humanMessage,
       });
+      await this.chatMessageRepo.save(humanMessage);
+
+      // AI応答メッセージを保存
+      const aiMessage = ChatMessageModel.createAIMessage({
+        sessionId: sessionIdObj,
+        userId: userIdObj,
+        content: aiResponseContent,
+      });
+      await this.chatMessageRepo.save(aiMessage);
+
+      // 対話セッションの最終更新日時を更新
+      const updatedSession = ChatSessionModelClass.updateLastUpdatedAt(session);
+      await this.chatSessionRepo.save(updatedSession);
+
+      const aiResponse = aiResponseContent;
 
       return aiResponse;
     } catch (error) {
@@ -209,9 +206,7 @@ export class ChatMessageUseCaseImpl implements ChatMessageUseCase {
     try {
       const sessionIdObj = ChatSessionIdFactory.fromString(sessionId);
 
-      const messages = await this.transactionManager.executeInTx(async (tx) => {
-        return await this.chatMessageRepo.findBySessionId(tx, sessionIdObj);
-      });
+      const messages = await this.chatMessageRepo.findBySessionId(sessionIdObj);
 
       return messages;
     } catch (error) {
@@ -226,31 +221,30 @@ export class ChatMessageUseCaseImpl implements ChatMessageUseCase {
         throw new ChatValidationError("Session ID, Document ID, and User ID are required");
       }
 
-      const pageContent = await this.transactionManager.executeInTx(async (tx) => {
-        const sessionIdObj = ChatSessionIdFactory.fromString(input.sessionId);
+      const sessionIdObj = ChatSessionIdFactory.fromString(input.sessionId);
 
-        // 対話セッションの存在確認
-        const session = await this.chatSessionRepo.findById(tx, sessionIdObj);
-        if (!session) {
-          throw new ChatSessionNotFoundError(`Chat session not found: ${input.sessionId}`);
-        }
+      // 対話セッションの存在確認
+      const session = await this.chatSessionRepo.findById(sessionIdObj);
+      if (!session) {
+        throw new ChatSessionNotFoundError(`Chat session not found: ${input.sessionId}`);
+      }
 
-        // 削除されたセッションの情報は取得不可
-        if (session.deleted) {
-          throw new ChatSessionNotFoundError("Cannot get page content from deleted session");
-        }
+      // 削除されたセッションの情報は取得不可
+      if (session.deleted) {
+        throw new ChatSessionNotFoundError("Cannot get page content from deleted session");
+      }
 
-        // 対話ポートにページ情報取得リクエストを送信
-        try {
-          return await this.conversationPort.getPageContent(
-            input.userId,
-            input.sessionId,
-            input.documentId,
-          );
-        } catch (error) {
-          throw new AIModuleCommunicationError("Failed to get page content", { cause: error });
-        }
-      });
+      // 対話ポートにページ情報取得リクエストを送信
+      let pageContent: PageContentInfo;
+      try {
+        pageContent = await this.conversationPort.getPageContent(
+          input.userId,
+          input.sessionId,
+          input.documentId,
+        );
+      } catch (error) {
+        throw new AIModuleCommunicationError("Failed to get page content", { cause: error });
+      }
 
       return pageContent;
     } catch (error) {

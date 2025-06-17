@@ -42,10 +42,12 @@ export const chatMessageUseCaseProvider = {
       messageCorrectionPort,
     },
     factory: ({ drizzlePgTransactionManager, conversationPort, messageCorrectionPort }) => {
+      const sessionRepo = new DrizzleChatSessionRepository(drizzlePgTransactionManager);
+      const messageRepo = new DrizzleChatMessageRepository(drizzlePgTransactionManager);
+
       return new ChatMessageUseCaseImpl(
-        drizzlePgTransactionManager,
-        new DrizzleChatSessionRepository(drizzlePgTransactionManager.txAdapter),
-        new DrizzleChatMessageRepository(drizzlePgTransactionManager.txAdapter),
+        sessionRepo,
+        messageRepo,
         conversationPort,
         messageCorrectionPort,
       );
@@ -70,10 +72,12 @@ export const chatSessionUseCaseProvider = {
       userUseCase: userUseCaseProvider.token,
     },
     factory: ({ drizzlePgTransactionManager, documentManagementUseCase, userUseCase }) => {
+      const sessionRepo = new DrizzleChatSessionRepository(drizzlePgTransactionManager);
+      const messageRepo = new DrizzleChatMessageRepository(drizzlePgTransactionManager);
+
       return new ChatSessionUseCaseImpl(
-        drizzlePgTransactionManager,
-        new DrizzleChatSessionRepository(drizzlePgTransactionManager.txAdapter),
-        new DrizzleChatMessageRepository(drizzlePgTransactionManager.txAdapter),
+        sessionRepo,
+        messageRepo,
         userUseCase,
         documentManagementUseCase,
       );
@@ -97,9 +101,10 @@ export const chatContextUseCaseProvider = {
       contextManagementPort,
     },
     factory: ({ drizzlePgTransactionManager, contextManagementPort }) => {
+      const sessionRepo = new DrizzleChatSessionRepository(drizzlePgTransactionManager);
+
       return new ChatContextUseCaseImpl(
-        drizzlePgTransactionManager,
-        new DrizzleChatSessionRepository(drizzlePgTransactionManager.txAdapter),
+        sessionRepo,
         contextManagementPort,
       );
     },
