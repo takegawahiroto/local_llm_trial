@@ -1,0 +1,14 @@
+{
+  "name": "@ags-toyota-kt/api",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit && npx biome check",
+    "test": "npm run check && vitest run"
+  },
+  "packageManager": "pnpm@10.11.0",
+  "dependencies": {
+    "@ags-toyota-kt/core": "workspace:^"
+  },
+  "devDependencies": {}
+}

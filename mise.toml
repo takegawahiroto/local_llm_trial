@@ -1,3 +1,8 @@
+[env]
+MISE_PYTHON_COMPILE = "false"           # miseのインデックスがおかしくなる場合があるのでfalse. エラー出た場合は~/.cache/miseを消すと治る事がある
+MISE_PYTHON_PRECOMPILED_ARCH = "x86_64" # torch使うためにx86_64を明示(macの場合はrosetta2を使う)
+
 [tools]
 node = "24"
 pnpm = "10"
+python = "3.10.18"
