@@ -58,6 +58,8 @@ export type DocumentModelInput = z.input<typeof documentModelSchema>;
 
 declare const documentModelBrand: unique symbol;
 
+export const documentMaxSize = 50 * 1024 * 1024; // 50MB
+
 const documentModelSchema = z
   .object({
     id: documentIdSchema,
@@ -68,7 +70,7 @@ const documentModelSchema = z
       .number()
       .int()
       .min(1, "File size must be positive")
-      .max(50 * 1024 * 1024, "File size must be 50MB or less"),
+      .max(documentMaxSize, "File size must be 50MB or less"),
     mimeType: z.enum(["application/pdf"], {
       errorMap: () => ({ message: "Only PDF files are supported" }),
     }),
