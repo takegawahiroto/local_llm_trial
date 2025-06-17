@@ -138,7 +138,6 @@ describe("Chat.ContextUseCase", () => {
       // ページ選択
       const selectPageInput: SelectPageInput = {
         userId,
-        documentId,
         sessionId,
         pageNumber: 2,
       };
@@ -159,7 +158,6 @@ describe("Chat.ContextUseCase", () => {
       // 存在しない対話セッションIDでページ選択
       const selectPageInput: SelectPageInput = {
         userId,
-        documentId: "some-document-id",
         sessionId: "non-existent-session-id",
         pageNumber: 1,
       };
@@ -194,7 +192,6 @@ describe("Chat.ContextUseCase", () => {
       // 無効なページ番号（0以下）
       const selectPageInput: SelectPageInput = {
         userId,
-        documentId,
         sessionId,
         pageNumber: 0,
       };
@@ -231,7 +228,6 @@ describe("Chat.ContextUseCase", () => {
 
       const selectPageInput: SelectPageInput = {
         userId,
-        documentId,
         sessionId,
         pageNumber: 1,
       };
@@ -266,7 +262,6 @@ describe("Chat.ContextUseCase", () => {
       // 選択可能ページ一覧取得
       const getSelectablePagesInput: GetSelectablePagesInput = {
         userId,
-        documentId,
         sessionId,
       };
 
@@ -314,7 +309,6 @@ describe("Chat.ContextUseCase", () => {
 
       const getSelectablePagesInput: GetSelectablePagesInput = {
         userId,
-        documentId,
         sessionId,
       };
 

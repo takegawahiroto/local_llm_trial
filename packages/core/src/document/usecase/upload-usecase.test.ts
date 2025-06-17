@@ -84,7 +84,7 @@ describe("Document.UploadUseCase", () => {
       };
       await documentUploadUseCaseInstance.updateAnalysisResult(processingUpdate);
 
-      let updatedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
+      let updatedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId, userId);
       expect(updatedDocument?.analysisResult?.status).toBe("PROCESSING");
 
       // 解析完了に更新
@@ -97,7 +97,7 @@ describe("Document.UploadUseCase", () => {
       };
       await documentUploadUseCaseInstance.updateAnalysisResult(completedUpdate);
 
-      updatedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
+      updatedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId, userId);
       expect(updatedDocument?.analysisResult?.status).toBe("COMPLETED");
       if (updatedDocument?.analysisResult?.status === "COMPLETED") {
         expect(updatedDocument?.analysisResult.outputPath).toBe("/storage/analysis/doc123/");
@@ -126,7 +126,7 @@ describe("Document.UploadUseCase", () => {
       };
       await documentUploadUseCaseInstance.updateAnalysisResult(failedUpdate);
 
-      const updatedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId);
+      const updatedDocument = await documentManagementUseCaseInstance.getDocumentById(documentId, userId);
       expect(updatedDocument?.analysisResult?.status).toBe("FAILED");
       if (updatedDocument?.analysisResult?.status === "FAILED") {
         expect(updatedDocument?.analysisResult.errorMessage).toBe(

@@ -16,7 +16,6 @@ import {
  */
 export type SelectPageInput = {
   userId: string;
-  documentId: string;
   sessionId: string;
   pageNumber: number;
 };
@@ -26,7 +25,6 @@ export type SelectPageInput = {
  */
 export type GetSelectablePagesInput = {
   userId: string;
-  documentId: string;
   sessionId: string;
 };
 
@@ -58,8 +56,8 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
   async selectPage(input: SelectPageInput): Promise<void> {
     try {
       // 入力値のバリデーション
-      if (!input.sessionId || !input.documentId || !input.userId) {
-        throw new ChatValidationError("Session ID, Document ID, and User ID are required");
+      if (!input.sessionId || !input.userId) {
+        throw new ChatValidationError("Session ID, and User ID are required");
       }
 
       if (!Number.isInteger(input.pageNumber) || input.pageNumber < 1) {
@@ -69,7 +67,6 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
       await this.transactionManager.executeInTx(async (tx) => {
         const sessionIdObj = ChatSessionIdFactory.fromString(input.sessionId);
         const userIdObj = UserId.fromString(input.userId);
-        const documentIdObj = DocumentId.fromString(input.documentId);
 
         // 対話セッションの存在確認と権限チェック
         const session = await this.chatSessionRepo.findById(tx, sessionIdObj);
@@ -83,17 +80,12 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
           );
         }
 
-        // ドキュメントIDが一致するかチェック
-        if (session.documentId !== (documentIdObj as string)) {
-          throw new ChatValidationError("Document ID does not match session document");
-        }
-
         // コンテキスト管理ポートにページ選択リクエストを送信
         try {
           await this.contextManagementPort.selectPages(
             input.userId,
             input.sessionId,
-            input.documentId,
+            session.documentId,
             [input.pageNumber],
           );
         } catch (error) {
@@ -109,7 +101,7 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
   async getSelectablePages(input: GetSelectablePagesInput): Promise<SelectablePageInfo[]> {
     try {
       // 入力値のバリデーション
-      if (!input.sessionId || !input.documentId || !input.userId) {
+      if (!input.sessionId || !input.userId) {
         throw new ChatValidationError("Session ID, Document ID, and User ID are required");
       }
 
@@ -132,7 +124,7 @@ export class ChatContextUseCaseImpl implements ChatContextUseCase {
           return await this.contextManagementPort.getSelectablePages(
             input.userId,
             input.sessionId,
-            input.documentId,
+            session.documentId,
           );
         } catch (error) {
           throw new AIModuleCommunicationError("Failed to get selectable pages", { cause: error });

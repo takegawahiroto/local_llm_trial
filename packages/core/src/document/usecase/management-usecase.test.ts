@@ -13,6 +13,7 @@ import {
   type DocumentUploadUseCase,
   LocalDocumentStorage,
   registerDocumentContext,
+  DocumentAccessDeniedError,
 } from "..";
 
 describe("Document.ManagementUseCase", () => {
@@ -57,7 +58,7 @@ describe("Document.ManagementUseCase", () => {
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(input);
-      const retrievedDocument = await documentManagementUseCase.getDocumentById(documentId);
+      const retrievedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
 
       expect(retrievedDocument).not.toBeNull();
       expect(retrievedDocument?.id).toBe(documentId);
@@ -72,8 +73,12 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("存在しないドキュメントを取得するとnullが返される", async () => {
+      const userId = await userUseCase.createUser({
+        name: "テストユーザー",
+        roles: ["expert"],
+      });
       const nonExistentDocumentId = DocumentId.fromString("non-existent-id");
-      const document = await documentManagementUseCase.getDocumentById(nonExistentDocumentId);
+      const document = await documentManagementUseCase.getDocumentById(nonExistentDocumentId, userId);
 
       expect(document).toBeNull();
     });
@@ -128,15 +133,69 @@ describe("Document.ManagementUseCase", () => {
       });
 
       // 作成確認
-      const createdDocument = await documentManagementUseCase.getDocumentById(documentId);
+      const createdDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
       expect(createdDocument).not.toBeNull();
 
       // ドキュメント削除
-      await documentManagementUseCase.deleteDocumentById(documentId);
+      await documentManagementUseCase.deleteDocumentById(documentId, userId);
 
       // 削除確認
-      const deletedDocument = await documentManagementUseCase.getDocumentById(documentId);
+      const deletedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
       expect(deletedDocument).toBeNull();
+    });
+
+    test("他の所有者のドキュメントを取得しようとするとアクセス拒否エラーになる", async () => {
+      // 2つのユーザーを作成
+      const owner = await userUseCase.createUser({
+        name: "所有者",
+        roles: ["expert"],
+      });
+      const otherUser = await userUseCase.createUser({
+        name: "他のユーザー",
+        roles: ["expert"],
+      });
+
+      // 所有者がドキュメントをアップロード
+      const documentId = await documentUploadUseCase.uploadDocument({
+        ownerId: owner,
+        tempLocalFilePath: testFilePath,
+      });
+
+      // 所有者は取得できる
+      const ownerDocument = await documentManagementUseCase.getDocumentById(documentId, owner);
+      expect(ownerDocument).not.toBeNull();
+
+      // 他のユーザーは取得できない
+      await expect(
+        documentManagementUseCase.getDocumentById(documentId, otherUser)
+      ).rejects.toThrow(DocumentAccessDeniedError);
+    });
+
+    test("他の所有者のドキュメントを削除しようとするとアクセス拒否エラーになる", async () => {
+      // 2つのユーザーを作成
+      const owner = await userUseCase.createUser({
+        name: "所有者",
+        roles: ["expert"],
+      });
+      const otherUser = await userUseCase.createUser({
+        name: "他のユーザー",
+        roles: ["expert"],
+      });
+
+      // 所有者がドキュメントをアップロード
+      const documentId = await documentUploadUseCase.uploadDocument({
+        ownerId: owner,
+        tempLocalFilePath: testFilePath,
+      });
+
+      // 他のユーザーは削除できない
+      await expect(
+        documentManagementUseCase.deleteDocumentById(documentId, otherUser)
+      ).rejects.toThrow(DocumentAccessDeniedError);
+
+      // ドキュメントが削除されていないことを確認
+      const document = await documentManagementUseCase.getDocumentById(documentId, owner);
+      expect(document).not.toBeNull();
     });
   });
 });

@@ -2,7 +2,7 @@ import { throwIfCustomError, type TransactionManager } from "@core/shared";
 import type { UserId } from "@core/user/domain/model";
 import type { DocumentId, DocumentModel } from "../domain/document-model";
 import type { DocumentRepository } from "../domain/repository";
-import { DocumentNotFoundError } from "../errors";
+import { DocumentNotFoundError, DocumentAccessDeniedError } from "../errors";
 
 /**
  * ドキュメント詳細情報（DTO）
@@ -16,7 +16,7 @@ export interface DocumentManagementUseCase {
   /**
    * 指定されたIDのドキュメントを取得
    */
-  getDocumentById: (documentId: DocumentId) => Promise<DocumentDetail | null>;
+  getDocumentById: (documentId: DocumentId, requestUserId: UserId) => Promise<DocumentDetail | null>;
 
   /**
    * 指定された所有者のドキュメント一覧を取得
@@ -26,7 +26,7 @@ export interface DocumentManagementUseCase {
   /**
    * ドキュメントを削除
    */
-  deleteDocumentById: (documentId: DocumentId) => Promise<void>;
+  deleteDocumentById: (documentId: DocumentId, requestUserId: UserId) => Promise<void>;
 }
 
 /**
@@ -41,10 +41,20 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
     this.documentRepo = documentRepo;
   }
 
-  async getDocumentById(documentId: DocumentId): Promise<DocumentDetail | null> {
+  async getDocumentById(documentId: DocumentId, requestUserId: UserId): Promise<DocumentDetail | null> {
     try {
       const document = await this.transactionManager.executeInTx(async (tx) => {
-        return await this.documentRepo.findById(tx, documentId);
+        const doc = await this.documentRepo.findById(tx, documentId);
+        if (!doc) {
+          return null;
+        }
+        
+        // 所有者権限チェック
+        if (doc.ownerId !== requestUserId) {
+          throw new DocumentAccessDeniedError(`Access denied for document: ${documentId}`);
+        }
+        
+        return doc;
       });
       return document;
     } catch (error) {
@@ -68,12 +78,17 @@ export class DocumentManagementUseCaseImpl implements DocumentManagementUseCase 
     }
   }
 
-  async deleteDocumentById(documentId: DocumentId): Promise<void> {
+  async deleteDocumentById(documentId: DocumentId, requestUserId: UserId): Promise<void> {
     try {
       await this.transactionManager.executeInTx(async (tx) => {
         const existingDocument = await this.documentRepo.findById(tx, documentId);
         if (!existingDocument) {
           throw new DocumentNotFoundError(`Document not found: ${documentId}`);
+        }
+
+        // 所有者権限チェック
+        if (existingDocument.ownerId !== requestUserId) {
+          throw new DocumentAccessDeniedError(`Access denied for document: ${documentId}`);
         }
 
         await this.documentRepo.delete(tx, documentId);

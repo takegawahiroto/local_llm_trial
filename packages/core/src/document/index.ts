@@ -1,5 +1,5 @@
 // 型エクスポート
-export { DocumentId } from "./domain/document-model";
+export { DocumentId, documentMaxSize } from "./domain/document-model";
 export type { DocumentManagementUseCase } from "./usecase/management-usecase";
 export type {
   DocumentUploadUseCase,
@@ -13,6 +13,7 @@ export type {
 export {
   DocumentValidationError,
   DocumentNotFoundError,
+  DocumentAccessDeniedError,
 } from "./errors";
 
 // DI用定義のエクスポート

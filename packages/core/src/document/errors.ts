@@ -18,3 +18,10 @@ export class DocumentValidationError extends CustomErrorBase {
 export class DocumentNotFoundError extends CustomErrorBase {
   readonly name = "DocumentNotFoundError";
 }
+
+/**
+ * ドキュメントへのアクセス権限がないエラー
+ */
+export class DocumentAccessDeniedError extends CustomErrorBase {
+  readonly name = "DocumentAccessDeniedError";
+}

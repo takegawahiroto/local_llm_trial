@@ -69,7 +69,7 @@ export class ChatSessionUseCaseImpl implements ChatSessionUseCase {
         }
 
         // ドキュメントの存在確認
-        const document = await this.documentManagementUseCase.getDocumentById(documentId);
+        const document = await this.documentManagementUseCase.getDocumentById(documentId, userId);
         if (!document) {
           throw new DocumentNotFoundError(`Document not found: ${input.documentId}`);
         }
