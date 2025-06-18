@@ -1,3 +1,4 @@
+import os
 import boto3
 from openai import AzureOpenAI
 from anthropic import AnthropicBedrock
@@ -11,7 +12,20 @@ from knowledge_transfer.services.session import SessionDataService, UserInfo
 
 from .settings import Settings
 
-settings = Settings()  # type: ignore
+# OpenAPI出力等に使うダミー設定
+if os.getenv("DANGEROUSLY_USE_DUMMY_ENV", "0") == "1":
+    settings = Settings(
+        AWS_BEDROCK_MODEL_ID="anthropic.claude-2",
+        AWS_BEDROCK_REGION="us-west-2",
+        AZURE_OPENAI_API_KEY="dummy_key",
+        AZURE_OPENAI_API_VERSION="2023-05-15",
+        AZURE_OPENAI_ENDPOINT="https://dummy.openai.azure.com/",
+        SESSION_S3_BUCKET="dummy-bucket",
+        AZURE_OPENAI_DEPLOYMENT_FAST_NAME="fast-deployment",
+        AZURE_OPENAI_DEPLOYMENT_NAME="deployment-name",
+    )
+else:
+    settings = Settings()  # type: ignore
 
 openai_adapter = LLMServiceAdapter(
     client=AzureOpenAI(

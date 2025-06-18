@@ -15,4 +15,4 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-toyota-knowledge-transfer = { path = "../../ext-algo" }
+toyota-knowledge-transfer = { path = "../ext-algo" }

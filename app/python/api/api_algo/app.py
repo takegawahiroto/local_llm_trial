@@ -1,6 +1,6 @@
 from fastapi import FastAPI
-from router_chat import chat_router
-from router_select_page import select_page_router
+from .router_chat import chat_router
+from .router_select_page import select_page_router
 
 
 app = FastAPI()
@@ -14,5 +14,5 @@ async def health_check():
     return {"status": "ok", "message": "Service is running"}
 
 
-app.mount("/chat", chat_router)
-app.mount("/select_page", select_page_router)
+app.include_router(chat_router, prefix="/chat")
+app.include_router(select_page_router, prefix="/select_page")

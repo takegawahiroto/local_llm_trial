@@ -65,7 +65,7 @@ requires-dist = [
     { name = "openai", specifier = ">=1.86.0" },
     { name = "pydantic", specifier = ">=2.11.5" },
     { name = "pydantic-settings", specifier = ">=2.9.1" },
-    { name = "toyota-knowledge-transfer", directory = "../../ext-algo" },
+    { name = "toyota-knowledge-transfer", directory = "../ext-algo" },
 ]
 
 [[package]]
@@ -1138,7 +1138,7 @@ wheels = [
 [[package]]
 name = "toyota-knowledge-transfer"
 version = "0.1.0"
-source = { directory = "../../ext-algo" }
+source = { directory = "../ext-algo" }
 dependencies = [
     { name = "anthropic" },
     { name = "boto3" },
