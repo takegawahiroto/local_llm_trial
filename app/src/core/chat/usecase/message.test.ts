@@ -197,123 +197,120 @@ describe("Chat.MessageUseCase", () => {
     test("他ユーザーの対話セッションにメッセージ送信するとエラーになる", async () => {
       const txManager = await container.resolve(drizzlePgTransactionManager.token);
       await txManager.executeInTx(async () => {
-      
-            // 準備
-            const user1Id = await userUseCase.createUser({
-              name: "ユーザー1",
-              roles: ["expert"],
-            });
-      
-            const user2Id = await userUseCase.createUser({
-              name: "ユーザー2",
-              roles: ["expert"],
-            });
-      
-            const uploadInput: UploadDocumentInput = {
-              ownerId: user1Id,
-              tempLocalFilePath: testFilePath,
-            };
-      
-            const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
-      
-            // ユーザー1で対話セッション作成
-            const sessionInput: CreateChatSessionInput = {
-              userId: user1Id,
-              documentId,
-            };
-      
-            const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
-      
-            // ユーザー2がメッセージ送信しようとするとエラー
-            const messageInput: SendMessageInput = {
-              sessionId,
-              userId: user2Id,
-              humanMessage: "テストメッセージ",
-            };
-      
-            await expect(chatMessageUseCase.sendMessage(messageInput)).rejects.toThrow(
-              ChatSessionPermissionDeniedError,
-            );
+        // 準備
+        const user1Id = await userUseCase.createUser({
+          name: "ユーザー1",
+          roles: ["expert"],
+        });
+
+        const user2Id = await userUseCase.createUser({
+          name: "ユーザー2",
+          roles: ["expert"],
+        });
+
+        const uploadInput: UploadDocumentInput = {
+          ownerId: user1Id,
+          tempLocalFilePath: testFilePath,
+        };
+
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+        // ユーザー1で対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId: user1Id,
+          documentId,
+        };
+
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+
+        // ユーザー2がメッセージ送信しようとするとエラー
+        const messageInput: SendMessageInput = {
+          sessionId,
+          userId: user2Id,
+          humanMessage: "テストメッセージ",
+        };
+
+        await expect(chatMessageUseCase.sendMessage(messageInput)).rejects.toThrow(
+          ChatSessionPermissionDeniedError,
+        );
       });
     });
 
     test("メッセージ内容が10000文字を超えるとエラーになる", async () => {
       const txManager = await container.resolve(drizzlePgTransactionManager.token);
       await txManager.executeInTx(async () => {
-      
-            // 準備
-            const userId = await userUseCase.createUser({
-              name: "バリデーションテストユーザー",
-              roles: ["expert"],
-            });
-      
-            const uploadInput: UploadDocumentInput = {
-              ownerId: userId,
-              tempLocalFilePath: testFilePath,
-            };
-      
-            const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
-      
-            // 対話セッション作成
-            const sessionInput: CreateChatSessionInput = {
-              userId,
-              documentId,
-            };
-      
-            const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
-      
-            // 10000文字を超えるメッセージ
-            const longMessage = "a".repeat(10001);
-      
-            const messageInput: SendMessageInput = {
-              sessionId,
-              userId,
-              humanMessage: longMessage,
-            };
-      
-            await expect(chatMessageUseCase.sendMessage(messageInput)).rejects.toThrow(
-              ChatValidationError,
-            );
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "バリデーションテストユーザー",
+          roles: ["expert"],
+        });
+
+        const uploadInput: UploadDocumentInput = {
+          ownerId: userId,
+          tempLocalFilePath: testFilePath,
+        };
+
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+        // 対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId,
+          documentId,
+        };
+
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+
+        // 10000文字を超えるメッセージ
+        const longMessage = "a".repeat(10001);
+
+        const messageInput: SendMessageInput = {
+          sessionId,
+          userId,
+          humanMessage: longMessage,
+        };
+
+        await expect(chatMessageUseCase.sendMessage(messageInput)).rejects.toThrow(
+          ChatValidationError,
+        );
       });
     });
 
     test("AIモジュール通信失敗時にエラーになる", async () => {
       const txManager = await container.resolve(drizzlePgTransactionManager.token);
       await txManager.executeInTx(async () => {
-      
-            // 準備
-            const userId = await userUseCase.createUser({
-              name: "AI通信エラーテストユーザー",
-              roles: ["expert"],
-            });
-      
-            const uploadInput: UploadDocumentInput = {
-              ownerId: userId,
-              tempLocalFilePath: testFilePath,
-            };
-      
-            const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
-      
-            // 対話セッション作成
-            const sessionInput: CreateChatSessionInput = {
-              userId,
-              documentId,
-            };
-      
-            const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
-      
-            // 対話ポートを失敗するように設定
-            mockConversationPort.setShouldFail(true);
-      
-            const messageInput: SendMessageInput = {
-              sessionId,
-              userId,
-              humanMessage: "テストメッセージ",
-            };
-      
-            await expect(chatMessageUseCase.sendMessage(messageInput)).rejects.toThrow(
-              AIModuleCommunicationError,
-            );
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "AI通信エラーテストユーザー",
+          roles: ["expert"],
+        });
+
+        const uploadInput: UploadDocumentInput = {
+          ownerId: userId,
+          tempLocalFilePath: testFilePath,
+        };
+
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+        // 対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId,
+          documentId,
+        };
+
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+
+        // 対話ポートを失敗するように設定
+        mockConversationPort.setShouldFail(true);
+
+        const messageInput: SendMessageInput = {
+          sessionId,
+          userId,
+          humanMessage: "テストメッセージ",
+        };
+
+        await expect(chatMessageUseCase.sendMessage(messageInput)).rejects.toThrow(
+          AIModuleCommunicationError,
+        );
       });
     });
 
@@ -403,94 +400,92 @@ describe("Chat.MessageUseCase", () => {
     test("getPageContent でページ内容を取得できる", async () => {
       const txManager = await container.resolve(drizzlePgTransactionManager.token);
       await txManager.executeInTx(async () => {
-      
-            // 準備
-            const userId = await userUseCase.createUser({
-              name: "ページ内容取得テストユーザー",
-              roles: ["expert"],
-            });
-      
-            const uploadInput: UploadDocumentInput = {
-              ownerId: userId,
-              tempLocalFilePath: testFilePath,
-            };
-      
-            const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
-      
-            // 対話セッション作成
-            const sessionInput: CreateChatSessionInput = {
-              userId,
-              documentId,
-            };
-      
-            const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
-      
-            // ページ内容取得
-            const getPageContentInput = {
-              userId,
-              documentId,
-              sessionId,
-            };
-      
-            const pageContent = await chatMessageUseCase.getPageContent(getPageContentInput);
-      
-            expect(pageContent.title).toBe("Sample Page Title");
-            expect(pageContent.markdownContent).toBe(
-              "# Sample Content\n\nThis is a sample markdown content.",
-            );
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "ページ内容取得テストユーザー",
+          roles: ["expert"],
+        });
+
+        const uploadInput: UploadDocumentInput = {
+          ownerId: userId,
+          tempLocalFilePath: testFilePath,
+        };
+
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+        // 対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId,
+          documentId,
+        };
+
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+
+        // ページ内容取得
+        const getPageContentInput = {
+          userId,
+          documentId,
+          sessionId,
+        };
+
+        const pageContent = await chatMessageUseCase.getPageContent(getPageContentInput);
+
+        expect(pageContent.title).toBe("Sample Page Title");
+        expect(pageContent.markdownContent).toBe(
+          "# Sample Content\n\nThis is a sample markdown content.",
+        );
       });
     });
 
     test("getMessagesBySessionId でセッションのメッセージ一覧を取得できる", async () => {
       const txManager = await container.resolve(drizzlePgTransactionManager.token);
       await txManager.executeInTx(async () => {
-      
-            // 準備
-            const userId = await userUseCase.createUser({
-              name: "メッセージ一覧テストユーザー",
-              roles: ["expert"],
-            });
-      
-            const uploadInput: UploadDocumentInput = {
-              ownerId: userId,
-              tempLocalFilePath: testFilePath,
-            };
-      
-            const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
-      
-            // 対話セッション作成
-            const sessionInput: CreateChatSessionInput = {
-              userId,
-              documentId,
-            };
-      
-            const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
-      
-            // 複数メッセージ送信
-            await chatMessageUseCase.sendMessage({
-              sessionId,
-              userId,
-              humanMessage: "最初のメッセージ",
-            });
-      
-            await chatMessageUseCase.sendMessage({
-              sessionId,
-              userId,
-              humanMessage: "2番目のメッセージ",
-            });
-      
-            // メッセージ一覧取得
-            const messages = await chatMessageUseCase.getMessagesBySessionId(sessionId);
-      
-            expect(messages).toHaveLength(4); // 人間×2 + AI×2
-            expect(messages[0].sender).toBe("HUMAN");
-            expect(messages[0].content).toBe("最初のメッセージ");
-            expect(messages[1].sender).toBe("AI");
-            expect(messages[1].content).toBe("AI response to: 最初のメッセージ");
-            expect(messages[2].sender).toBe("HUMAN");
-            expect(messages[2].content).toBe("2番目のメッセージ");
-            expect(messages[3].sender).toBe("AI");
-            expect(messages[3].content).toBe("AI response to: 2番目のメッセージ");
+        // 準備
+        const userId = await userUseCase.createUser({
+          name: "メッセージ一覧テストユーザー",
+          roles: ["expert"],
+        });
+
+        const uploadInput: UploadDocumentInput = {
+          ownerId: userId,
+          tempLocalFilePath: testFilePath,
+        };
+
+        const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+        // 対話セッション作成
+        const sessionInput: CreateChatSessionInput = {
+          userId,
+          documentId,
+        };
+
+        const sessionId = await chatSessionUseCase.createChatSession(sessionInput);
+
+        // 複数メッセージ送信
+        await chatMessageUseCase.sendMessage({
+          sessionId,
+          userId,
+          humanMessage: "最初のメッセージ",
+        });
+
+        await chatMessageUseCase.sendMessage({
+          sessionId,
+          userId,
+          humanMessage: "2番目のメッセージ",
+        });
+
+        // メッセージ一覧取得
+        const messages = await chatMessageUseCase.getMessagesBySessionId(sessionId);
+
+        expect(messages).toHaveLength(4); // 人間×2 + AI×2
+        expect(messages[0].sender).toBe("HUMAN");
+        expect(messages[0].content).toBe("最初のメッセージ");
+        expect(messages[1].sender).toBe("AI");
+        expect(messages[1].content).toBe("AI response to: 最初のメッセージ");
+        expect(messages[2].sender).toBe("HUMAN");
+        expect(messages[2].content).toBe("2番目のメッセージ");
+        expect(messages[3].sender).toBe("AI");
+        expect(messages[3].content).toBe("AI response to: 2番目のメッセージ");
       });
     });
   });

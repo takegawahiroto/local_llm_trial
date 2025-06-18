@@ -8,7 +8,7 @@ from knowledge_transfer import (
     DocumentUploadResult,
 )
 
-from api_algo.adapters import create_session_data_service, dialogue_planner
+from .adapters import create_session_data_service, dialogue_planner
 
 
 select_page_router = APIRouter()

@@ -304,7 +304,8 @@ describe("Chat.ContextUseCase", () => {
           sessionId,
         };
 
-        const selectablePages = await chatContextUseCase.getSelectablePages(getSelectablePagesInput);
+        const selectablePages =
+          await chatContextUseCase.getSelectablePages(getSelectablePagesInput);
 
         expect(selectablePages).toHaveLength(3);
         expect(selectablePages[0]).toEqual({
@@ -353,9 +354,9 @@ describe("Chat.ContextUseCase", () => {
           sessionId,
         };
 
-        await expect(chatContextUseCase.getSelectablePages(getSelectablePagesInput)).rejects.toThrow(
-          AIModuleCommunicationError,
-        );
+        await expect(
+          chatContextUseCase.getSelectablePages(getSelectablePagesInput),
+        ).rejects.toThrow(AIModuleCommunicationError);
       });
     });
 
@@ -423,9 +424,9 @@ describe("Chat.ContextUseCase", () => {
     test("AIモジュール通信失敗時にcheckChatPreparationStatusでエラーになる", async () => {
       mockContextManagementPort.setShouldFail(true);
 
-      await expect(chatContextUseCase.checkChatPreparationStatus("test-session-id")).rejects.toThrow(
-        AIModuleCommunicationError,
-      );
+      await expect(
+        chatContextUseCase.checkChatPreparationStatus("test-session-id"),
+      ).rejects.toThrow(AIModuleCommunicationError);
     });
   });
 });
