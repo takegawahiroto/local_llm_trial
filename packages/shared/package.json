@@ -1,0 +1,41 @@
+{
+  "name": "@pkshatechnology/ags-swe-onion-shared",
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.11.0",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit && biome check",
+    "test": "pnpm run check && vitest run"
+  },
+  "dependencies": {
+    "lru-cache": "^11.1.0",
+    "pino": "^9.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.23",
+    "drizzle-orm": "^0.43.0",
+    "hono": "^4.0.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  },
+  "peerDependencies": {
+    "argon2": "^0.43.0",
+    "drizzle-orm": "^0.43.0",
+    "hono": "^4.0.0",
+    "pg": "^8.16.0"
+  },
+  "peerDependenciesMeta": {
+    "argon2": {
+      "optional": true
+    },
+    "hono": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    },
+    "drizzle-orm": {
+      "optional": true
+    }
+  }
+}

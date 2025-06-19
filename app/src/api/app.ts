@@ -1,22 +1,16 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 
-import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
-import { cors } from "hono/cors";
-import { basicAuth } from "hono/basic-auth";
+import { type DIContainer, defineDependency } from "@shared";
+import { usecases as basicAuthUsecases } from "@shared/basicAuth/deps";
+import { basicAuthMiddleware } from "@shared/basicAuth/hono";
+import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { cors } from "hono/cors";
 import { z } from "zod";
-
-import { chatMessageUseCaseProvider, chatContextUseCaseProvider } from "@core/chat";
-import {
-  DocumentId,
-  documentManagementUseCaseProvider,
-  documentMaxSize,
-  documentUploadUseCaseProvider,
-} from "@core/document";
-import { UserId, userUseCaseProvider } from "@core/user";
-import { defineDependency, type DIContainer } from "@core/shared";
+import { documentMaxSize } from "@/domain/document";
+import { useCases } from "@/usecase/deps";
 
 export const azureSpeachConfig = defineDependency<{ apiKey: string; region: string }>(
   "azureSpeachConfig",
@@ -25,7 +19,7 @@ export const azureSpeachConfig = defineDependency<{ apiKey: string; region: stri
 const basicAuthUserIdKey = "basic-user-id";
 
 type Variables = {
-  [basicAuthUserIdKey]: UserId;
+  [basicAuthUserIdKey]: string;
 };
 
 export const createApp = async (container: DIContainer) => {
@@ -33,26 +27,18 @@ export const createApp = async (container: DIContainer) => {
 
   const azureSpeachCondig = await container.resolve(azureSpeachConfig);
 
-  const userUseCase = await container.resolve(userUseCaseProvider);
-  const chatMessageUseCase = await container.resolve(chatMessageUseCaseProvider);
-  const chatContextUseCase = await container.resolve(chatContextUseCaseProvider);
-  const documentManagementUseCase = await container.resolve(documentManagementUseCaseProvider);
-  const documentUploadUseCase = await container.resolve(documentUploadUseCaseProvider);
+  const aiChatUseCase = await container.resolve(useCases.ChatWithAiUseCase);
+  const documentManagementUseCase = await container.resolve(useCases.DocumentManagementUseCase);
+  const documentUploadUseCase = await container.resolve(useCases.DocumentUploadUseCase);
+  const basicAuthUseCase = await container.resolve(basicAuthUsecases.BasicAuthUseCase);
 
   return (
     app
       // middlewares
       .use(
         "*",
-        basicAuth({
-          verifyUser: async (username, password, c) => {
-            const r = await userUseCase.authenticateUser(username, password);
-            if (r.isAuthenticated && r.userId) {
-              c.set(basicAuthUserIdKey, UserId.fromString(r.userId)); // Set user ID in context
-              return true;
-            }
-            return false;
-          },
+        basicAuthMiddleware({
+          useCase: basicAuthUseCase,
         }),
       )
       .use("/api/*", cors())
@@ -95,12 +81,11 @@ export const createApp = async (container: DIContainer) => {
           }),
         ),
         async (c) => {
-          const correctedText = chatMessageUseCase.correctMessage({
+          const correctedText = aiChatUseCase.correctText({
             message: c.req.valid("json").message,
             context: c.req.valid("json").context,
             userId: c.get(basicAuthUserIdKey),
           });
-
           return c.json({ correctedText });
         },
       )
@@ -113,27 +98,35 @@ export const createApp = async (container: DIContainer) => {
           }),
         ),
         async (c) => {
-          const body = c.req.valid("json");
-          const userId = c.get(basicAuthUserIdKey);
-
-          const message = await chatMessageUseCase.sendMessage({
+          const message = await aiChatUseCase.sendMessage({
             sessionId: c.req.param("session_id"),
-            userId: userId,
-            humanMessage: body.message,
+            userId: c.get(basicAuthUserIdKey),
+            humanMessage: c.req.valid("json").message,
           });
           return c.json({ message });
         },
       )
 
       .get("/api/chat/:session_id/download", async (c) => {
-        throw new Error("Not implemented");
+        const summary = await aiChatUseCase.getChatSummary({
+          sessionId: c.req.param("session_id"),
+          userId: c.get(basicAuthUserIdKey),
+        });
+        return c.json(summary);
       })
 
       .post("/api/chat/:session_id/prepare", async (c) => {
-        throw new Error("Not implemented");
+        await aiChatUseCase.prepareChatSession({
+          sessionId: c.req.param("session_id"),
+          userId: c.get(basicAuthUserIdKey),
+        });
       })
       .get("/api/chat/:session_id/ready", async (c) => {
-        throw new Error("Not implemented");
+        const isReady = await aiChatUseCase.checkChatPreparationStatus({
+          sessionId: c.req.param("session_id"),
+          userId: c.get(basicAuthUserIdKey),
+        });
+        return c.json({ ready: isReady });
       })
 
       .post(
@@ -145,7 +138,7 @@ export const createApp = async (container: DIContainer) => {
           }),
         ),
         async (c) => {
-          await chatContextUseCase.selectPage({
+          await aiChatUseCase.selectPage({
             sessionId: c.req.param("session_id"),
             userId: c.get(basicAuthUserIdKey),
             pageNumber: c.req.valid("json").page_number,
@@ -155,13 +148,10 @@ export const createApp = async (container: DIContainer) => {
         },
       )
       .get("/api/chat/:session_id/selectable-pages", async (c) => {
-        const userId = c.get(basicAuthUserIdKey);
-
-        const pages = await chatContextUseCase.getSelectablePages({
+        const pages = await aiChatUseCase.getSelectablePages({
           sessionId: c.req.param("session_id"),
-          userId: userId,
+          userId: c.get(basicAuthUserIdKey),
         });
-
         return c.json({
           pages: pages,
         });
@@ -169,18 +159,14 @@ export const createApp = async (container: DIContainer) => {
 
       // Document routes
       .get("/api/documents", async (c) => {
-        const userId = c.get(basicAuthUserIdKey);
-        const documents = documentManagementUseCase.listDocumentsByOwner(userId);
+        const documents = documentManagementUseCase.listDocumentsByOwner(c.get(basicAuthUserIdKey));
         return c.json(documents);
       })
       .get("/api/documents/:document_id", async (c) => {
         const document_id = c.req.param("document_id");
         const userId = c.get(basicAuthUserIdKey);
 
-        const document = await documentManagementUseCase.getDocumentById(
-          DocumentId.fromString(document_id),
-          userId,
-        );
+        const document = await documentManagementUseCase.getDocumentById(document_id, userId);
         if (!document) {
           return c.json({ error: "Document not found" }, 404);
         }
@@ -189,7 +175,7 @@ export const createApp = async (container: DIContainer) => {
         }
         return c.json({ ...document.analysisResult });
       })
-      .get("/api/documents/:document_id/images/*", async (c) => {
+      .get("/api/documents/:document_id/images/*", async (_c) => {
         // TODO: Implement image retrieval logic
         throw new Error("Not implemented");
       })
@@ -225,16 +211,15 @@ export const createApp = async (container: DIContainer) => {
         }
       })
       .delete("/api/documents/:document_id", async (c) => {
-        const docUseCase = await container.resolve(documentManagementUseCaseProvider);
-        const { document_id } = c.req.param();
-        const userId = c.get(basicAuthUserIdKey);
-
-        await docUseCase.deleteDocumentById(DocumentId.fromString(document_id), userId);
+        await documentManagementUseCase.deleteDocumentById(
+          c.req.param("document_id"),
+          c.get(basicAuthUserIdKey),
+        );
         return c.json({ success: true });
       })
 
       // Knowhow routes
-      .get("/api/knowhows", async (c) => {
+      .get("/api/knowhows", async (_c) => {
         throw new Error("Not implemented");
       })
   );

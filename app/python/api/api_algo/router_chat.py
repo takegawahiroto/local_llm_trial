@@ -1,5 +1,4 @@
 from typing import Literal
-from tempfile import NamedTemporaryFile
 
 from fastapi import APIRouter, BackgroundTasks
 from pydantic import BaseModel
@@ -21,8 +20,8 @@ class ChatPrepareRequest(BaseModel):
     user_id: str
     user_name: str
     user_department: str
-    is_initial_session: bool
-    document_json: str
+    init_session: bool
+    document_output_path: str
 
 
 class ChatPrepareResponse(BaseModel):
@@ -42,11 +41,8 @@ async def chat_prepare(session_id: str, req: ChatPrepareRequest) -> ChatPrepareR
 
     dialogue_runner = DialogueRunner(llm_service_adapter=openai_adapter)
 
-    if req.is_initial_session is True:
-        with NamedTemporaryFile() as temp_file:
-            temp_file.write(req.document_json.encode())
-            temp_file.flush()
-            upload_result = DocumentUploadResult.from_json_file(temp_file.name)
+    if req.init_session is True:
+        upload_result = DocumentUploadResult.from_json_file(req.document_output_path)
         dialogue_runner.init_session(
             session_data_service=session_data_service,
             document_reader_result=upload_result.document_reader_result,
@@ -62,7 +58,7 @@ class ChatDocumentRequest(BaseModel):
     user_id: str
     user_name: str
     user_department: str
-    document_json: str
+    document_output_path: str
 
 
 class ChatDocumentResponse(BaseModel):
@@ -82,10 +78,7 @@ async def get_document_for_chat(
         user_department=req.user_department,
     )
     dialogue_runner = DialogueRunner(llm_service_adapter=openai_adapter)
-    with NamedTemporaryFile() as temp_file:
-        temp_file.write(req.document_json.encode("utf-8"))
-        temp_file.flush()
-        result = DocumentUploadResult.from_json_file(temp_file.name)
+    result = DocumentUploadResult.from_json_file(req.document_output_path)
 
     pages_to_display = dialogue_runner.get_page_numbers_to_display(session_data_service)
     page_numbers = result.get_page_numbers()
@@ -197,4 +190,35 @@ async def chat_with_document(
                 chat_finished=result.is_finished,
             ),
         ]
+    )
+
+
+class ChatExportSummaryRequest(BaseModel):
+    user_id: str
+    user_name: str
+    user_department: str
+
+
+class ChatExportSummary(BaseModel):
+    summary: str
+
+
+@chat_router.post("/{session_id}/summary")
+async def export_sumarry(
+    session_id: str, req: ChatExportSummaryRequest
+) -> ChatExportSummary:
+    """
+    Endpoint to handle chat interactions with a document based on the session ID.
+    """
+    dialogue_runner = DialogueRunner(
+        llm_service_adapter=openai_adapter,
+    )
+    session_data_service = create_session_data_service(
+        session_id=session_id,
+        user_name=req.user_name,
+        user_department=req.user_department,
+    )
+    summary = dialogue_runner.get_result_as_csv_string(session_data_service)
+    return ChatExportSummary(
+        summary=summary,
     )

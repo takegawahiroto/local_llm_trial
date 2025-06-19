@@ -4,7 +4,7 @@
   "packageManager": "pnpm@10.11.0",
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit && npx biome check",
+    "check": "mise r gen && tsc --noEmit && biome check",
     "test": "npm run check && vitest run"
   },
   "dependencies": {
@@ -17,6 +17,7 @@
     "hono": "^4.7.11",
     "lru-cache": "^11.1.0",
     "openai": "^5.5.1",
+    "openapi-fetch": "^0.14.0",
     "pdfjs-dist": "^5.3.31",
     "pg": "^8.16.0",
     "pino": "^9.7.0",
@@ -24,13 +25,8 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.2",
-    "@types/node": "^22.15.23",
     "@types/pdfkit": "^0.14.0",
     "drizzle-kit": "^0.31.1",
-    "pdfkit": "^0.17.1",
-    "pino-pretty": "^13.0.0",
-    "typescript": "^5.8.3",
-    "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^3.2.0"
+    "pdfkit": "^0.17.1"
   }
 }

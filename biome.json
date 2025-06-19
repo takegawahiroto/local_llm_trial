@@ -1,28 +1,20 @@
 {
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "formatter": {
     "enabled": true,
     "formatWithErrors": false,
-    "ignore": [
-      "**/node_modules/**",
-      "**/dist/**",
-      "**/build/**",
-      "**/.claude/**"
-    ],
     "attributePosition": "auto",
     "indentStyle": "space",
     "indentWidth": 2,
     "lineEnding": "lf",
     "lineWidth": 100
   },
-  "linter": {
-    "ignore": [
-      "**/node_modules/**",
-      "**/dist/**",
-      "**/build/**",
-      "**/.claude/**"
+  "files": {
+    "includes": [
+      "app/src/**/*",
+      "packages/shared/src/**/*",
+      "!app/src/core/infra/ports/ai-module/api-schema.d.ts",
+      "!biome.json"
     ]
-  },
-  "organizeImports": {
-    "enabled": true
   }
 }

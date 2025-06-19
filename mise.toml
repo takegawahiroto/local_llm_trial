@@ -18,5 +18,39 @@ DANGEROUSLY_USE_DUMMY_ENV=1 \
 python ${PROJECT_ROOT}/scripts/fastapi-to-ts.py \
   --pyproj app/python/api \
   --app api_algo.app.app \
-  --output app/src/python-api-schema.d.ts
+  --output app/src/core/infra/ports/ai-module/api-schema.d.ts \
+"""
+
+[tasks.check]
+depends = ["check-*"]
+
+[tasks.check-biome]
+run = """
+cd ${PROJECT_ROOT} && pnpm biome check
+"""
+
+[tasks.check-app]
+depends = ["gen-python-api-schema"]
+run = """
+cd ${PROJECT_ROOT}/app && pnpm tsc --noEmit
+"""
+
+[tasks.check-shared]
+run = """
+cd ${PROJECT_ROOT}/packages/shared && pnpm tsc --noEmit
+"""
+
+[tasks.test]
+depends = ["test-*"]
+
+[tasks.test-app]
+depends = ["check-app"]
+run = """
+cd ${PROJECT_ROOT}/app && pnpm vitest run
+"""
+
+[tasks.test-shared]
+depends = ["check-shared"]
+run = """
+cd ${PROJECT_ROOT}/packages/shared && pnpm vitest run
 """

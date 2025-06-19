@@ -1,4 +1,3 @@
-from tempfile import NamedTemporaryFile
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, BackgroundTasks
@@ -15,7 +14,7 @@ select_page_router = APIRouter()
 
 
 class DocumentSelectablePagesRequest(BaseModel):
-    document_json: str
+    document_output_path: str
 
 
 class DocumentContentPage(BaseModel):
@@ -33,16 +32,13 @@ thread_pool = ThreadPoolExecutor(max_workers=4)
 
 @select_page_router.get("/{session_id}")
 async def get_selectable_pages(
-    _session_id: str,
+    session_id: str,
     req: DocumentSelectablePagesRequest,
 ) -> DocumentSelectablePagesResponse:
     """
     Endpoint to retrieve selectable pages for a document by its ID.
     """
-    with NamedTemporaryFile() as temp_file:
-        temp_file.write(req.document_json.encode("utf-8"))
-        temp_file.flush()
-        result = DocumentUploadResult.from_json_file(temp_file.name)
+    result = DocumentUploadResult.from_json_file(req.document_output_path)
     page_numbers = result.get_page_numbers()
 
     page_contents = []
@@ -68,7 +64,7 @@ class SelectPageForChatRequest(BaseModel):
     user_name: str
     user_department: str
     chat_session_id: str
-    document_json: str
+    document_output_path: str
     start_page: int
 
 
@@ -87,10 +83,7 @@ async def select_page_for_chat(
 
     # NOTE: init_sessionは初回のみ呼び出せば良いが、すでにセッションが存在するとis_initial_sessionの判定ができないので、毎回呼ぶ
     # if is_initial_session is True:
-    with NamedTemporaryFile() as temp_file:
-        temp_file.write(req.document_json.encode())
-        temp_file.flush()
-        upload_result = DocumentUploadResult.from_json_file(temp_file.name)
+    upload_result = DocumentUploadResult.from_json_file(req.document_output_path)
 
     dialogue_planner.init_session(
         session_data_service=session_data_service,
