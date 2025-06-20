@@ -1,4 +1,4 @@
-export * as deps from "./deps";
+export * from "./deps";
 export type {
   AuthResult,
   BasicAuthInfoRepository,
@@ -6,7 +6,7 @@ export type {
   UserAuthInfo,
 } from "./domain";
 
-export { FixedBasicAuthInfoRepository } from "./fixed/index";
-export { BasicAuthUseCase, PasswordHasher } from "./usecase/index";
+export { FixedBasicAuthInfoRepository } from "./infra/fixed/index";
+export { BasicAuthUseCase, type PasswordHasher } from "./usecase/index";
 
-// drizzle, honoなどを使う場合は利用側がimport
+// drizzle, honoなどを個別に使う場合は利用側がインポート

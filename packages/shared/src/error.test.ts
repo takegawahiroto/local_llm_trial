@@ -4,9 +4,7 @@ import { CustomErrorBase, throwIfCustomError } from "./error";
 describe("CustomErrorBase", () => {
   describe("カスタムエラークラス", () => {
     test("CustomErrorBaseを継承したエラークラスが正しく動作する", () => {
-      class TestError extends CustomErrorBase {
-        name = "TestError";
-      }
+      class TestError extends CustomErrorBase {}
 
       const error = new TestError("test message");
 
@@ -18,9 +16,7 @@ describe("CustomErrorBase", () => {
 
     describe("instanceof チェック", () => {
       test("カスタムエラーがCustomErrorBaseのインスタンスである", () => {
-        class CustomError extends CustomErrorBase {
-          name = "CustomError";
-        }
+        class CustomError extends CustomErrorBase {}
 
         const error = new CustomError("test");
 
@@ -39,13 +35,9 @@ describe("CustomErrorBase", () => {
 
     describe("継承", () => {
       test("継承階層が正しく動作する", () => {
-        class BaseCustomError extends CustomErrorBase {
-          name = "BaseCustomError";
-        }
+        class BaseCustomError extends CustomErrorBase {}
 
-        class SpecificError extends BaseCustomError {
-          name = "SpecificError";
-        }
+        class SpecificError extends BaseCustomError {}
 
         const error = new SpecificError("specific error");
 
@@ -61,9 +53,7 @@ describe("CustomErrorBase", () => {
   describe("throwIfCustomError", () => {
     describe("CustomErrorBaseエラーの場合", () => {
       test("CustomErrorBaseエラーをスローする", () => {
-        class TestError extends CustomErrorBase {
-          name = "TestError";
-        }
+        class TestError extends CustomErrorBase {}
 
         const error = new TestError("test error");
 
@@ -72,13 +62,9 @@ describe("CustomErrorBase", () => {
       });
 
       test("異なるエラータイプを正しくスローする", () => {
-        class ValidationError extends CustomErrorBase {
-          name = "ValidationError";
-        }
+        class ValidationError extends CustomErrorBase {}
 
-        class NetworkError extends CustomErrorBase {
-          name = "NetworkError";
-        }
+        class NetworkError extends CustomErrorBase {}
 
         const validationError = new ValidationError("validation failed");
         const networkError = new NetworkError("network failed");
@@ -88,9 +74,7 @@ describe("CustomErrorBase", () => {
       });
 
       test("継承チェーンが正しく動作してスローする", () => {
-        class BaseApiError extends CustomErrorBase {
-          name = "BaseApiError";
-        }
+        class BaseApiError extends CustomErrorBase {}
 
         class HttpError extends BaseApiError {
           name = "HttpError";
@@ -165,9 +149,7 @@ describe("CustomErrorBase", () => {
         });
 
         test("混在した値からCustomErrorのみをスローする", () => {
-          class TestError extends CustomErrorBase {
-            name = "TestError";
-          }
+          class TestError extends CustomErrorBase {}
 
           const mixedValues: unknown[] = [
             new TestError("custom error"),

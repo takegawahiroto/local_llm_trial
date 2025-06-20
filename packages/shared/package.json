@@ -1,11 +1,55 @@
 {
-  "name": "@pkshatechnology/ags-swe-onion-shared",
+  "name": "@pkshatechnology/onion-shared",
   "version": "0.0.0",
   "packageManager": "pnpm@10.11.0",
   "type": "module",
-  "scripts": {
-    "check": "tsc --noEmit && biome check",
-    "test": "pnpm run check && vitest run"
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./basicAuth": {
+      "import": {
+        "types": "./dist/basicAuth/index.d.ts",
+        "default": "./dist/basicAuth/index.js"
+      },
+      "require": {
+        "types": "./dist/basicAuth/index.d.cts",
+        "default": "./dist/basicAuth/index.cjs"
+      }
+    },
+    "./basicAuth/hono": {
+      "import": {
+        "types": "./dist/basicAuth/hono/index.d.ts",
+        "default": "./dist/basicAuth/hono/index.js"
+      },
+      "require": {
+        "types": "./dist/basicAuth/hono/index.d.cts",
+        "default": "./dist/basicAuth/hono/index.cjs"
+      }
+    }
+  },
+  "tsup": {
+    "entry": [
+      "src/index.ts",
+      "src/basicAuth/index.ts",
+      "src/basicAuth/hono/index.ts"
+    ],
+    "splitting": false,
+    "sourcemap": true,
+    "clean": true,
+    "dts": true,
+    "format": [
+      "cjs",
+      "esm"
+    ],
+    "target": "es2024"
   },
   "dependencies": {
     "lru-cache": "^11.1.0",

@@ -104,6 +104,10 @@
  *     - resolve() は常に Promise で返す
  **/
 
+import { createLogger } from "./logging";
+
+const logger = createLogger("DIContainer");
+
 export type DependencyToken<T> = symbol & { readonly __type?: T };
 
 /**
@@ -187,6 +191,7 @@ export class DIContainer {
    */
   public registerValue<T>(token: DependencyToken<T>, value: T): void {
     this.assertNotRegistered(token);
+    logger.trace(`Registering value for token: ${(token as symbol).description}`);
     this.providers.set(token, {
       dependencies: {},
       factory: () => value,
@@ -200,6 +205,7 @@ export class DIContainer {
     def: ReturnType<typeof defineProvider<T, Deps>>,
   ): void {
     this.assertNotRegistered(def.token);
+    logger.trace(`Registering provider for token: ${(def.token as symbol).description}`);
     this.providers.set(def.token, def.provider as AnyProvider);
   }
 
@@ -260,6 +266,7 @@ export class DIContainer {
     token: DependencyToken<T>,
     chain: DependencyToken<unknown>[],
   ): Promise<T> {
+    logger.trace(`Resolving token: ${(token as symbol).description}`);
     /* 循環検出 */
     if (chain.includes(token)) {
       throw new CircularDependencyError([...chain, token].map((t) => t as symbol));
@@ -290,8 +297,10 @@ export class DIContainer {
         }
         const inst = await provider.factory(args);
         this.singletons.set(token, inst); // 完成したら実体へ置換
+        logger.trace(`Resolved token: ${(token as symbol).description}`);
         return inst;
       } catch (err) {
+        console.error(`Error resolving token: ${(token as symbol).description}`, err);
         this.singletons.delete(token); // 失敗したら削除し再試行可
         throw err;
       }

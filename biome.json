@@ -11,9 +11,8 @@
   },
   "files": {
     "includes": [
-      "app/src/**/*",
-      "packages/shared/src/**/*",
-      "!app/src/core/infra/ports/ai-module/api-schema.d.ts",
+      "packages/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
+      "!packages/core/src/infra/ports/ai-module/api-schema.d.ts",
       "!biome.json"
     ]
   }

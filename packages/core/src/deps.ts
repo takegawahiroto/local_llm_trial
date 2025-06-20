@@ -1,0 +1,242 @@
+import {
+  AsyncLocalStorageTransactionManager,
+  type DependencyToken,
+  type DIContainer,
+  defineDependency,
+  defineProvider,
+  type TransactionAdapter,
+  type TransactionManager,
+} from "@pkshatechnology/onion-shared";
+import {
+  type BasicAuthUseCase,
+  deps as basicAuthDeps,
+  providers as basicAuthProviders,
+} from "@pkshatechnology/onion-shared/basicAuth";
+
+import type { ChatMessageRepository, ChatSessionRepository } from "./domain/chat/repository";
+import type { DocumentRepository } from "./domain/document/repository";
+import type { UserRepository } from "./domain/user/repository";
+import type { DrizzlePgDatabase, DrizzlePgTransaction } from "./infra/db-drizzle-pg/transaction";
+import { APIAIModulePort } from "./infra/ports/ai-module/api-ai-module";
+import { MockAIChatModule as MockAIModule } from "./infra/ports/ai-module/mock-ai-module";
+import { AwsBatchDocumentAnalysisQueue } from "./infra/ports/document-analyzer/aws-batch-document-analyzer";
+import { MockDocumentAnalysisQueue } from "./infra/ports/document-analyzer/mock-document-analyzer";
+import { PdfjsMetadataExtractorProcessorImpl } from "./infra/ports/document-metadata/pdfjs-document-metadata";
+import { LocalDocumentStorage } from "./infra/ports/document-storage/local-document-storage";
+import { S3DocumentStorage } from "./infra/ports/document-storage/s3-document-storage";
+import { AzureOpenAIMessageCorrection } from "./infra/ports/text-correction/azure-openai-text-correction";
+import { MockTextCorrectionPort } from "./infra/ports/text-correction/mock-text-correction";
+import {
+  ChatSessionUseCase,
+  ChatWithAIUseCase,
+  DocumentManagementUseCase,
+  DocumentUploadUseCase,
+  UserProfileUseCase,
+} from "./usecase";
+import type {
+  AIModulePort,
+  DocumentAnalysisQueue,
+  DocumentMetadataExtractor,
+  DocumentStorage,
+  TextCorrectionPort,
+} from "./usecase/ports";
+
+export const deps = {
+  // common
+  TransactionManager: defineDependency<TransactionManager>("TransactionManager"),
+  DrizzlePgTransactionAdapter: defineDependency<TransactionAdapter<DrizzlePgTransaction>>(
+    "DrizzlePgTransactionAdapter",
+  ),
+
+  // repositories
+  ChatSessionRepository: defineDependency<ChatSessionRepository>("ChatSessionRepository"),
+  ChatMessageRepository: defineDependency<ChatMessageRepository>("ChatMessageRepository"),
+  DocumentRepository: defineDependency<DocumentRepository>("DocumentRepository"),
+  UserRepository: defineDependency<UserRepository>("UserRepository"),
+  BasicAuthInfoRepository: basicAuthDeps.BasicAuthInfoRepository,
+
+  // ports
+  AIModulePort: defineDependency<AIModulePort>("AIModulePort"),
+  DocumentAnalysisQueue: defineDependency<DocumentAnalysisQueue>("DocumentAnalysisQueue"),
+  DocumentMetadataExtractor: defineDependency<DocumentMetadataExtractor>(
+    "DocumentMetadataExtractor",
+  ),
+  DocumentStorage: defineDependency<DocumentStorage>("DocumentStorage"),
+  TextCorrectionPort: defineDependency<TextCorrectionPort>("TextCorrectionPort"),
+
+  // usecases
+  UserProfileUseCase: defineDependency<UserProfileUseCase>("UserProfileUseCase"),
+  DocumentManagementUseCase: defineDependency<DocumentManagementUseCase>(
+    "DocumentManagementUseCase",
+  ),
+  DocumentUploadUseCase: defineDependency<DocumentUploadUseCase>("DocumentUploadUseCase"),
+  ChatSessionUseCase: defineDependency<ChatSessionUseCase>("ChatSessionUseCase"),
+  ChatWithAIUseCase: defineDependency<ChatWithAIUseCase>("ChatWithAIUseCase"),
+  BasicAuthUseCase: basicAuthDeps.BasicAuthUseCase,
+};
+
+const definePortProvider = <
+  Tk extends DependencyToken<unknown>,
+  T extends new (
+    // biome-ignore lint/suspicious/noExplicitAny: 型推論に必要
+    ...args: any
+    // biome-ignore lint/suspicious/noExplicitAny: 型推論に必要
+  ) => any,
+>(
+  token: Tk,
+  port: T,
+) => {
+  return (container: DIContainer, ...params: ConstructorParameters<T>) =>
+    container.registerProvider(
+      defineProvider(token, {
+        dependencies: {},
+        factory: () => new port(...params),
+      }),
+    );
+};
+
+export const providers = {
+  Transaction: {
+    drizzlePg: (db: DrizzlePgDatabase, container: DIContainer) => {
+      const manager = new AsyncLocalStorageTransactionManager<DrizzlePgTransaction>(db);
+      container.registerValue(deps.TransactionManager, manager);
+      container.registerValue(deps.DrizzlePgTransactionAdapter, manager);
+    },
+  },
+  repositories: {
+    drizzlePg: (container: DIContainer) => {
+      const drizzlePg = import("./infra/db-drizzle-pg");
+      container.registerProvider(
+        defineProvider(deps.ChatSessionRepository, {
+          dependencies: {
+            txAdapter: deps.DrizzlePgTransactionAdapter,
+          },
+          factory: async ({ txAdapter }) =>
+            new (await drizzlePg).DrizzleChatSessionRepository(txAdapter),
+        }),
+      );
+      container.registerProvider(
+        defineProvider(deps.ChatMessageRepository, {
+          dependencies: {
+            txAdapter: deps.DrizzlePgTransactionAdapter,
+          },
+          factory: async ({ txAdapter }) =>
+            new (await drizzlePg).DrizzleChatMessageRepository(txAdapter),
+        }),
+      );
+      container.registerProvider(
+        defineProvider(deps.DocumentRepository, {
+          dependencies: {
+            txAdapter: deps.DrizzlePgTransactionAdapter,
+          },
+          factory: async ({ txAdapter }) =>
+            new (await drizzlePg).DrizzleDocumentRepository(txAdapter),
+        }),
+      );
+      container.registerProvider(
+        defineProvider(deps.UserRepository, {
+          dependencies: {
+            txAdapter: deps.DrizzlePgTransactionAdapter,
+          },
+          factory: async ({ txAdapter }) => new (await drizzlePg).DrizzleUserRepository(txAdapter),
+        }),
+      );
+      container.registerProvider(
+        basicAuthProviders.BasicAuthInfoRepository.drizzlePg(deps.DrizzlePgTransactionAdapter),
+      );
+    },
+  },
+  //usecases
+  usecases: (
+    container: DIContainer,
+    config: {
+      basicAuth: ConstructorParameters<typeof BasicAuthUseCase>[0]["config"];
+    },
+  ) => {
+    container.registerProvider(
+      defineProvider(deps.UserProfileUseCase, {
+        dependencies: {
+          transactionManager: deps.TransactionManager,
+          userRepository: deps.UserRepository,
+        },
+        factory: (deps) => new UserProfileUseCase(deps),
+      }),
+    );
+    container.registerProvider(
+      defineProvider(deps.DocumentManagementUseCase, {
+        dependencies: {
+          transactionManager: deps.TransactionManager,
+          documentRepository: deps.DocumentRepository,
+        },
+        factory: (deps) => new DocumentManagementUseCase(deps),
+      }),
+    );
+    container.registerProvider(
+      defineProvider(deps.DocumentUploadUseCase, {
+        dependencies: {
+          transactionManager: deps.TransactionManager,
+          documentRepository: deps.DocumentRepository,
+          documentStorage: deps.DocumentStorage,
+          metadataExtractor: deps.DocumentMetadataExtractor,
+          analysisQueue: deps.DocumentAnalysisQueue,
+        },
+        factory: (deps) => new DocumentUploadUseCase(deps),
+      }),
+    );
+    container.registerProvider(
+      defineProvider(deps.ChatSessionUseCase, {
+        dependencies: {
+          transactionManager: deps.TransactionManager,
+          chatSessionRepository: deps.ChatSessionRepository,
+          chatMessageRepository: deps.ChatMessageRepository,
+          documentRepository: deps.DocumentRepository,
+          userRepository: deps.UserRepository,
+        },
+        factory: (deps) => new ChatSessionUseCase(deps),
+      }),
+    );
+    container.registerProvider(
+      defineProvider(deps.ChatWithAIUseCase, {
+        dependencies: {
+          transactionManager: deps.TransactionManager,
+          chatSessionRepository: deps.ChatSessionRepository,
+          chatMessageRepository: deps.ChatMessageRepository,
+          documentRepository: deps.DocumentRepository,
+          userRepository: deps.UserRepository,
+          aiModulePort: deps.AIModulePort,
+          textCorrectionPort: deps.TextCorrectionPort,
+        },
+        factory: (deps) => new ChatWithAIUseCase(deps),
+      }),
+    );
+    container.registerProvider(
+      basicAuthProviders.BasicAuthUseCase(deps.TransactionManager, config.basicAuth),
+    );
+  },
+
+  // ports
+  ports: {
+    AIModulePort: {
+      api: definePortProvider(deps.AIModulePort, APIAIModulePort),
+      mock: definePortProvider(deps.AIModulePort, MockAIModule),
+    },
+    DocumentAnalysisQueue: {
+      mock: definePortProvider(deps.DocumentAnalysisQueue, MockDocumentAnalysisQueue),
+      awsBatch: definePortProvider(deps.DocumentAnalysisQueue, AwsBatchDocumentAnalysisQueue),
+    },
+    DocumentMetadataExtractor: {
+      pdfjs: definePortProvider(
+        deps.DocumentMetadataExtractor,
+        PdfjsMetadataExtractorProcessorImpl,
+      ),
+    },
+    DocumentStorage: {
+      local: definePortProvider(deps.DocumentStorage, LocalDocumentStorage),
+      s3: definePortProvider(deps.DocumentStorage, S3DocumentStorage),
+    },
+    TextCorrectionPort: {
+      azureOpenAI: definePortProvider(deps.TextCorrectionPort, AzureOpenAIMessageCorrection),
+      mock: definePortProvider(deps.TextCorrectionPort, MockTextCorrectionPort),
+    },
+  },
+};

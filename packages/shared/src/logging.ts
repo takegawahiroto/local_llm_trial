@@ -30,41 +30,50 @@ export type LogObject = {
 
 export interface Logger {
   /**
+   * トレースレベルのログ出力
+   * @param message - ログメッセージ
+   * @param opts - ログオプション
+   */
+  trace(message: string, opts?: LogOptions): void;
+  /**
    * デバッグログ出力
    * @param message - ログメッセージ
-   * @param context - 追加情報
+   * @param opts - ログオプション
    */
   debug(message: string, opts?: LogOptions): void;
 
   /**
    * 情報ログ出力
    * @param message - ログメッセージ
-   * @param context - 追加情報
+   * @param opts - ログオプション
    */
   info(message: string, opts?: LogOptions): void;
 
   /**
    * 警告ログ出力
    * @param message - ログメッセージ
-   * @param context - 追加情報
+   * @param opts - ログオプション
    */
-  warn(message: string, opts?: { context?: Record<string, unknown>; error?: Error }): void;
+  warn(message: string, opts?: LogOptions): void;
 
   /**
    * エラーログ出力
    * @param message - ログメッセージ
-   * @param context - 追加情報
+   * @param opts - ログオプション
    */
-  error(message: string, opts?: { context?: Record<string, unknown>; error?: Error }): void;
+  error(message: string, opts?: LogOptions): void;
 }
 
 /** ログレベルを表す型 */
-export type LogLevel = "debug" | "info" | "warn" | "error";
+export type LogLevel = "debug" | "info" | "warn" | "error" | "trace";
 
 /** ログフォーマット */
 export type LogFormat = "json" | "dev";
 
 const logLevel = (() => {
+  if (process.env.LOG_LEVEL === "trace") {
+    return "trace";
+  }
   if (process.env.LOG_LEVEL === "debug") {
     return "debug";
   }
@@ -140,6 +149,11 @@ export const createLogger = (name: string): Logger => {
       captures.set(name, []);
     }
     return {
+      trace: (message, opts) => {
+        const logEntry = logObj(name, message, opts);
+        captures.get(name)?.push(logEntry);
+        pinoLogger.trace(logEntry);
+      },
       debug: (message, opts) => {
         const logEntry = logObj(name, message, opts);
         captures.get(name)?.push(logEntry);
@@ -163,6 +177,9 @@ export const createLogger = (name: string): Logger => {
     };
   }
   return {
+    trace: (message, opts) => {
+      pinoLogger.trace(logObj(name, message, opts));
+    },
     debug: (message, opts) => {
       pinoLogger.debug(logObj(name, message, opts));
     },

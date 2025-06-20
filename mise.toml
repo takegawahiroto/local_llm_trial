@@ -1,13 +1,27 @@
 [env]
-MISE_PYTHON_COMPILE = "false"           # miseのインデックスがおかしくなる場合があるのでfalse. エラー出た場合は~/.cache/miseを消すと治る事がある
-MISE_PYTHON_PRECOMPILED_ARCH = "x86_64" # torch使うためにx86_64を明示(macの場合はrosetta2を使う)
+# torch使うためにx86_64を明示(macの場合はrosetta2を使う)
+MISE_PYTHON_PRECOMPILED_ARCH = "x86_64"
+# miseのインデックスがおかしくなる場合があるのfalse. エラー出た場合は~/.cache/miseを消すと治る事がある
+MISE_PYTHON_COMPILE = "false"
+# devcontainerなどでLOCALSTACK_HOSTが設定されていればそれを使い、その他はデフォルトのlocalhost:4570を使う
+LOCALSTACK_HOST = "{{ get_env(name='LOCALSTACK_HOST', default='localhost:4570') }}"
 
-PROJECT_ROOT = "{{ config_root }}"
 
 [tools]
 node = "24"
 pnpm = "10"
 python = "3.10.18"
+"pipx:uv" = "0.7"
+
+[vars]
+python_api_dts = "app/src/core/infra/ports/ai-module/api-schema.d.ts"
+python_api_dir = "app/python/api"
+
+[tasks.install-deps]
+run = """
+pnpm install --frozen-lockfile
+cd app/python/api && uv sync
+"""
 
 [tasks.gen]
 depends = ["gen-*"]
@@ -15,42 +29,49 @@ depends = ["gen-*"]
 [tasks.gen-python-api-schema]
 run = """
 DANGEROUSLY_USE_DUMMY_ENV=1 \
-python ${PROJECT_ROOT}/scripts/fastapi-to-ts.py \
-  --pyproj app/python/api \
+python scripts/fastapi-to-ts.py \
+  --pyproj {{vars.python_api_dir}} \
   --app api_algo.app.app \
-  --output app/src/core/infra/ports/ai-module/api-schema.d.ts \
+  --output {{vars.python_api_dts}} \
 """
+sources = ["{{vars.python_api_dir}}/**/*.py"]
+outputs = ["{{vars.python_api_dts}}"]
+
 
 [tasks.check]
 depends = ["check-*"]
 
 [tasks.check-biome]
-run = """
-cd ${PROJECT_ROOT} && pnpm biome check
-"""
+run = "pnpm biome check"
 
 [tasks.check-app]
 depends = ["gen-python-api-schema"]
-run = """
-cd ${PROJECT_ROOT}/app && pnpm tsc --noEmit
-"""
+run = "pnpm tsc --noEmit"
+dir = "app"
 
 [tasks.check-shared]
-run = """
-cd ${PROJECT_ROOT}/packages/shared && pnpm tsc --noEmit
-"""
+run = "pnpm tsc --noEmit"
+dir = "packages/onion-shared"
 
 [tasks.test]
 depends = ["test-*"]
 
 [tasks.test-app]
 depends = ["check-app"]
-run = """
-cd ${PROJECT_ROOT}/app && pnpm vitest run
-"""
+run = "pnpm vitest run"
 
 [tasks.test-shared]
 depends = ["check-shared"]
-run = """
-cd ${PROJECT_ROOT}/packages/shared && pnpm vitest run
-"""
+run = "cd packages/onion-shared && pnpm vitest run"
+
+[tasks.build]
+depends = ["build-*"]
+
+[tasks.build-shared]
+run = "cd packages/onion-shared && pnpm tsup"
+
+[tasks.build-core]
+run = "cd packages/toyota-kt-core && pnpm tsup"
+
+[tasks.build-api]
+run = "cd packages/toyota-kt-api && pnpm tsup"

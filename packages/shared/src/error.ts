@@ -2,7 +2,17 @@
  * カスタムエラーの基底クラス
  */
 export abstract class CustomErrorBase extends Error {
-  name = "CustomErrorBase";
+  constructor(message: string, { cause }: { cause?: unknown } = {}) {
+    super(message, { cause });
+
+    // サブクラスの名前を name プロパティに設定します。
+    this.name = new.target.name;
+
+    // V8エンジン（Node.js, Chromeなど）でスタックトレースを正しくキャプチャするためのおまじないです。
+    if (Error.captureStackTrace) {
+      Error.captureStackTrace(this, this.constructor);
+    }
+  }
 }
 
 /**

@@ -92,8 +92,9 @@ export type TransactionalDatabase<NativeTx> = {
 export class AsyncLocalStorageTransactionManager<NativeTx>
   implements TransactionManager, TransactionAdapter<NativeTx>
 {
-  private als = new AsyncLocalStorage<TransactionHandle>();
   private db: TransactionalDatabase<NativeTx>;
+
+  private als = new AsyncLocalStorage<TransactionHandle>();
   private txMap = new WeakMap<TransactionHandle, NativeTx>();
 
   /**

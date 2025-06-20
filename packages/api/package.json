@@ -1,0 +1,32 @@
+{
+  "name": "@pkshatechnology/toyota-kt-api",
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.11.0",
+  "type": "module",
+  "dependencies": {
+    "@pkshatechnology/toyota-kt-core": "workspace:^",
+    "@pkshatechnology/onion-shared": "workspace:^",
+    "@hono/node-server": "^1.14.4",
+    "@hono/zod-validator": "^0.7.0",
+    "drizzle-orm": "^0.43.1",
+    "hono": "^4.7.11",
+    "pg": "^8.16.0",
+    "source-map-support": "^0.5.21",
+    "zod": "^3.25.28"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.4"
+  },
+  "tsup": {
+    "entry": [
+      "src/main.ts"
+    ],
+    "format": [
+      "esm"
+    ],
+    "dts": true,
+    "sourcemap": true,
+    "clean": true,
+    "target": "es2024"
+  }
+}

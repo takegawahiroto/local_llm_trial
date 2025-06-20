@@ -12,3 +12,6 @@ wheels/
 node_modules/
 mise.local.toml
 .aider*
+
+.env*
+!.env.development

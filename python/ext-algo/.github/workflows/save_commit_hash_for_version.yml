@@ -1,0 +1,33 @@
+name: Update Version File Safely
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'knowledge_transfer/version.py'
+
+permissions:
+  contents: write
+
+jobs:
+  update-version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0  # 完全履歴を取得
+
+      - name: Generate version file
+        run: |
+          echo "__version__ = \"$(git rev-parse --short HEAD)\"" > knowledge_transfer/version.py
+
+      - name: Commit version file
+        if: ${{ github.actor != 'github-actions[bot]' }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'actions@github.com'
+          git add knowledge_transfer/version.py
+          git commit -m "chore: update version [skip ci]"
+          git push

@@ -1,0 +1,75 @@
+[tool.poetry]
+name = "toyota-knowledge-transfer"
+version = "0.1.0"
+description = ""
+authors = ["Meguru Takasaki <meguru.takasaki@pkshatech.com>", "Takuma Furukawa <takuma.furukawa@pkshatech.com>"]
+readme = "README.md"
+packages = [
+    { include = "knowledge_transfer" },
+]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+python-dotenv = "^1.0.1"
+pdf2image = "^1.17.0"
+boto3 = "^1.34.142"
+pymupdf = "^1.24.7"
+sentence-transformers = "^2.3.1"
+torch = {version = "2.2.0", source = "torch_cpu"}
+numpy = "<2.0.0"
+sentencepiece = "^0.2.0"
+pdfminer-six = "^20240706"
+anthropic = "^0.49.0"
+openai = "^1.72.0"
+pydantic = "^2.11.3"
+tenacity = "^9.1.2"
+
+[tool.poetry.group.dev.dependencies]
+jupyter = "^1.0.0"
+pytest = "^8.3.2"
+black = "^24.8.0"
+isort = "^5.13.2"
+
+[[tool.poetry.source]]
+name = "torch_cpu"
+url = "https://download.pytorch.org/whl/cpu"
+priority = "explicit"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+testpaths = [
+    "tests"
+]
+norecursedirs = [
+    "submodules/tests"
+]
+
+[tool.isort]
+profile = "black"
+line_length = 88
+multi_line_output = 3
+include_trailing_comma = true
+force_grid_wrap = 0
+use_parentheses = true
+ensure_newline_before_comments = true
+
+[tool.black]
+line-length = 88
+target-version = ['py310']
+include = '\.pyi?$'
+extend-exclude = '''
+/(
+  # directories
+  \.eggs
+  | \.git
+  | \.hg
+  | \.mypy_cache
+  | \.tox
+  | \.venv
+  | build
+  | dist
+)/
+'''

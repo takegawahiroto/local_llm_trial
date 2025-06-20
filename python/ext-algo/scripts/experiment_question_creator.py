@@ -1,0 +1,95 @@
+import argparse
+import json
+import os
+from pathlib import Path
+
+import pandas as pd
+from anthropic import AnthropicBedrock
+from dotenv import load_dotenv
+
+from knowledge_transfer.dialogue_planner.providers.question_creator import (
+    LLMChunkQuestionCreator,
+)
+from knowledge_transfer.document_reader.interfaces.document_chunker import (
+    ChunkedDocument,
+)
+from knowledge_transfer.document_reader.interfaces.document_knowhow_extractor import (
+    DocumentKnowhow,
+)
+from knowledge_transfer.services.cache_decorator import CacheDecorator
+from knowledge_transfer.services.llm_v2 import LLMServiceAdapter
+
+
+def main():
+    # Load environment variables
+    load_dotenv()
+
+    # claude 3.5 sonnet client
+    client = AnthropicBedrock(aws_region=os.getenv("AWS_CLAUDE_REGION"), timeout=60.0)
+    model_name = os.getenv("AWS_CLAUDE_MODEL_SONNET")
+
+    llm_service = LLMServiceAdapter(client)
+    llm_service = CacheDecorator(llm_service, cache_dir="cache/llm_cache")
+
+    parser = argparse.ArgumentParser(
+        description="Create questions from document chunks and knowhow"
+    )
+    parser.add_argument(
+        "--chunked_doc",
+        type=str,
+        required=True,
+        help="Path to chunked document JSON file",
+    )
+    parser.add_argument(
+        "--knowhow", type=str, required=True, help="Path to knowhow JSON file"
+    )
+    args = parser.parse_args()
+
+    # Load chunked document
+    chunked_document = ChunkedDocument.from_json_file(args.chunked_doc)
+
+    # Load knowhow
+    document_knowhow = DocumentKnowhow.from_json_file(args.knowhow)
+
+    # Initialize question creator
+    question_creator = LLMChunkQuestionCreator(
+        llm_service=llm_service, model_name=model_name
+    )
+
+    # Create questions
+    questions = question_creator.create_question(chunked_document, document_knowhow)
+
+    # Save results as JSON
+    output_json_path = Path(args.knowhow).parent / "created_questions.json"
+    output_json_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with open(output_json_path, "w", encoding="utf-8") as f:
+        json.dump([q.model_dump() for q in questions], f, ensure_ascii=False, indent=2)
+
+    # Save results as CSV
+    output_csv_path = Path(args.knowhow).parent / "created_questions.csv"
+    questions_data = []
+    for q in questions:
+        questions_data.append(
+            {
+                "セッションID": q.session_idx,
+                "ページ": q.page_name,
+                "質問の目的": q.purpose,
+                "質問内容": q.content,
+                "関連するノウハウ": q.knowledge_content,
+                "知識類型": q.category,
+                "資料からは不明瞭な点": q.unclear_points,
+                "資料内容から推測した仮説的回答": q.hypothetical_answer,
+                "資料内容を踏まえた現在の理解": q.current_understanding,
+                "資料の趣旨と質問の関連": q.document_relevance,
+            }
+        )
+
+    df = pd.DataFrame(questions_data)
+    df.sort_values(by=["ページ", "セッションID"], inplace=True)
+    df.to_csv(output_csv_path, index=False, encoding="utf-8")
+    print(f"質問リストを {output_csv_path} に出力しました")
+
+
+if __name__ == "__main__":
+    main()

@@ -21,22 +21,6 @@ export type AuthResult =
       isAuthenticated: false;
     };
 
-export interface BasicAuthUseCase {
-  /**
-   * ユーザー認証（Basic認証）
-   *
-   * @param username - ユーザー名
-   * @param password - パスワード
-   * @returns 認証結果
-   */
-  authenticateUser: (username: string, password: string) => Promise<AuthResult>;
-
-  /**
-   * ユーザー認証情報を登録
-   */
-  registerUserAuthInfo: (userId: string, username: string, password: string) => Promise<void>;
-}
-
 export interface PasswordHasher {
   /**
    * パスワードをハッシュ化
@@ -57,12 +41,12 @@ export interface PasswordHasher {
   verify: (hashedPassword: string, salt: string, password: string) => Promise<boolean>;
 }
 
-const defaultPasswordPolicy: PasswordPolicy = {
+export const minimum8CharsPasswordPolicy: PasswordPolicy = {
   verify: async (password: string) => password.length >= 8,
   description: "パスワードは8文字以上である必要があります",
 };
 
-const defaultPasswordHasher: PasswordHasher = {
+export const argon2PasswordHasher: PasswordHasher = {
   hashPassword: async (password: string) => {
     const argon2 = await import("argon2");
     const hashedPassword = await argon2.hash(password);
@@ -78,8 +62,8 @@ const defaultPasswordHasher: PasswordHasher = {
 export interface BasicAuthUseCaseDeps {
   transactionManager: TransactionManager;
   basicAuthInfoRepo: BasicAuthInfoRepository;
-  passwordPolicy?: PasswordPolicy;
-  passwordHasher?: PasswordHasher;
+  passwordPolicy: PasswordPolicy;
+  passwordHasher: PasswordHasher;
   config?: {
     enableCache?: boolean; // キャッシュを有効にするかどうか
     cacheTtl?: number; // キャッシュのTTL（ミリ秒）
@@ -87,7 +71,7 @@ export interface BasicAuthUseCaseDeps {
   };
 }
 
-export class BasicAuthUseCaseImpl implements BasicAuthUseCase {
+export class BasicAuthUseCase {
   private readonly txManager: TransactionManager;
   private readonly passwordPolicy: PasswordPolicy;
   private readonly passwordHasher: PasswordHasher;
@@ -106,8 +90,8 @@ export class BasicAuthUseCaseImpl implements BasicAuthUseCase {
   constructor(deps: BasicAuthUseCaseDeps) {
     this.txManager = deps.transactionManager;
     this.basicAuthInfoRepo = deps.basicAuthInfoRepo;
-    this.passwordHasher = deps.passwordHasher ?? defaultPasswordHasher;
-    this.passwordPolicy = deps.passwordPolicy ?? defaultPasswordPolicy;
+    this.passwordHasher = deps.passwordHasher;
+    this.passwordPolicy = deps.passwordPolicy;
 
     this.cacheEnabled = deps.config?.enableCache ?? false;
     this.cache = new LRUCache<string, UserAuthInfo>({

@@ -1,0 +1,61 @@
+import { z } from "zod";
+
+const s3Uri = (name: string) =>
+  z
+    .string()
+    .refine((uri) => uri.startsWith("s3://"), {
+      message: `${name} must start with 's3://'.`,
+    })
+    .transform((uri) => {
+      const parts = uri.replace("s3://", "").split("/");
+      return {
+        bucketName: parts[0],
+        prefix: parts.slice(1).join("/"),
+      };
+    })
+    .refine((data) => data.bucketName && data.prefix, {
+      message: `${name} must contain both bucket name and prefix.`,
+    });
+
+const postgresUrl = (name: string) =>
+  z
+    .string()
+    .refine((url) => url.startsWith("postgres://") || url.startsWith("pglite://"), {
+      message: `${name} must start with 'postgres://' or 'pglite://'.`,
+    })
+    .transform((url) => {
+      if (url.startsWith("pglite://")) {
+        return {
+          type: "pglite",
+          dataPath: url.replace("pglite://", ""),
+        };
+      }
+      return {
+        type: "postgres",
+        connectionString: url,
+      };
+    });
+
+export const envSchema = z.object({
+  AZURE_SPEECH_API_KEY: z.string().min(1),
+  AZURE_SPEECH_REGION: z.string().optional().default("japaneast"),
+
+  AZURE_OPENAI_API_KEY: z.string().min(1),
+  AZURE_OPENAI_ENDPOINT: z.string().url(),
+  AZURE_OPENAI_API_VERSION: z.string().optional().default("2024-04-01-preview"),
+  AZURE_OPENAI_MAIN_MODEL: z.string().min(1),
+  AZURE_OPENAI_FAST_MODEL: z.string().min(1),
+
+  S3_ENDPOINT_URL: z.string().optional(),
+
+  TEXT_CORRECTION_CACHE_S3_URI: s3Uri("TEXT_CORRECTION_CACHE_S3_URI"),
+  DOCUMENT_STORAGE_S3_URI: s3Uri("DOCUMENT_STORAGE_S3_URI"),
+
+  DATABASE: postgresUrl("DATABASE_URL"),
+
+  ALGO_API_BASE_URL: z.string().url(),
+});
+
+export type Env = z.infer<typeof envSchema>;
+export const env = envSchema.parse(process.env);
+console.log("Environment variables loaded and validated:", env);

@@ -1,4 +1,4 @@
-import type { TransactionHandle } from "@shared/transaction";
+import type { TransactionHandle } from "../../transaction";
 import type { UserAuthInfo } from "./model";
 
 export interface BasicAuthInfoRepository {
