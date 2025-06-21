@@ -59,7 +59,12 @@ run = "pnpm tsc --noEmit"
 dir = "packages/shared"
 
 [tasks.test]
-depends = ["test-*"]
+run = """
+set -eu
+mise test-shared || exit 1
+mise test-core || exit 1
+mise test-api || exit 1
+"""
 
 [tasks.test-core]
 depends = ["check-core"]
@@ -80,15 +85,15 @@ dir = "packages/shared"
 depends = ["build-*"]
 
 [tasks.build-shared]
-run = "pnpm tsup"
+run = "pnpm tsup --clean"
 dir = "packages/shared"
 
 [tasks.build-core]
-run = "pnpm tsup"
+run = "pnpm tsup --clean"
 dir = "packages/core"
 
 [tasks.build-api]
-run = "pnpm tsup"
+run = "pnpm tsup --clean"
 dir = "packages/api"
 
 [tasks.dev]

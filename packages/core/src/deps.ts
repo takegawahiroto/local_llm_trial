@@ -47,6 +47,7 @@ export const deps = {
   DrizzlePgTransactionAdapter: defineDependency<TransactionAdapter<DrizzlePgTransaction>>(
     "DrizzlePgTransactionAdapter",
   ),
+  DrizzlePgDatabase: defineDependency<DrizzlePgDatabase>("DrizzlePgDatabase"),
 
   // repositories
   ChatSessionRepository: defineDependency<ChatSessionRepository>("ChatSessionRepository"),
@@ -99,6 +100,7 @@ export const providers = {
   Transaction: {
     drizzlePg: (db: DrizzlePgDatabase, container: DIContainer) => {
       const manager = new AsyncLocalStorageTransactionManager<DrizzlePgTransaction>(db);
+      container.registerValue(deps.DrizzlePgDatabase, db);
       container.registerValue(deps.TransactionManager, manager);
       container.registerValue(deps.DrizzlePgTransactionAdapter, manager);
     },

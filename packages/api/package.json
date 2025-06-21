@@ -18,7 +18,13 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.2",
-    "@types/pg": "^8.15.4"
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.15.4",
+    "vitest": "^2.0.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "setup-test-data": "tsx src/__tests__/setup-test-data.ts"
   },
   "tsup": {
     "entry": [

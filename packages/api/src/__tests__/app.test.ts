@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { DIContainer } from "@pkshatechnology/onion-shared";
 import { deps } from "@pkshatechnology/toyota-kt-core";
-import { type AzureSpeachConfig, createApp } from "./app";
+import { type AzureSpeachConfig, createApp } from "../app";
 
 describe("API app", () => {
   let app: Awaited<ReturnType<typeof createApp>>;
@@ -25,7 +25,7 @@ describe("API app", () => {
       selectPage: () => Promise.resolve(),
       getSelectablePages: () => Promise.resolve([]),
     };
-    
+
     const mockDocumentManagement = {
       listDocumentsByOwner: () => Promise.resolve([]),
       getDocumentById: () => Promise.resolve(null),
@@ -33,17 +33,18 @@ describe("API app", () => {
       transactionManager: {},
       documentRepo: {},
     };
-    
+
     const mockDocumentUpload = {
       uploadDocument: () => Promise.resolve("test-doc-id" as any),
     };
-    
+
     const mockBasicAuth = {
-      authenticateUser: () => Promise.resolve({ 
-        isAuthenticated: true, 
-        userId: "test-user", 
-        username: "test-user" 
-      }),
+      authenticateUser: () =>
+        Promise.resolve({
+          isAuthenticated: true,
+          userId: "test-user",
+          username: "test-user",
+        }),
     };
 
     container.registerValue(deps.ChatWithAIUseCase, mockChatUseCase as any);
@@ -96,7 +97,7 @@ describe("API app", () => {
         }),
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Basic dGVzdC11c2VyOnRlc3QtcGFzc3dvcmQ=",
+          Authorization: "Basic dGVzdC11c2VyOnRlc3QtcGFzc3dvcmQ=",
         },
       });
       const res = await app.request(req);
@@ -117,7 +118,7 @@ describe("API app", () => {
     test("GET /api/documents lists user documents with auth", async () => {
       const req = new Request("http://localhost/api/documents", {
         headers: {
-          "Authorization": "Basic dGVzdC11c2VyOnRlc3QtcGFzc3dvcmQ=",
+          Authorization: "Basic dGVzdC11c2VyOnRlc3QtcGFzc3dvcmQ=",
         },
       });
       const res = await app.request(req);
@@ -132,7 +133,7 @@ describe("API app", () => {
         body: JSON.stringify({}),
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Basic dGVzdC11c2VyOnRlc3QtcGFzc3dvcmQ=",
+          Authorization: "Basic dGVzdC11c2VyOnRlc3QtcGFzc3dvcmQ=",
         },
       });
       const res = await app.request(req);

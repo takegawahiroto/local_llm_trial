@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import { zValidator } from "@hono/zod-validator";
-import type { DIContainer } from "@pkshatechnology/onion-shared";
+import { createLogger, type DIContainer } from "@pkshatechnology/onion-shared";
 import {
   type BasicAuthVariables,
   basicAuthMiddleware,
@@ -15,10 +15,14 @@ import { cors } from "hono/cors";
 
 import { z } from "zod";
 
+const logger = createLogger("api");
+
 export type AzureSpeachConfig = {
   apiKey: string;
   region: string;
 };
+
+export type App = Awaited<ReturnType<typeof createApp>>;
 
 export const createApp = async (container: DIContainer, speechConfig: AzureSpeachConfig) => {
   const app = new Hono<{ Variables: BasicAuthVariables }>();
@@ -157,8 +161,15 @@ export const createApp = async (container: DIContainer, speechConfig: AzureSpeac
 
       // Document routes
       .get("/api/documents", async (c) => {
-        const documents = documentManagementUseCase.listDocumentsByOwner(c.get(basicAuthUserIdKey));
-        return c.json(documents);
+        try {
+          const userId = c.get(basicAuthUserIdKey);
+          const documents = await documentManagementUseCase.listDocumentsByOwner(userId);
+          logger.info("Listing documents for user:", { context: { documents } });
+          return c.json({ documents });
+        } catch (error) {
+          console.error("Error in /api/documents:", error);
+          return c.json({ error: "Internal server error" }, 500);
+        }
       })
       .get("/api/documents/:document_id", async (c) => {
         const document_id = c.req.param("document_id");

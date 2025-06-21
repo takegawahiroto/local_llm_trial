@@ -30,7 +30,7 @@ export const setupPgLiteDb = async (container: DIContainer) => {
   await result.apply();
 
   providers.Transaction.drizzlePg(db, container);
-  await providers.repositories.drizzlePg(container);
+  providers.repositories.drizzlePg(container);
   return db;
 };
 
@@ -43,7 +43,7 @@ export const createTempDir = () => {
   onTestFinished(() => {
     try {
       rmSync(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch { }
   });
   return tempDir;
 };
@@ -59,7 +59,7 @@ export const createTestFile = async (filename: string, content?: string) => {
   onTestFinished(() => {
     try {
       rmSync(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch { }
   });
   const filePath = `${tempDir}/${filename}`;
 

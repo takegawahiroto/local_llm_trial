@@ -72,6 +72,9 @@ export const envSchema = z.object({
   ALGO_API_BASE_URL: z.string().url(),
 
   PORT: z.coerce.number().optional().default(3000),
+  
+  // Test environment configuration
+  TEST_USER_SETUP: z.string().optional().default("false"),
 });
 
 export type Env = z.infer<typeof envSchema>;
