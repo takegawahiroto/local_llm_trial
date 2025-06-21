@@ -33,13 +33,13 @@ export const createApp = async (container: DIContainer, speechConfig: AzureSpeac
   return (
     app
       // middlewares
+      .use("/api/*", cors())
       .use(
-        "*",
+        "/api/*",
         basicAuthMiddleware({
           useCase: basicAuthUseCase,
         }),
       )
-      .use("/api/*", cors())
 
       // Azure speech token route
       .get("/api/speach-token", async (c) => {

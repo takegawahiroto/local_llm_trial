@@ -1,4 +1,20 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import dotenv from "dotenv";
+import dotenvExpand from "dotenv-expand";
 import { z } from "zod";
+
+// 開発環境でのみ環境変数ファイルを読み込み
+if (process.env.NODE_ENV !== "production") {
+  const envPaths = [join(process.cwd(), ".env.local"), join(process.cwd(), ".env.development")];
+
+  for (const envPath of envPaths) {
+    if (existsSync(envPath)) {
+      const config = dotenv.config({ path: envPath });
+      dotenvExpand.expand(config);
+    }
+  }
+}
 
 const s3Uri = (name: string) =>
   z
@@ -54,8 +70,9 @@ export const envSchema = z.object({
   DATABASE: postgresUrl("DATABASE_URL"),
 
   ALGO_API_BASE_URL: z.string().url(),
+
+  PORT: z.coerce.number().optional().default(3000),
 });
 
 export type Env = z.infer<typeof envSchema>;
 export const env = envSchema.parse(process.env);
-console.log("Environment variables loaded and validated:", env);

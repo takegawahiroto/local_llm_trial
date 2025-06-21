@@ -4,10 +4,12 @@
   "packageManager": "pnpm@10.11.0",
   "type": "module",
   "dependencies": {
-    "@pkshatechnology/toyota-kt-core": "workspace:^",
-    "@pkshatechnology/onion-shared": "workspace:^",
     "@hono/node-server": "^1.14.4",
     "@hono/zod-validator": "^0.7.0",
+    "@pkshatechnology/onion-shared": "workspace:^",
+    "@pkshatechnology/toyota-kt-core": "workspace:^",
+    "dotenv": "^16.5.0",
+    "dotenv-expand": "^12.0.2",
     "drizzle-orm": "^0.43.1",
     "hono": "^4.7.11",
     "pg": "^8.16.0",
@@ -15,6 +17,7 @@
     "zod": "^3.25.28"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.3.2",
     "@types/pg": "^8.15.4"
   },
   "tsup": {
@@ -24,9 +27,11 @@
     "format": [
       "esm"
     ],
+    "external": [
+      "@electric-sql/pglite"
+    ],
     "dts": true,
     "sourcemap": true,
-    "clean": true,
     "target": "es2024"
   }
 }
