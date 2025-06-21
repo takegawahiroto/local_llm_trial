@@ -1,3 +1,4 @@
+import { type TransactionManager, throwIfCustomError } from "@pkshatechnology/onion-shared";
 import {
   DocumentAccessDeniedError,
   DocumentId,
@@ -6,7 +7,6 @@ import {
   type DocumentRepository,
 } from "../domain/document";
 import { UserId } from "../domain/user";
-import { type TransactionManager, throwIfCustomError } from "@pkshatechnology/onion-shared";
 
 /**
  * ドキュメント詳細情報（DTO）

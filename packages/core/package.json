@@ -7,7 +7,7 @@
     ".": {
       "import": {
         "types": "./dist/index.d.ts",
-        "require": "./dist/index.js"
+        "default": "./dist/index.js"
       },
       "require": {
         "types": "./dist/index.d.cts",
@@ -17,7 +17,7 @@
     "./domain": {
       "import": {
         "types": "./dist/domain/index.d.ts",
-        "require": "./dist/domain/index.js"
+        "default": "./dist/domain/index.js"
       },
       "require": {
         "types": "./dist/domain/index.d.cts",

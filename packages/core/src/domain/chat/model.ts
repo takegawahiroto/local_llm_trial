@@ -1,6 +1,6 @@
+import { z } from "zod";
 import { DocumentId } from "../document";
 import { UserId } from "../user";
-import { z } from "zod";
 import { ChatValidationError } from "./error";
 
 /**

@@ -1,8 +1,8 @@
-import "source-map-support/register";
+import "source-map-support/register.js";
 
-import { deps, providers } from "@pkshatechnology/toyota-kt-core";
 import { serve } from "@hono/node-server";
 import { DIContainer } from "@pkshatechnology/onion-shared";
+import { providers } from "@pkshatechnology/toyota-kt-core";
 import { createApp } from "./app";
 import { env } from "./config";
 

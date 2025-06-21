@@ -1,3 +1,4 @@
+import createClient from "openapi-fetch";
 import type {
   AIModulePort,
   DocumentData,
@@ -5,7 +6,6 @@ import type {
   SelectablePageInfo,
   UserData,
 } from "../../../usecase/ports";
-import createClient from "openapi-fetch";
 import type { paths } from "./api-schema";
 
 /**

@@ -1,3 +1,4 @@
+import { type TransactionManager, throwIfCustomError } from "@pkshatechnology/onion-shared";
 import {
   type DocumentAnalysisResult,
   DocumentId,
@@ -6,7 +7,6 @@ import {
   type DocumentRepository,
 } from "../domain/document";
 import { UserId } from "../domain/user";
-import { type TransactionManager, throwIfCustomError } from "@pkshatechnology/onion-shared";
 import type { DocumentAnalysisQueue, DocumentMetadataExtractor, DocumentStorage } from "./ports";
 
 /**

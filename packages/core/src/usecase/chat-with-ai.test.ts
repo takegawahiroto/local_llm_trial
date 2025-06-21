@@ -1,3 +1,6 @@
+import { DIContainer } from "@pkshatechnology/onion-shared";
+import { beforeEach, describe, expect, test } from "vitest";
+import { deps, providers } from "../deps";
 import {
   ChatSessionNotFoundError,
   ChatSessionPermissionDeniedError,
@@ -6,9 +9,6 @@ import {
 } from "../domain/chat";
 import { MockAIChatModule } from "../infra/ports/ai-module/mock-ai-module";
 import { MockTextCorrectionPort } from "../infra/ports/text-correction/mock-text-correction";
-import { DIContainer } from "@pkshatechnology/onion-shared";
-import { beforeEach, describe, expect, test } from "vitest";
-import { deps, providers } from "../deps";
 import type { ChatSessionUseCase } from "./chat-session-manage";
 import type { ChatWithAIUseCase } from "./chat-with-ai";
 import type { DocumentUploadUseCase } from "./document-upload";

@@ -1,3 +1,6 @@
+import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
+import type { InferSelectModel } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   type ChatMessageId,
   ChatMessageModel,
@@ -6,9 +9,6 @@ import {
   type MessageSender,
 } from "../../domain/chat";
 import { UserId } from "../../domain/user";
-import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
-import type { InferSelectModel } from "drizzle-orm";
-import { eq } from "drizzle-orm";
 import { chatMessages } from "./schemas";
 import type { DrizzlePgTransaction } from "./transaction";
 

@@ -16,6 +16,7 @@ python = "3.10.18"
 [vars]
 python_api_dts = "packages/core/src/infra/ports/ai-module/api-schema.d.ts"
 python_api_dir = "python/api"
+biome_check_args = "{% if get_env(name='CI', default='false') == 'false' %}--fix{% endif %}"
 
 [tasks.install-deps]
 run = """
@@ -42,7 +43,7 @@ outputs = ["{{vars.python_api_dts}}"]
 depends = ["check-*"]
 
 [tasks.check-biome]
-run = "pnpm biome check"
+run = "pnpm biome check {{vars.biome_check_args}}"
 
 [tasks.check-core]
 depends = ["gen-python-api-schema"]
@@ -91,11 +92,23 @@ run = "pnpm tsup"
 dir = "packages/api"
 
 [tasks.dev]
-depends = ["dev-shared", "dev-python-api"]
+depends = ["dev-*"]
 
 [tasks.dev-shared]
 run = "pnpm tsup --watch"
 dir = "packages/shared"
+
+[tasks.dev-core]
+run = "pnpm tsup --watch"
+dir = "packages/core"
+
+[tasks.dev-api-build]
+run = "pnpm tsup --watch"
+dir = "packages/api"
+
+[tasks.dev-api]
+run = "node --enable-source-maps --watch dist/main.js"
+dir = "packages/api"
 
 [tasks.dev-python-api]
 run = "uv run uvicorn api_algo.app.app:app --reload --host 0.0.0.0 --port 8000"

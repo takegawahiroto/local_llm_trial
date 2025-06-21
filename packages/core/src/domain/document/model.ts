@@ -1,5 +1,5 @@
-import { UserId } from "../user";
 import { z } from "zod";
+import { UserId } from "../user";
 import { DocumentValidationError } from "./error";
 
 /**

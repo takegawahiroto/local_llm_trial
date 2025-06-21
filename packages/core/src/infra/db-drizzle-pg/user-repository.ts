@@ -1,6 +1,6 @@
-import { UserId, UserModel, type UserRepository } from "../../domain/user";
 import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
 import { eq } from "drizzle-orm";
+import { UserId, UserModel, type UserRepository } from "../../domain/user";
 
 import { users } from "./schemas";
 import type { DrizzlePgTransaction } from "./transaction";

@@ -1,5 +1,5 @@
-import type { UserId } from "../user";
 import type { Tx } from "@pkshatechnology/onion-shared";
+import type { UserId } from "../user";
 import type { DocumentId, DocumentModel } from "./model";
 
 /**

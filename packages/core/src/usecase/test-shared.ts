@@ -10,9 +10,9 @@ import { onTestFinished } from "vitest";
 
 const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
 
-import * as schema from "../infra/db-drizzle-pg/schemas";
 import type { DIContainer } from "@pkshatechnology/onion-shared";
 import { providers } from "../deps";
+import * as schema from "../infra/db-drizzle-pg/schemas";
 
 /**
  * テスト用のPgLiteデータベースを初期化し、テーブルを作成

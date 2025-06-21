@@ -1,9 +1,9 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import type { DocumentMetadataExtractor } from "../../../usecase/ports";
 import { createLogger } from "@pkshatechnology/onion-shared";
 import { fileTypeFromFile } from "file-type";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import type { DocumentMetadataExtractor } from "../../../usecase/ports";
 
 const logger = createLogger("PdfFileProcessor");
 

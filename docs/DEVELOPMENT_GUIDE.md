@@ -38,17 +38,11 @@ mise run gen
   - 仕様が定義されていない場合、`docs/DOMAIN_MODELING_GUIDE.md`を参照し、モデリングセッションの実施・仕様修正の提案を行う
 2. テスト作成: 新規機能開発・変更の場合、[テスト規約](#テスト規約)に従い、主要なテストケースを実装に先立って作成する
 3. 実装: 以下のコーディング規約に従ってコードを実装する
+  - Node.js側（packages/）の実装
+  - 必要に応じてPython側（python/）の実装
+  - API連携部分の型定義生成・更新
 4. テスト追加/修正: 実装内容に基づき追加テストが必要な場合はテストを追加・修正する
 5. テスト実行: テスト/lint/formatを実行し、すべてが通過するまで修正を行う
-
-## アーキテクチャ概要
-
-このプロジェクトは**ドメイン駆動設計（DDD）**の原則に従い、クリーンアーキテクチャパターンを採用しています：
-
-- **ドメイン層**: コアビジネスロジック、モデル、ドメインサービス
-- **ユースケース層**: アプリケーションサービスとビジネスワークフロー
-- **インフラストラクチャ層**: データベースアクセス、外部サービス、技術的関心事
-- **共有層**: 横断的関心事とユーティリティ
 
 ## コード構成
 
@@ -59,43 +53,84 @@ docs/                             # ドキュメント
 ├── DOMAIN_MODELING_GUIDE.md      # ドメインモデリングガイド
 └── domain-modeling/              # ドメインモデリング結果
 
-app/                              # メインアプリケーション
-├── src/                          # TypeScript/Node.js API
-│   ├── core/                     # ユースケース層までを実装したコアライブラリ
-│   │   ├── domain/               # ドメイン層
-│   │   │   ├── {context}/        # ビジネスコンテキスト（user/, chat/, document/）
-│   │   │   │   ├── model.ts      # ドメインモデル
-│   │   │   │   ├── repository.ts # リポジトリインターフェース
-│   │   │   │   ├── error.ts      # ドメインエラー
-│   │   │   │   └── index.ts      # エクスポート
-│   │   │   └── deps.ts           # 依存性定義
-│   │   ├── usecase/              # ユースケース層
-│   │   │   ├── {usecase-name}.ts # ユースケース実装
-│   │   │   ├── ports/            # 外部サービスインターフェース
-│   │   │   └── deps.ts           # 依存性定義
-│   │   └── infra/                # インフラ層
-│   │       ├── db-drizzle-pg/    # PostgreSQL実装
-│   │       └── ports/            # 外部サービス実装
-│   └── <app-name>/               # coreを利用して実装するアプリケーション
-├── python/                       # pythonアプリケーション実装
-
-packages/                         # 共有パッケージ
-└── shared/                       # TypeScript共通ライブラリ
-    ├── src/                      # 共有実装
-    ├── package.json              # パッケージ定義
-    └── tsconfig.json             # TypeScript設定
+packages/                         # Node.js アプリケーション（モノレポ）
+├── shared/                       # sharedパッケージ
+├── core/                         # ビジネスロジック実装
+│   └── src/                      # ドメイン駆動設計に基づくコア実装
+│       ├── index.ts              # 外部への公開パッケージ
+│       ├── deps.ts               # 依存関係を定義したファイル
+│       ├── domain/               # ドメイン層
+│       │   ├── {context}/        # ビジネスコンテキスト
+│       │   │   ├── model.ts      # ドメインモデル
+│       │   │   ├── repository.ts # リポジトリインターフェース
+│       │   │   ├── error.ts      # ドメインエラー
+│       │   │   └── index.ts      # エクスポート
+│       │   └── index.ts          # 依存性定義
+│       ├── usecase/              # ユースケース層
+│       │   ├── {usecase-name}.ts # ユースケース実装
+│       │   └── ports/            # 外部サービスインターフェース
+│       └── infra/                # インフラ層
+│           ├── db-drizzle-pg/    # PostgreSQL実装
+│           └── ports/            # 外部サービス実装（AI連携等）
+└── api/                          # Web API実装
+    └── src/                      # Hono.jsベースのREST API
+python/                           # Python アプリケーション
+├── api/                          # FastAPI ベースのAI処理API
+└── ext-algo/                     # AI・機械学習アルゴリズム実装
+scripts/                          # 開発支援スクリプト
+├── fastapi-to-ts.py              # Python API → TypeScript型定義生成
+└── ...                           # その他開発ツール
 mise.toml                         # 開発環境設定
 pnpm-workspace.yaml               # モノレポ設定
 ```
 
-## ドメイン層
+### Node.js アプリケーション（packages/）
+packages/以下の各ディレクトリが個別のpackage.jsonを持つマルチパッケージ構造になっています。
 
-### 役割・責務
+> NOTE:
+> 現時点では、ネイティブ・WASM拡張を持つ依存がある場合でも正しく使えるバンドラが存在せず、
+> 1パッケージでは実行時の依存関係管理が複雑化するため。
+
+#### **core**パッケージ: 
+個別アプリケーションのコアビジネスロジックを実装するパッケージです。オニオンアーキテクチャのドメイン・ユースケース・インフラ層の実装までを行います。
+- **ドメイン層**: コアビジネスロジック、モデル、ドメインサービス
+- **ユースケース層**: アプリケーションサービスとビジネスワークフロー
+- **インフラストラクチャ層**: データベースアクセス、外部サービス、技術的関心事
+
+#### **shared** パッケージ:
+- **共有層**: 横断的関心事とユーティリティ。カスタムエラー、DI、ロギング、トランザクションなど
+- **共有機能** : 個別のアプリケーションドメインに深く関係しない共有可能な機能
+    - basicAuth: カスタマイズ可能なBasic認証機能の提供
+
+#### アプリケーションパッケージ:
+WebAPIやフロントエンド、CLIアプリケーションなどの個別アプリケーション実装は別パッケージとして、
+ビジネスロジック部分は**core**パッケージのユースケース層を用いて実装する。
+
+#### ビルド/依存管理
+- pnpm-workspaceを利用して、ワークスペース内の依存関係管理を行っています。
+   - ワークスペース内の依存は利用元パッケージのpackage.json dependenciesなどに、"<packagename>": "workspace:^"と記述します
+- バンドラはバックエンドについては`tsup`, フロントエンドは`vite`を利用します。
+  - `tsup`の設定は`shared/package.json`等を参考にしてください。
+
+### Python アプリケーション（python/）
+pythonで実装された外部モジュールと連携を行うためのアプリケーション実装が必要な場合、このディレクトリ以下に格納する。
+基本的な考え方として、ビジネスロジックはnodejs側に実装し、Python側の実装はnodejsアプリケーションと、
+外部モジュールの橋渡しをするためだけのシンプルなアプリケーションとすること。
+特別な要件(高頻度・低遅延なやり取り、大容量データの受け渡しなど)がない限り、nodejs <-> pythonアプリケーション間はHTTP API経由で連携を行う方針とする。
+
+python側をFastAPIで実装する場合、`scripts/fastapi-to-ts.py`により、typescript用の型定義ファイル(openapi-typescript)の生成が可能。
+
+---
+
+## coreパッケージの実装
+### ドメイン層
+
+#### 役割・責務
 - **ドメインモデル**: ビジネスルールと状態を表現
 - **ドメインサービス**: ビジネスロジックをカプセル化し、モデル間の操作を提供
 - **リポジトリ**: 永続化とデータアクセスの抽象化
 
-### 型定義・実装
+#### 型定義・実装
 
 **重要な値は値オブジェクトをブランド型を使用して定義する**
 ```typescript
@@ -111,8 +146,6 @@ import { z } from "zod";
 const userModelSchema = z.object({
   id: userIdSchema,
   name: z.string().min(1, "Name cannot be empty"),
-  department: z.string().optional(),
-  position: z.string().optional(),
 });
 
 export type UserModel = Readonly<z.infer<typeof userModelSchema>>;
@@ -129,7 +162,6 @@ export const UserModel = {
     }
     return validation.data;
   },
-  
   update: (user: UserModel, updates: Partial<UserModelInput>): UserModel => {
     ...
   },
@@ -147,23 +179,14 @@ export interface UserRepository {
 }
 ```
 
-## ユースケース層
-### 役割・責務
+### ユースケース層
+#### 役割・責務
 - アプリケーションロジックを定義・提供する
 - トランザクション管理を行いながら、ドメイン層のモデル・リポジトリを用いて処理を実行する
 
-### ユースケースの定義
+#### ユースケースの定義
 
-**ユースケースはインターフェースとして定義し公開する(利用元での依存注入用)**
-```typescript
-export interface UserUseCase {
-  listUsers: () => Promise<UserId[]>;
-  getUserById: (userId: UserId) => Promise<UserModel | null>;
-  createUser: (userData: UserModelInput) => Promise<UserModel>;
-}
-```
-
-**ユースケースの実装でトランザクションやトランザクションが必要なリポジトリを扱う場合、TransactionManagerを受け取る**
+**ユースケースでトランザクションやトランザクションが必要なリポジトリを扱う場合、TransactionManagerを受け取る**
 ```typescript
 import type { UserRepository } from "@/domain/user";
 import type { UserDomainError } from "@/domain/user";
@@ -205,8 +228,8 @@ export class UserUseCaseImpl implements UserUseCase {
 }
 ```
 
-## インフラ層
-### 役割・責務
+### インフラ層
+#### 役割・責務
 - ドメイン層/ユースケース層で定義されたインターフェース(Port)の具体的な実装を提供する
 - TransactionHandle(Tx)を具体実装のトランザクションオブジェクトに変換するため、TransactionAdapterを受け取る必要がある
 
@@ -250,7 +273,6 @@ import { CustomErrorBase } from "@shared";
 // 個別処置やエラーコード返却が必要などの重要なエラーはカスタムエラーを定義
 // 命名は `<Context><エラー状況>Error`とし、`Domain`/`UseCase`/`Infra`などは入れない
 class UserValidationError extends CustomErrorBase {
-  readonly name = "UserValidationError";
   // コンストラクタ不要！
 }
 throw new UserValidationError("Invalid user data");
@@ -372,15 +394,16 @@ describe("<コンテキスト名>.<Domain/UseCase/Infra>", () => {
   });
 });
 ```
+### 開発時の連携確認
+
+1. Python APIサーバーの起動確認（通常は別途起動）
+2. Node.js APIから`/health`エンドポイントで疎通確認
+3. 型定義の最新化（上記スクリプト実行）
 
 ## その他コーディング規約
 
 ### linter/formatter/型チェック
-- linter/formatterはbiomeを利用する: `npx biome check`で実行し、エラーがあれば修正する。修正手順は以下の通り
-  1. `npx biome format --fix`/`npx biome lint --fix`で自動修正可能なものは対応
-  2. `npx biome check`で残りのエラーを確認し修正
-- 型チェックはTypeScriptのコンパイル時に行われるため、`tsc --noEmit`で実行
-- `mise r test`でもlint/format/型チェックは自動実行されます。`mise r check`でlint/format/型チェックのみ実行可能です。
+- テスト実行時に自動的に実行される。エラーが発生した場合は、内容を確認して改修を行うこと。
 
 ### コメント
 
@@ -390,7 +413,6 @@ describe("<コンテキスト名>.<Domain/UseCase/Infra>", () => {
 - 自明なコメントは避け、「なぜ」に焦点を当てる
 
 ### コードドキュメント
-
 ```typescript
 /**
  * ユーザーの権限を確認する
@@ -399,23 +421,9 @@ describe("<コンテキスト名>.<Domain/UseCase/Infra>", () => {
  * @returns 権限がある場合はtrue
  */
 export async function checkPermission(userId: UserId, resourceId: ResourceId): Promise<boolean> {
-  // 実装
+  ...
 }
 ```
-
-### typescriptのみで使える文法の排除
-- nodejsのstrip-typesを使用できるようにするため、型宣言以外のTypeScriptのみで使用できる文法は使用しない
-  - `constructor(private readonly foo: Foo) {}`のようなコンストラクタの引数でのアクセス修飾子は使用しない。代わりにpriveteフィールドとコンストラクタ内での代入を使用する。
-  - `namespace`は使用しない。 namespaceのような構造が必要な場合はファイルを作成してモジュールを利用する。
-  - `enum`は使用しない。union型({`type Foo = {type: "a", x: number} | {type: "b", y: string}`）を使用する。
-  - 型しか利用しない`import`は`type`を付ける
-  - デコレータ(`@Injectable()`など)は使用しない
-
-### 非同期操作
-
-- 安全な場合は並行操作に**Promise.all()**を使用
-- 非同期コンテキストで適切なエラーハンドリングを実装
-- メインスレッドでのブロッキング操作を回避
 
 ### メモリ管理
 

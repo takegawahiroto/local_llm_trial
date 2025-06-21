@@ -1,4 +1,10 @@
 import {
+  createLogger,
+  type TransactionManager,
+  type Tx,
+  throwIfCustomError,
+} from "@pkshatechnology/onion-shared";
+import {
   ChatMessageModel,
   type ChatMessageRepository,
   ChatSessionId,
@@ -14,12 +20,6 @@ import {
 } from "../domain/chat";
 import { DocumentId, type DocumentRepository } from "../domain/document";
 import type { UserId, UserRepository } from "../domain/user";
-import {
-  createLogger,
-  type TransactionManager,
-  type Tx,
-  throwIfCustomError,
-} from "@pkshatechnology/onion-shared";
 
 import type {
   AIModulePort,

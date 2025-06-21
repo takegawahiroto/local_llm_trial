@@ -1,3 +1,6 @@
+import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
+import type { InferSelectModel } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   type DocumentAnalysisResult,
   type DocumentId,
@@ -5,9 +8,6 @@ import {
   type DocumentRepository,
 } from "../../domain/document";
 import { UserId } from "../../domain/user";
-import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
-import type { InferSelectModel } from "drizzle-orm";
-import { eq } from "drizzle-orm";
 
 import { documents } from "./schemas";
 import type { DrizzlePgTransaction } from "./transaction";
