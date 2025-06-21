@@ -51,7 +51,7 @@ export const UserAuthInfo = {
     const { userId, username, password, passwordPolicy, hasher } = input;
 
     // パスワードポリシーの検証
-    if (!passwordPolicy.verify(password)) {
+    if (!(await passwordPolicy.verify(password))) {
       throw new Error("Password does not meet policy requirements.");
     }
 

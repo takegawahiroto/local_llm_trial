@@ -127,9 +127,9 @@ export class BasicAuthUseCase {
 
       // パスワード検証
       const isPasswordValid = await this.passwordHasher.verify(
-        password,
-        authInfo.salt,
         authInfo.hashedPassword,
+        authInfo.salt,
+        password,
       );
       if (!isPasswordValid) {
         return {

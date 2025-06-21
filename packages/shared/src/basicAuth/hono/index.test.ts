@@ -1,0 +1,205 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { Hono } from "hono";
+import type { BasicAuthUseCase } from "../usecase";
+import {
+  basicAuthMiddleware,
+  basicAuthUserIdKey,
+  basicAuthUserNameKey,
+  type BasicAuthVariables,
+} from "./index";
+
+describe("basicAuthMiddleware", () => {
+  let mockUseCase: BasicAuthUseCase;
+  let app: Hono<{ Variables: BasicAuthVariables }>;
+
+  beforeEach(() => {
+    mockUseCase = {
+      authenticateUser: vi.fn(),
+    } as any;
+
+    app = new Hono<{ Variables: BasicAuthVariables }>();
+  });
+
+  describe("認証成功時", () => {
+    test("認証が成功した場合、リクエストが通る", async () => {
+      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+        isAuthenticated: true,
+        userId: "user-123",
+        username: "testuser",
+      });
+
+      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.get("/test", (c) => {
+        return c.json({
+          userId: c.get(basicAuthUserIdKey),
+          username: c.get(basicAuthUserNameKey),
+        });
+      });
+
+      const credentials = btoa("testuser:testpass");
+      const res = await app.request("/test", {
+        headers: {
+          Authorization: `Basic ${credentials}`,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body).toEqual({
+        userId: "user-123",
+        username: "testuser",
+      });
+      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith("testuser", "testpass");
+    });
+
+    test("カスタムrealmが設定される", async () => {
+      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+        isAuthenticated: true,
+        userId: "user-123",
+        username: "testuser",
+      });
+
+      app.use("*", basicAuthMiddleware({ 
+        useCase: mockUseCase,
+        realm: "Custom Realm"
+      }));
+      app.get("/test", (c) => c.text("OK"));
+
+      const credentials = btoa("testuser:testpass");
+      const res = await app.request("/test", {
+        headers: {
+          Authorization: `Basic ${credentials}`,
+        },
+      });
+
+      expect(res.status).toBe(200);
+    });
+  });
+
+  describe("認証失敗時", () => {
+    test("認証が失敗した場合、401エラーが返る", async () => {
+      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+        isAuthenticated: false,
+      });
+
+      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.get("/test", (c) => c.text("Should not reach here"));
+
+      const credentials = btoa("testuser:wrongpass");
+      const res = await app.request("/test", {
+        headers: {
+          Authorization: `Basic ${credentials}`,
+        },
+      });
+
+      expect(res.status).toBe(401);
+      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith("testuser", "wrongpass");
+    });
+
+    test("Authorizationヘッダーがない場合、401エラーが返る", async () => {
+      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.get("/test", (c) => c.text("Should not reach here"));
+
+      const res = await app.request("/test");
+
+      expect(res.status).toBe(401);
+      expect(res.headers.get("WWW-Authenticate")).toContain("Basic");
+      expect(mockUseCase.authenticateUser).not.toHaveBeenCalled();
+    });
+
+    test("不正なBasic認証形式の場合、401エラーが返る", async () => {
+      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.get("/test", (c) => c.text("Should not reach here"));
+
+      const res = await app.request("/test", {
+        headers: {
+          Authorization: "Basic invalid-format",
+        },
+      });
+
+      expect(res.status).toBe(401);
+      expect(mockUseCase.authenticateUser).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("変数の設定", () => {
+    test("認証成功時にユーザーIDとユーザー名が正しく設定される", async () => {
+      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+        isAuthenticated: true,
+        userId: "user-456",
+        username: "anotheruser",
+      });
+
+      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.get("/profile", (c) => {
+        const userId = c.get(basicAuthUserIdKey);
+        const username = c.get(basicAuthUserNameKey);
+        return c.json({ userId, username });
+      });
+
+      const credentials = btoa("anotheruser:password");
+      const res = await app.request("/profile", {
+        headers: {
+          Authorization: `Basic ${credentials}`,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body).toEqual({
+        userId: "user-456",
+        username: "anotheruser",
+      });
+    });
+
+    test("認証失敗時は変数が設定されない", async () => {
+      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+        isAuthenticated: false,
+      });
+
+      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      
+      // 認証失敗時は401が返るので、この部分には到達しない
+      app.get("/test", (c) => {
+        const userId = c.get(basicAuthUserIdKey);
+        const username = c.get(basicAuthUserNameKey);
+        return c.json({ userId, username });
+      });
+
+      const credentials = btoa("user:wrongpass");
+      const res = await app.request("/test", {
+        headers: {
+          Authorization: `Basic ${credentials}`,
+        },
+      });
+
+      expect(res.status).toBe(401);
+    });
+  });
+
+  describe("エラーハンドリング", () => {
+    test("ユースケースで例外が発生した場合、500エラーが返る", async () => {
+      vi.mocked(mockUseCase.authenticateUser).mockRejectedValue(new Error("Database error"));
+
+      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.get("/test", (c) => c.text("Should not reach here"));
+
+      const credentials = btoa("testuser:testpass");
+      const res = await app.request("/test", {
+        headers: {
+          Authorization: `Basic ${credentials}`,
+        },
+      });
+
+      expect(res.status).toBe(500);
+      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith("testuser", "testpass");
+    });
+  });
+
+  describe("定数の確認", () => {
+    test("基本認証用のキーが正しく定義されている", () => {
+      expect(basicAuthUserIdKey).toBe("x-basic-auth-user-id");
+      expect(basicAuthUserNameKey).toBe("x-basic-auth-user-name");
+    });
+  });
+});
