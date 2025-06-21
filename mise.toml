@@ -14,13 +14,13 @@ python = "3.10.18"
 "pipx:uv" = "0.7"
 
 [vars]
-python_api_dts = "app/src/core/infra/ports/ai-module/api-schema.d.ts"
-python_api_dir = "app/python/api"
+python_api_dts = "packages/core/src/infra/ports/ai-module/api-schema.d.ts"
+python_api_dir = "python/api"
 
 [tasks.install-deps]
 run = """
 pnpm install --frozen-lockfile
-cd app/python/api && uv sync
+cd python/api && uv sync
 """
 
 [tasks.gen]
@@ -44,34 +44,59 @@ depends = ["check-*"]
 [tasks.check-biome]
 run = "pnpm biome check"
 
-[tasks.check-app]
+[tasks.check-core]
 depends = ["gen-python-api-schema"]
 run = "pnpm tsc --noEmit"
-dir = "app"
+dir = "packages/core"
+
+[tasks.check-api]
+run = "pnpm tsc --noEmit"
+dir = "packages/api"
 
 [tasks.check-shared]
 run = "pnpm tsc --noEmit"
-dir = "packages/onion-shared"
+dir = "packages/shared"
 
 [tasks.test]
 depends = ["test-*"]
 
-[tasks.test-app]
-depends = ["check-app"]
+[tasks.test-core]
+depends = ["check-core"]
 run = "pnpm vitest run"
+dir = "packages/core"
+
+[tasks.test-api]
+depends = ["check-api"]
+run = "pnpm vitest run"
+dir = "packages/api"
 
 [tasks.test-shared]
 depends = ["check-shared"]
-run = "cd packages/onion-shared && pnpm vitest run"
+run = "pnpm vitest run"
+dir = "packages/shared"
 
 [tasks.build]
 depends = ["build-*"]
 
 [tasks.build-shared]
-run = "cd packages/onion-shared && pnpm tsup"
+run = "pnpm tsup"
+dir = "packages/shared"
 
 [tasks.build-core]
-run = "cd packages/toyota-kt-core && pnpm tsup"
+run = "pnpm tsup"
+dir = "packages/core"
 
 [tasks.build-api]
-run = "cd packages/toyota-kt-api && pnpm tsup"
+run = "pnpm tsup"
+dir = "packages/api"
+
+[tasks.dev]
+depends = ["dev-shared", "dev-python-api"]
+
+[tasks.dev-shared]
+run = "pnpm tsup --watch"
+dir = "packages/shared"
+
+[tasks.dev-python-api]
+run = "uv run uvicorn api_algo.app.app:app --reload --host 0.0.0.0 --port 8000"
+dir = "python/api"
