@@ -54,26 +54,63 @@ export class DrizzlePgBasicAuthInfoRepository implements BasicAuthInfoRepository
 
   async saveUserAuthInfo(tx: TransactionHandle, userAuthInfo: UserAuthInfo): Promise<void> {
     try {
-      await this.transactionAdapter
-        .toNative(tx)
-        .insert(userCredentialsTable)
-        .values({
-          id: userAuthInfo.userId, // Assuming userId is unique and used as the primary key
-          userId: userAuthInfo.userId,
-          username: userAuthInfo.username,
-          hashedPassword: userAuthInfo.hashedPassword,
-          salt: userAuthInfo.salt,
-        })
-        .onConflictDoUpdate({
-          target: userCredentialsTable.id,
-          set: {
+      const nativeTx = this.transactionAdapter.toNative(tx);
+      
+      // 既存レコードを確認
+      const existingById = await nativeTx
+        .select()
+        .from(userCredentialsTable)
+        .where(eq(userCredentialsTable.id, userAuthInfo.userId))
+        .limit(1);
+
+      const existingByUsername = await nativeTx
+        .select()
+        .from(userCredentialsTable)
+        .where(eq(userCredentialsTable.username, userAuthInfo.username))
+        .limit(1);
+
+      // id, username両方が重複していない場合は新規挿入
+      if (existingById.length === 0 && existingByUsername.length === 0) {
+        await nativeTx
+          .insert(userCredentialsTable)
+          .values({
+            id: userAuthInfo.userId,
+            userId: userAuthInfo.userId,
             username: userAuthInfo.username,
             hashedPassword: userAuthInfo.hashedPassword,
             salt: userAuthInfo.salt,
-            updatedAt: new Date(), // Update timestamp on conflict
-          },
-        });
+          });
+        return;
+      }
+
+      // idが重複している場合は更新
+      if (existingById.length > 0) {
+        // 異なるusernameを使おうとしている場合、そのusernameが既に存在するかチェック
+        if (existingById[0].username !== userAuthInfo.username && existingByUsername.length > 0) {
+          throw new Error(`Username '${userAuthInfo.username}' is already taken by another user`);
+        }
+
+        await nativeTx
+          .update(userCredentialsTable)
+          .set({
+            username: userAuthInfo.username,
+            hashedPassword: userAuthInfo.hashedPassword,
+            salt: userAuthInfo.salt,
+            updatedAt: new Date(),
+          })
+          .where(eq(userCredentialsTable.id, userAuthInfo.userId));
+        return;
+      }
+
+      // usernameが重複している場合はエラー（異なるuserIdで同じusernameは許可しない）
+      if (existingByUsername.length > 0) {
+        throw new Error(`Username '${userAuthInfo.username}' is already taken`);
+      }
+
     } catch (error) {
+      if (error instanceof Error && error.message.includes("already taken")) {
+        throw error; // ビジネスロジックエラーはそのまま再スロー
+      }
       throw new Error("Failed to save user auth info", { cause: error });
     }
   }
