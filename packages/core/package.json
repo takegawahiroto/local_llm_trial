@@ -42,7 +42,9 @@
   "dependencies": {
     "@pkshatechnology/onion-shared": "workspace:^",
     "@aws-sdk/client-batch": "^3.825.0",
+    "@aws-sdk/client-dynamodb": "^3.825.0",
     "@aws-sdk/client-s3": "^3.825.0",
+    "@aws-sdk/lib-dynamodb": "^3.825.0",
     "argon2": "^0.43.0",
     "drizzle-orm": "^0.43.1",
     "file-type": "^21.0.0",
@@ -52,6 +54,7 @@
     "zod": "^3.25.28"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "~0.3.2",
     "@types/pdfkit": "^0.14.0",
     "drizzle-kit": "^0.31.1",
     "pdfkit": "^0.17.1"

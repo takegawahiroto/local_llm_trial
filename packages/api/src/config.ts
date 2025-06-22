@@ -6,7 +6,8 @@ import { z } from "zod";
 
 // 開発環境でのみ環境変数ファイルを読み込み
 if (process.env.NODE_ENV !== "production") {
-  const envPaths = [join(process.cwd(), ".env.local"), join(process.cwd(), ".env.development")];
+  const base = join(import.meta.dirname, "..");
+  const envPaths = [join(base, ".env.local"), join(base, ".env.development")];
 
   for (const envPath of envPaths) {
     if (existsSync(envPath)) {
@@ -72,7 +73,7 @@ export const envSchema = z.object({
   ALGO_API_BASE_URL: z.string().url(),
 
   PORT: z.coerce.number().optional().default(3000),
-  
+
   // Test environment configuration
   TEST_USER_SETUP: z.string().optional().default("false"),
 });

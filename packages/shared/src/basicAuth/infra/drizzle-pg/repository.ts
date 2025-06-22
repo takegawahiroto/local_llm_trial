@@ -55,7 +55,7 @@ export class DrizzlePgBasicAuthInfoRepository implements BasicAuthInfoRepository
   async saveUserAuthInfo(tx: TransactionHandle, userAuthInfo: UserAuthInfo): Promise<void> {
     try {
       const nativeTx = this.transactionAdapter.toNative(tx);
-      
+
       // 既存レコードを確認
       const existingById = await nativeTx
         .select()
@@ -71,15 +71,13 @@ export class DrizzlePgBasicAuthInfoRepository implements BasicAuthInfoRepository
 
       // id, username両方が重複していない場合は新規挿入
       if (existingById.length === 0 && existingByUsername.length === 0) {
-        await nativeTx
-          .insert(userCredentialsTable)
-          .values({
-            id: userAuthInfo.userId,
-            userId: userAuthInfo.userId,
-            username: userAuthInfo.username,
-            hashedPassword: userAuthInfo.hashedPassword,
-            salt: userAuthInfo.salt,
-          });
+        await nativeTx.insert(userCredentialsTable).values({
+          id: userAuthInfo.userId,
+          userId: userAuthInfo.userId,
+          username: userAuthInfo.username,
+          hashedPassword: userAuthInfo.hashedPassword,
+          salt: userAuthInfo.salt,
+        });
         return;
       }
 
@@ -106,7 +104,6 @@ export class DrizzlePgBasicAuthInfoRepository implements BasicAuthInfoRepository
       if (existingByUsername.length > 0) {
         throw new Error(`Username '${userAuthInfo.username}' is already taken`);
       }
-
     } catch (error) {
       if (error instanceof Error && error.message.includes("already taken")) {
         throw error; // ビジネスロジックエラーはそのまま再スロー

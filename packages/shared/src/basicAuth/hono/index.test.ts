@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Hono } from "hono";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { BasicAuthUseCase } from "../usecase";
 import {
+  type BasicAuthVariables,
   basicAuthMiddleware,
   basicAuthUserIdKey,
   basicAuthUserNameKey,
-  type BasicAuthVariables,
 } from "./index";
 
 describe("basicAuthMiddleware", () => {
@@ -59,10 +59,13 @@ describe("basicAuthMiddleware", () => {
         username: "testuser",
       });
 
-      app.use("*", basicAuthMiddleware({ 
-        useCase: mockUseCase,
-        realm: "Custom Realm"
-      }));
+      app.use(
+        "*",
+        basicAuthMiddleware({
+          useCase: mockUseCase,
+          realm: "Custom Realm",
+        }),
+      );
       app.get("/test", (c) => c.text("OK"));
 
       const credentials = btoa("testuser:testpass");
@@ -158,7 +161,7 @@ describe("basicAuthMiddleware", () => {
       });
 
       app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
-      
+
       // 認証失敗時は401が返るので、この部分には到達しない
       app.get("/test", (c) => {
         const userId = c.get(basicAuthUserIdKey);

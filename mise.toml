@@ -24,6 +24,9 @@ pnpm install --frozen-lockfile
 cd python/api && uv sync
 """
 
+[tasks.ensure-localstack]
+run = "bash scripts/ensure-localstack.sh"
+
 [tasks.gen]
 depends = ["gen-*"]
 
@@ -67,7 +70,7 @@ mise test-api || exit 1
 """
 
 [tasks.test-core]
-depends = ["check-core"]
+depends = ["check-core", "ensure-localstack"]
 run = "pnpm vitest run"
 dir = "packages/core"
 
@@ -82,38 +85,34 @@ run = "pnpm vitest run"
 dir = "packages/shared"
 
 [tasks.build]
-depends = ["build-*"]
+run = """
+base_task={{arg(name="base_task", default='*')}}
+filter=./packages/${base_task#build-}
+pnpm --filter "$filter" exec -- tsup --clean
+"""
 
 [tasks.build-shared]
-run = "pnpm tsup --clean"
-dir = "packages/shared"
-
+run = "mise build $MISE_TASK_NAME"
 [tasks.build-core]
-run = "pnpm tsup --clean"
-dir = "packages/core"
-
+run = "mise build $MISE_TASK_NAME"
 [tasks.build-api]
-run = "pnpm tsup --clean"
-dir = "packages/api"
+run = "mise build $MISE_TASK_NAME"
 
 [tasks.dev]
-depends = ["dev-*"]
+run = """
+base_task={{arg(name="base_task", default='*')}}
+filter=./packages/${base_task#dev-}
+pnpm --parallel --filter "$filter" exec -- tsup --watch
+"""
 
 [tasks.dev-shared]
-run = "pnpm tsup --watch"
-dir = "packages/shared"
-
+run = "mise dev $MISE_TASK_NAME"
 [tasks.dev-core]
-run = "pnpm tsup --watch"
-dir = "packages/core"
-
-[tasks.dev-api-build]
-run = "pnpm tsup --watch"
-dir = "packages/api"
-
+run = "mise dev $MISE_TASK_NAME"
 [tasks.dev-api]
-run = "node --enable-source-maps --watch dist/main.js"
-dir = "packages/api"
+run = "mise dev $MISE_TASK_NAME"
+[tasks.dev-api-server]
+run = "mise dev $MISE_TASK_NAME"
 
 [tasks.dev-python-api]
 run = "uv run uvicorn api_algo.app.app:app --reload --host 0.0.0.0 --port 8000"

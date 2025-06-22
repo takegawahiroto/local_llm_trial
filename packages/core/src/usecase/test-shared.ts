@@ -43,7 +43,7 @@ export const createTempDir = () => {
   onTestFinished(() => {
     try {
       rmSync(tempDir, { recursive: true, force: true });
-    } catch { }
+    } catch {}
   });
   return tempDir;
 };
@@ -59,7 +59,7 @@ export const createTestFile = async (filename: string, content?: string) => {
   onTestFinished(() => {
     try {
       rmSync(tempDir, { recursive: true, force: true });
-    } catch { }
+    } catch {}
   });
   const filePath = `${tempDir}/${filename}`;
 

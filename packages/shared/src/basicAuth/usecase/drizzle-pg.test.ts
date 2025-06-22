@@ -1,17 +1,17 @@
-import { beforeEach, describe, expect, test } from "vitest";
 import { createRequire } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
+import { beforeEach, describe, expect, test } from "vitest";
 import { AsyncLocalStorageTransactionManager } from "../../transaction";
 import { DrizzlePgBasicAuthInfoRepository, userCredentialsTable } from "../infra/drizzle-pg";
+import type { DrizzlePgDatabase, DrizzlePgTransaction } from "../infra/drizzle-pg/repository";
 import {
+  argon2PasswordHasher,
   BasicAuthUseCase,
   type BasicAuthUseCaseDeps,
-  argon2PasswordHasher,
   minimum8CharsPasswordPolicy,
 } from "./index";
-import type { DrizzlePgDatabase, DrizzlePgTransaction } from "../infra/drizzle-pg/repository";
-import { eq } from "drizzle-orm";
 
 describe("BasicAuthUseCase with Drizzle PG", () => {
   let db: DrizzlePgDatabase;
@@ -187,14 +187,14 @@ describe("BasicAuthUseCase with Drizzle PG", () => {
       // 1回目の認証（DBアクセス + キャッシュに保存）
       const start1 = Date.now();
       const result1 = await cachedUseCase.authenticateUser("cacheduser", "cachedpass123");
-      const time1 = Date.now() - start1;
+      const _time1 = Date.now() - start1;
 
       expect(result1.isAuthenticated).toBe(true);
 
       // 2回目の認証（キャッシュから取得）
       const start2 = Date.now();
       const result2 = await cachedUseCase.authenticateUser("cacheduser", "cachedpass123");
-      const time2 = Date.now() - start2;
+      const _time2 = Date.now() - start2;
 
       expect(result2.isAuthenticated).toBe(true);
       expect(result2).toEqual(result1);

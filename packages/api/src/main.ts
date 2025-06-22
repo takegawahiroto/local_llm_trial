@@ -28,7 +28,7 @@ const main = async () => {
       if (error instanceof Error && error.message.includes("already exists")) {
         logger.info("Test users already exist, skipping creation");
 
-        logger.warn("Failed to create test users: " + String(error));
+        logger.warn(`Failed to create test users: ${String(error)}`);
       }
     }
   }
@@ -43,7 +43,7 @@ const main = async () => {
       port: env.PORT,
     },
     () => {
-      logger.info("Server is running on port " + env.PORT);
+      logger.info(`Server is running on port ${env.PORT}`);
     },
   );
 };

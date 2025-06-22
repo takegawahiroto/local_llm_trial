@@ -1,13 +1,11 @@
-import { beforeAll, afterAll, describe, expect, it } from "vitest";
-import { spawn, type ChildProcess } from "node:child_process";
-import { setTimeout } from "node:timers/promises";
+import { type ChildProcess, spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { hc } from "hono/client";
-
+import { setTimeout } from "node:timers/promises";
 import { deps, schemas } from "@pkshatechnology/toyota-kt-core";
-
-import { createDIContainer } from "../di";
+import { hc } from "hono/client";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { App } from "../app";
+import { createDIContainer } from "../di";
 
 describe("API Integration Tests", () => {
   let serverProcess: ChildProcess;
@@ -30,7 +28,7 @@ describe("API Integration Tests", () => {
       await basicAuthUseCase.registerUserAuthInfo("admin-user-id", "admin", "admin-password");
     } catch (error) {
       if (error instanceof Error && error.message.includes("already exists")) {
-        console.warn("Failed to create test users: " + String(error));
+        console.warn(`Failed to create test users: ${String(error)}`);
       }
     }
 
@@ -57,7 +55,7 @@ describe("API Integration Tests", () => {
       if (!response.ok) {
         throw new Error("Server not responding");
       }
-    } catch (error) {
+    } catch (_error) {
       throw new Error("Failed to start development server");
     }
 

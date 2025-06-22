@@ -15,6 +15,7 @@
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "verbatimModuleSyntax": true,
-    "declaration": true
+    "declaration": true,
+    "noEmit": true
   },
 }

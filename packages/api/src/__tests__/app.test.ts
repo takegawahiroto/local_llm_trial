@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, test } from "vitest";
 import { DIContainer } from "@pkshatechnology/onion-shared";
 import { deps } from "@pkshatechnology/toyota-kt-core";
+import { beforeEach, describe, expect, test } from "vitest";
 import { type AzureSpeachConfig, createApp } from "../app";
 
 describe("API app", () => {

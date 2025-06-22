@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TransactionManager } from "../../";
 import { FixedBasicAuthInfoRepository } from "../infra/fixed";
-import type { PasswordPolicy } from "../domain";
 import {
+  argon2PasswordHasher,
   BasicAuthUseCase,
   type BasicAuthUseCaseDeps,
-  type PasswordHasher,
-  argon2PasswordHasher,
   minimum8CharsPasswordPolicy,
 } from "./index";
 
@@ -23,9 +21,10 @@ describe("BasicAuthUseCase", () => {
     // 実際にargon2でパスワードをハッシュ化
     const testPassword = "testpass123";
     const anotherPassword = "anotherpass456";
-    
+
     const { hashedPassword: hashedTest } = await argon2PasswordHasher.hashPassword(testPassword);
-    const { hashedPassword: hashedAnother } = await argon2PasswordHasher.hashPassword(anotherPassword);
+    const { hashedPassword: hashedAnother } =
+      await argon2PasswordHasher.hashPassword(anotherPassword);
 
     const testUserAuthInfoList = [
       {
@@ -123,7 +122,7 @@ describe("BasicAuthUseCase", () => {
         // キャッシュ用のユースケースを別途作成
         const testPassword = "testpass123";
         const { hashedPassword } = await argon2PasswordHasher.hashPassword(testPassword);
-        
+
         const cachedRepo = new FixedBasicAuthInfoRepository([
           {
             userId: "user-123",

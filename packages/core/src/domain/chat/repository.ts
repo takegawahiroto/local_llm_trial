@@ -2,7 +2,6 @@ import type { Tx } from "@pkshatechnology/onion-shared";
 import type { DocumentId } from "../document";
 import type { UserId } from "../user";
 import type {
-  ChatMessageId,
   ChatMessageModel,
   ChatSessionId,
   ChatSessionModel,
@@ -51,11 +50,6 @@ export interface ChatMessageRepository {
    * 対話メッセージを保存（作成のみ）
    */
   save: (tx: Tx, message: ChatMessageModel) => Promise<void>;
-
-  /**
-   * 指定されたIDの対話メッセージを取得
-   */
-  findById: (tx: Tx, messageId: ChatMessageId) => Promise<ChatMessageModel | null>;
 
   /**
    * 指定されたセッションIDの対話メッセージ一覧を取得

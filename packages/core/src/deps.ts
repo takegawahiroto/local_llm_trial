@@ -17,6 +17,7 @@ import type { ChatMessageRepository, ChatSessionRepository } from "./domain/chat
 import type { DocumentRepository } from "./domain/document/repository";
 import type { UserRepository } from "./domain/user/repository";
 import type { DrizzlePgDatabase, DrizzlePgTransaction } from "./infra/db-drizzle-pg/transaction";
+import type { DynamoDBTransaction } from "./infra/db-dynamodb/transaction";
 import { APIAIModulePort } from "./infra/ports/ai-module/api-ai-module";
 import { MockAIChatModule as MockAIModule } from "./infra/ports/ai-module/mock-ai-module";
 import { AwsBatchDocumentAnalysisQueue } from "./infra/ports/document-analyzer/aws-batch-document-analyzer";
@@ -48,6 +49,9 @@ export const deps = {
     "DrizzlePgTransactionAdapter",
   ),
   DrizzlePgDatabase: defineDependency<DrizzlePgDatabase>("DrizzlePgDatabase"),
+  DynamoDBTransactionAdapter: defineDependency<TransactionAdapter<DynamoDBTransaction>>(
+    "DynamoDBTransactionAdapter",
+  ),
 
   // repositories
   ChatSessionRepository: defineDependency<ChatSessionRepository>("ChatSessionRepository"),
@@ -104,6 +108,11 @@ export const providers = {
       container.registerValue(deps.TransactionManager, manager);
       container.registerValue(deps.DrizzlePgTransactionAdapter, manager);
     },
+    dynamodb: (client: any, container: DIContainer) => {
+      const manager = new AsyncLocalStorageTransactionManager<DynamoDBTransaction>(client);
+      container.registerValue(deps.TransactionManager, manager);
+      container.registerValue(deps.DynamoDBTransactionAdapter, manager);
+    },
   },
   repositories: {
     drizzlePg: (container: DIContainer) => {
@@ -145,6 +154,44 @@ export const providers = {
       );
       container.registerProvider(
         basicAuthProviders.BasicAuthInfoRepository.drizzlePg(deps.DrizzlePgTransactionAdapter),
+      );
+    },
+    dynamodb: (container: DIContainer) => {
+      const dynamodb = import("./infra/db-dynamodb");
+      container.registerProvider(
+        defineProvider(deps.ChatSessionRepository, {
+          dependencies: {
+            txAdapter: deps.DynamoDBTransactionAdapter,
+          },
+          factory: async ({ txAdapter }) =>
+            new (await dynamodb).DynamoDBChatSessionRepository(txAdapter),
+        }),
+      );
+      container.registerProvider(
+        defineProvider(deps.ChatMessageRepository, {
+          dependencies: {
+            txAdapter: deps.DynamoDBTransactionAdapter,
+          },
+          factory: async ({ txAdapter }) =>
+            new (await dynamodb).DynamoDBChatMessageRepository(txAdapter),
+        }),
+      );
+      container.registerProvider(
+        defineProvider(deps.DocumentRepository, {
+          dependencies: {
+            txAdapter: deps.DynamoDBTransactionAdapter,
+          },
+          factory: async ({ txAdapter }) =>
+            new (await dynamodb).DynamoDBDocumentRepository(txAdapter),
+        }),
+      );
+      container.registerProvider(
+        defineProvider(deps.UserRepository, {
+          dependencies: {
+            txAdapter: deps.DynamoDBTransactionAdapter,
+          },
+          factory: async ({ txAdapter }) => new (await dynamodb).DynamoDBUserRepository(txAdapter),
+        }),
       );
     },
   },

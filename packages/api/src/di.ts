@@ -1,7 +1,6 @@
-import { env } from "./config";
-
 import { DIContainer } from "@pkshatechnology/onion-shared";
-import { providers, deps } from "@pkshatechnology/toyota-kt-core";
+import { providers } from "@pkshatechnology/toyota-kt-core";
+import { env } from "./config";
 
 // visible for testing
 export const createDb = async (database: (typeof env)["DATABASE"]) => {
