@@ -1,4 +1,9 @@
 import {
+  type BasicAuthUseCase,
+  deps as basicAuthDeps,
+  providers as basicAuthProviders,
+} from "@repo/basic-auth";
+import {
   AsyncLocalStorageTransactionManager,
   type DependencyToken,
   type DIContainer,
@@ -6,17 +11,13 @@ import {
   defineProvider,
   type TransactionAdapter,
   type TransactionManager,
-} from "@pkshatechnology/onion-shared";
-import {
-  type BasicAuthUseCase,
-  deps as basicAuthDeps,
-  providers as basicAuthProviders,
-} from "@pkshatechnology/onion-shared/basicAuth";
+} from "@repo/shared";
+import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 
 import type { ChatMessageRepository, ChatSessionRepository } from "./domain/chat/repository";
 import type { DocumentRepository } from "./domain/document/repository";
 import type { UserRepository } from "./domain/user/repository";
-import type { DrizzlePgDatabase, DrizzlePgTransaction } from "./infra/db-drizzle-pg/transaction";
+// import type { DrizzlePgDatabase, DrizzlePgTransaction } from "./infra/db-drizzle-pg/transaction";
 import { APIAIModulePort } from "./infra/ports/ai-module/api-ai-module";
 import { MockAIChatModule as MockAIModule } from "./infra/ports/ai-module/mock-ai-module";
 import { AwsBatchDocumentAnalysisQueue } from "./infra/ports/document-analyzer/aws-batch-document-analyzer";
@@ -44,10 +45,13 @@ import type {
 export const deps = {
   // common
   TransactionManager: defineDependency<TransactionManager>("TransactionManager"),
-  DrizzlePgTransactionAdapter: defineDependency<TransactionAdapter<DrizzlePgTransaction>>(
-    "DrizzlePgTransactionAdapter",
+  // DrizzlePgTransactionAdapter: defineDependency<TransactionAdapter<DrizzlePgTransaction>>(
+  //   "DrizzlePgTransactionAdapter",
+  // ),
+  // DrizzlePgDatabase: defineDependency<DrizzlePgDatabase>("DrizzlePgDatabase"),
+  DynamoDBTransactionAdapter: defineDependency<TransactionAdapter<DynamoDBTransaction>>(
+    "DynamoDBTransactionAdapter",
   ),
-  DrizzlePgDatabase: defineDependency<DrizzlePgDatabase>("DrizzlePgDatabase"),
 
   // repositories
   ChatSessionRepository: defineDependency<ChatSessionRepository>("ChatSessionRepository"),
@@ -97,54 +101,125 @@ const definePortProvider = <
 };
 
 export const providers = {
-  Transaction: {
-    drizzlePg: (db: DrizzlePgDatabase, container: DIContainer) => {
-      const manager = new AsyncLocalStorageTransactionManager<DrizzlePgTransaction>(db);
-      container.registerValue(deps.DrizzlePgDatabase, db);
-      container.registerValue(deps.TransactionManager, manager);
-      container.registerValue(deps.DrizzlePgTransactionAdapter, manager);
+  transaction: {
+    // drizzlePg: (db: DrizzlePgDatabase, container: DIContainer) => {
+    //   const manager = new AsyncLocalStorageTransactionManager<DrizzlePgTransaction>(db);
+    //   container.registerValue(deps.DrizzlePgDatabase, db);
+    //   container.registerValue(deps.TransactionManager, manager);
+    //   container.registerValue(deps.DrizzlePgTransactionAdapter, manager);
+    // },
+    dynamodb: async (
+      client: import("@aws-sdk/lib-dynamodb").DynamoDBDocumentClient,
+      container: DIContainer,
+    ) => {
+      const marker = Symbol("DynamoDBTransactionManager");
+      const ddbTransaction = import("@repo/shared/transaction/dynamodb");
+      container.registerProvider(
+        defineProvider(deps.TransactionManager, {
+          dependencies: {},
+          factory: async () => {
+            const { TransactionalDynamoDB } = await ddbTransaction;
+            return new AsyncLocalStorageTransactionManager<DynamoDBTransaction>(
+              new TransactionalDynamoDB(client),
+              marker,
+            );
+          },
+        }),
+      );
+      container.registerProvider(
+        defineProvider(deps.DynamoDBTransactionAdapter, {
+          dependencies: { txManager: deps.TransactionManager },
+          factory: async ({ txManager }) => {
+            if (!(txManager instanceof AsyncLocalStorageTransactionManager)) {
+              throw new Error("TransactionManager must be AsyncLocalStorageTransactionManager");
+            }
+            if (txManager.marker !== marker) {
+              throw new Error("TransactionManager is not for dynamodb");
+            }
+            return txManager as AsyncLocalStorageTransactionManager<DynamoDBTransaction>;
+          },
+        }),
+      );
     },
   },
   repositories: {
-    drizzlePg: (container: DIContainer) => {
-      const drizzlePg = import("./infra/db-drizzle-pg");
+    // drizzlePg: (container: DIContainer) => {
+    //   const drizzlePg = import("./infra/db-drizzle-pg");
+    //   container.registerProvider(
+    //     defineProvider(deps.ChatSessionRepository, {
+    //       dependencies: {
+    //         txAdapter: deps.DrizzlePgTransactionAdapter,
+    //       },
+    //       factory: async ({ txAdapter }) =>
+    //         new (await drizzlePg).DrizzleChatSessionRepository(txAdapter),
+    //     }),
+    //   );
+    //   container.registerProvider(
+    //     defineProvider(deps.ChatMessageRepository, {
+    //       dependencies: {
+    //         txAdapter: deps.DrizzlePgTransactionAdapter,
+    //       },
+    //       factory: async ({ txAdapter }) =>
+    //         new (await drizzlePg).DrizzleChatMessageRepository(txAdapter),
+    //     }),
+    //   );
+    //   container.registerProvider(
+    //     defineProvider(deps.DocumentRepository, {
+    //       dependencies: {
+    //         txAdapter: deps.DrizzlePgTransactionAdapter,
+    //       },
+    //       factory: async ({ txAdapter }) =>
+    //         new (await drizzlePg).DrizzleDocumentRepository(txAdapter),
+    //     }),
+    //   );
+    //   container.registerProvider(
+    //     defineProvider(deps.UserRepository, {
+    //       dependencies: {
+    //         txAdapter: deps.DrizzlePgTransactionAdapter,
+    //       },
+    //       factory: async ({ txAdapter }) => new (await drizzlePg).DrizzleUserRepository(txAdapter),
+    //     }),
+    //   );
+    //   container.registerProvider(
+    //     basicAuthProviders.BasicAuthInfoRepository.drizzlePg(deps.DrizzlePgTransactionAdapter),
+    //   );
+    // },
+    dynamodb: (container: DIContainer) => {
+      const dynamodb = import("./infra/db-dynamodb");
       container.registerProvider(
         defineProvider(deps.ChatSessionRepository, {
           dependencies: {
-            txAdapter: deps.DrizzlePgTransactionAdapter,
+            txAdapter: deps.DynamoDBTransactionAdapter,
           },
           factory: async ({ txAdapter }) =>
-            new (await drizzlePg).DrizzleChatSessionRepository(txAdapter),
+            new (await dynamodb).DynamoDBChatSessionRepository(txAdapter),
         }),
       );
       container.registerProvider(
         defineProvider(deps.ChatMessageRepository, {
           dependencies: {
-            txAdapter: deps.DrizzlePgTransactionAdapter,
+            txAdapter: deps.DynamoDBTransactionAdapter,
           },
           factory: async ({ txAdapter }) =>
-            new (await drizzlePg).DrizzleChatMessageRepository(txAdapter),
+            new (await dynamodb).DynamoDBChatMessageRepository(txAdapter),
         }),
       );
       container.registerProvider(
         defineProvider(deps.DocumentRepository, {
           dependencies: {
-            txAdapter: deps.DrizzlePgTransactionAdapter,
+            txAdapter: deps.DynamoDBTransactionAdapter,
           },
           factory: async ({ txAdapter }) =>
-            new (await drizzlePg).DrizzleDocumentRepository(txAdapter),
+            new (await dynamodb).DynamoDBDocumentRepository(txAdapter),
         }),
       );
       container.registerProvider(
         defineProvider(deps.UserRepository, {
           dependencies: {
-            txAdapter: deps.DrizzlePgTransactionAdapter,
+            txAdapter: deps.DynamoDBTransactionAdapter,
           },
-          factory: async ({ txAdapter }) => new (await drizzlePg).DrizzleUserRepository(txAdapter),
+          factory: async ({ txAdapter }) => new (await dynamodb).DynamoDBUserRepository(txAdapter),
         }),
-      );
-      container.registerProvider(
-        basicAuthProviders.BasicAuthInfoRepository.drizzlePg(deps.DrizzlePgTransactionAdapter),
       );
     },
   },

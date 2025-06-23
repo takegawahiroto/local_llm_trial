@@ -1,0 +1,19 @@
+{
+  "name": "@repo/python-api",
+  "version": "0.0.0",
+  "scripts": {
+    "post:install": "uv sync",
+    "build": "DANGEROUSLY_USE_DUMMY_ENV=1 python $PROJECT_ROOT/scripts/fastapi-to-ts.py --pyproj . --app api_algo.app.app --output ./dist/api_schema.d.ts",
+    "dev": "uv run uvicorn api_algo.app.app:app --reload --host 0.0.0.0 --port 8000",
+    "lint": "uv run ruff check"
+  },
+  "exports": {
+    "./api_schema": "./dist/api_schema.d.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

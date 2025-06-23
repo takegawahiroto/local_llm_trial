@@ -1,9 +1,10 @@
 export * from "./deps";
+export { documentMaxSize } from "./domain/document/model";
 
-import * as coreTables from "./infra/db-drizzle-pg/schemas";
-import { userCredentialsTable } from "@pkshatechnology/onion-shared/basicAuth/infra/drizzle-pg";
+// import { userCredentialsTable } from "@repo/basic-auth/infra/drizzle-pg"
+// import * as coreTables from "./infra/db-drizzle-pg/schemas";
 
-export const schemas = {
-  ...coreTables,
-  userCredentials: userCredentialsTable,
-};
+// export const schemas = {
+//   ...coreTables,
+//   userCredentials: userCredentialsTable,
+// };

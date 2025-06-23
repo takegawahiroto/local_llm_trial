@@ -1,4 +1,5 @@
-import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
+import type { TransactionAdapter, Tx } from "@repo/shared";
+import type { DrizzlePgTransaction } from "@repo/shared/transaction/drizzle-pg";
 import type { InferSelectModel } from "drizzle-orm";
 import { and, eq } from "drizzle-orm";
 import {
@@ -10,7 +11,6 @@ import {
 import { DocumentId } from "../../domain/document";
 import { UserId } from "../../domain/user";
 import { chatSessions } from "./schemas";
-import type { DrizzlePgTransaction } from "./transaction";
 
 type ChatSessionRow = InferSelectModel<typeof chatSessions>;
 

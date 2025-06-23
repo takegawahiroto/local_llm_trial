@@ -1,9 +1,9 @@
-import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
+import type { TransactionAdapter, Tx } from "@repo/shared";
+import type { DrizzlePgTransaction } from "@repo/shared/transaction/drizzle-pg";
 import { eq } from "drizzle-orm";
 import { UserId, UserModel, type UserRepository } from "../../domain/user";
 
 import { users } from "./schemas";
-import type { DrizzlePgTransaction } from "./transaction";
 
 /**
  * Drizzle implementation of UserRepository

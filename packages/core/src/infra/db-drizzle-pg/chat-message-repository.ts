@@ -1,8 +1,8 @@
-import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
+import type { TransactionAdapter, Tx } from "@repo/shared";
+import type { DrizzlePgTransaction } from "@repo/shared/transaction/drizzle-pg";
 import type { InferSelectModel } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import {
-  type ChatMessageId,
   ChatMessageModel,
   type ChatMessageRepository,
   ChatSessionId,
@@ -10,7 +10,6 @@ import {
 } from "../../domain/chat";
 import { UserId } from "../../domain/user";
 import { chatMessages } from "./schemas";
-import type { DrizzlePgTransaction } from "./transaction";
 
 type ChatMessageRow = InferSelectModel<typeof chatMessages>;
 
@@ -38,27 +37,6 @@ export class DrizzleChatMessageRepository implements ChatMessageRepository {
       });
     } catch (error) {
       throw new Error("Failed to save chat message", { cause: error });
-    }
-  }
-
-  async findById(tx: Tx, messageId: ChatMessageId): Promise<ChatMessageModel | null> {
-    try {
-      const transaction = this.transactionAdapter.toNative(tx);
-
-      const result = await transaction
-        .select()
-        .from(chatMessages)
-        .where(eq(chatMessages.id, messageId as string))
-        .limit(1);
-
-      if (result.length === 0) {
-        return null;
-      }
-
-      const row = result[0];
-      return this.mapRowToModel(row);
-    } catch (error) {
-      throw new Error("Failed to find chat message by ID", { cause: error });
     }
   }
 

@@ -6,115 +6,12 @@ MISE_PYTHON_COMPILE = "false"
 # devcontainerなどでLOCALSTACK_HOSTが設定されていればそれを使い、その他はデフォルトのlocalhost:4570を使う
 LOCALSTACK_HOST = "{{ get_env(name='LOCALSTACK_HOST', default='localhost:4570') }}"
 
+PYTHON_API_DTS = "packages/core/src/infra/ports/ai-module/api-schema.d.ts"
+PROJECT_ROOT = "{{ config_root }}"
 
 [tools]
 node = "24"
 pnpm = "10"
 python = "3.10.18"
 "pipx:uv" = "0.7"
-
-[vars]
-python_api_dts = "packages/core/src/infra/ports/ai-module/api-schema.d.ts"
-python_api_dir = "python/api"
-biome_check_args = "{% if get_env(name='CI', default='false') == 'false' %}--fix{% endif %}"
-
-[tasks.install-deps]
-run = """
-pnpm install --frozen-lockfile
-cd python/api && uv sync
-"""
-
-[tasks.gen]
-depends = ["gen-*"]
-
-[tasks.gen-python-api-schema]
-run = """
-DANGEROUSLY_USE_DUMMY_ENV=1 \
-python scripts/fastapi-to-ts.py \
-  --pyproj {{vars.python_api_dir}} \
-  --app api_algo.app.app \
-  --output {{vars.python_api_dts}} \
-"""
-sources = ["{{vars.python_api_dir}}/**/*.py"]
-outputs = ["{{vars.python_api_dts}}"]
-
-
-[tasks.check]
-depends = ["check-*"]
-
-[tasks.check-biome]
-run = "pnpm biome check {{vars.biome_check_args}}"
-
-[tasks.check-core]
-depends = ["gen-python-api-schema"]
-run = "pnpm tsc --noEmit"
-dir = "packages/core"
-
-[tasks.check-api]
-run = "pnpm tsc --noEmit"
-dir = "packages/api"
-
-[tasks.check-shared]
-run = "pnpm tsc --noEmit"
-dir = "packages/shared"
-
-[tasks.test]
-run = """
-set -eu
-mise test-shared || exit 1
-mise test-core || exit 1
-mise test-api || exit 1
-"""
-
-[tasks.test-core]
-depends = ["check-core"]
-run = "pnpm vitest run"
-dir = "packages/core"
-
-[tasks.test-api]
-depends = ["check-api"]
-run = "pnpm vitest run"
-dir = "packages/api"
-
-[tasks.test-shared]
-depends = ["check-shared"]
-run = "pnpm vitest run"
-dir = "packages/shared"
-
-[tasks.build]
-depends = ["build-*"]
-
-[tasks.build-shared]
-run = "pnpm tsup --clean"
-dir = "packages/shared"
-
-[tasks.build-core]
-run = "pnpm tsup --clean"
-dir = "packages/core"
-
-[tasks.build-api]
-run = "pnpm tsup --clean"
-dir = "packages/api"
-
-[tasks.dev]
-depends = ["dev-*"]
-
-[tasks.dev-shared]
-run = "pnpm tsup --watch"
-dir = "packages/shared"
-
-[tasks.dev-core]
-run = "pnpm tsup --watch"
-dir = "packages/core"
-
-[tasks.dev-api-build]
-run = "pnpm tsup --watch"
-dir = "packages/api"
-
-[tasks.dev-api]
-run = "node --enable-source-maps --watch dist/main.js"
-dir = "packages/api"
-
-[tasks.dev-python-api]
-run = "uv run uvicorn api_algo.app.app:app --reload --host 0.0.0.0 --port 8000"
-dir = "python/api"
+"npm:turbo" = "2.5.4"

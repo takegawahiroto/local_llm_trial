@@ -1,9 +1,4 @@
-import {
-  createLogger,
-  type TransactionManager,
-  type Tx,
-  throwIfCustomError,
-} from "@pkshatechnology/onion-shared";
+import { createLogger, type TransactionManager, type Tx, throwIfCustomError } from "@repo/shared";
 import {
   ChatMessageModel,
   type ChatMessageRepository,

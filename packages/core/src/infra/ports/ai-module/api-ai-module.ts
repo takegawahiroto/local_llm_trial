@@ -1,3 +1,4 @@
+import type { paths } from "@repo/python-api/api_schema";
 import createClient from "openapi-fetch";
 import type {
   AIModulePort,
@@ -6,7 +7,6 @@ import type {
   SelectablePageInfo,
   UserData,
 } from "../../../usecase/ports";
-import type { paths } from "./api-schema";
 
 /**
  * 対話処理ポートの設定

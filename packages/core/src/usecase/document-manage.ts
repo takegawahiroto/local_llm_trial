@@ -1,4 +1,4 @@
-import { type TransactionManager, throwIfCustomError } from "@pkshatechnology/onion-shared";
+import { type TransactionManager, throwIfCustomError } from "@repo/shared";
 import {
   DocumentAccessDeniedError,
   DocumentId,

@@ -1,10 +1,10 @@
-import { DIContainer } from "@pkshatechnology/onion-shared";
+import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
 import { deps, providers } from "../deps";
 import { DocumentAccessDeniedError } from "../domain/document";
 import type { DocumentManagementUseCase } from "./document-manage";
 import type { DocumentUploadUseCase } from "./document-upload";
-import { createTempDir, createTestFile, setupPgLiteDb } from "./test-shared";
+import { createTempDir, createTestFile, setupDb } from "./test-shared";
 import type { UserProfileUseCase } from "./user-profile-manage";
 
 describe("Document.ManagementUseCase", () => {
@@ -17,7 +17,7 @@ describe("Document.ManagementUseCase", () => {
   beforeEach(async () => {
     container = new DIContainer();
     const tempDir = createTempDir();
-    await setupPgLiteDb(container);
+    await setupDb(container);
 
     providers.usecases(container, {
       basicAuth: { enableCache: true },

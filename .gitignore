@@ -1,17 +1,21 @@
-# Python-generated files
+# Python related files
 __pycache__/
 *.py[oc]
 build/
-dist/
 wheels/
 *.egg-info
-
-# Virtual environments
+.ruff_cache
 .venv
 
+# Node.js-related files
 node_modules/
 mise.local.toml
 .aider*
+dist/
 
+# general
 .env*
 !.env.development
+
+# turborepo
+.turbo/
