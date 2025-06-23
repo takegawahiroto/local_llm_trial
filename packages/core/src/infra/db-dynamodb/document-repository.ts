@@ -1,5 +1,6 @@
 import { QueryCommand } from "@aws-sdk/lib-dynamodb";
-import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
+import type { TransactionAdapter, Tx } from "@repo/shared";
+import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import {
   type DocumentAnalysisResult,
   type DocumentId,
@@ -7,7 +8,6 @@ import {
   type DocumentRepository,
 } from "../../domain/document";
 import { UserId } from "../../domain/user";
-import type { DynamoDBTransaction } from "./transaction";
 
 /**
  * DynamoDBを使用したDocumentRepositoryの実装
@@ -188,7 +188,7 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
     }
   }
 
-  private mapItemToModel(item: any): DocumentModel {
+  private mapItemToModel(item: Record<string, unknown>): DocumentModel {
     try {
       const analysisResult =
         item.analysisResult && item.analysisResult !== null

@@ -1,5 +1,6 @@
 import { QueryCommand } from "@aws-sdk/lib-dynamodb";
-import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
+import type { TransactionAdapter, Tx } from "@repo/shared";
+import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import {
   ChatMessageModel,
   type ChatMessageRepository,
@@ -7,7 +8,6 @@ import {
   type MessageSender,
 } from "../../domain/chat";
 import { UserId } from "../../domain/user";
-import type { DynamoDBTransaction } from "./transaction";
 
 /**
  * DynamoDBを使用したChatMessageRepositoryの実装
@@ -103,7 +103,7 @@ export class DynamoDBChatMessageRepository implements ChatMessageRepository {
     }
   }
 
-  private mapItemToModel(item: any): ChatMessageModel {
+  private mapItemToModel(item: Record<string, unknown>): ChatMessageModel {
     try {
       return ChatMessageModel.fromObject({
         id: item.id as string,

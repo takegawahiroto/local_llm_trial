@@ -1,54 +1,23 @@
+import type { AsyncLocalStorageTransactionManager } from "@repo/shared";
+import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { UserId, UserModel } from "../../domain/user";
-import { createTestDynamoDBClient, getTestTableName, TestTransactionAdapter } from "./test-config";
+import { clearTable, createDynamoDBTxManager, getTestTableName } from "./test-config";
 import { DynamoDBUserRepository } from "./user-repository";
 
 describe("DynamoDB.Infra", () => {
   let userRepository: DynamoDBUserRepository;
-  let txAdapter: TestTransactionAdapter;
+  let manager: AsyncLocalStorageTransactionManager<DynamoDBTransaction>;
   const tableName = getTestTableName("users");
 
   beforeEach(async () => {
     // LocalStack DynamoDBクライアントを作成
-    const client = createTestDynamoDBClient();
-    txAdapter = new TestTransactionAdapter(client);
-    userRepository = new DynamoDBUserRepository(txAdapter, tableName);
+    const { txManager, docClient } = await createDynamoDBTxManager();
+    manager = txManager;
+    userRepository = new DynamoDBUserRepository(txManager, tableName);
 
     // テーブルをクリア（テスト間のデータ分離）
-    try {
-      const { ScanCommand, BatchWriteCommand } = await import("@aws-sdk/lib-dynamodb");
-
-      const response = await client.send(
-        new ScanCommand({
-          TableName: tableName,
-        }),
-      );
-
-      if (response.Items && response.Items.length > 0) {
-        const deleteRequests = response.Items.map((item) => ({
-          DeleteRequest: {
-            Key: {
-              userId: item.userId,
-              SK: item.SK,
-            },
-          },
-        }));
-
-        // 25件ずつバッチ削除
-        for (let i = 0; i < deleteRequests.length; i += 25) {
-          const batch = deleteRequests.slice(i, i + 25);
-          await client.send(
-            new BatchWriteCommand({
-              RequestItems: {
-                [tableName]: batch,
-              },
-            }),
-          );
-        }
-      }
-    } catch (error) {
-      console.warn("テーブルクリアに失敗しました:", error);
-    }
+    await clearTable(docClient, tableName, { hashKey: "userId", sortKey: "SK" });
   });
 
   afterEach(() => {
@@ -64,20 +33,14 @@ describe("DynamoDB.Infra", () => {
         department: "開発部",
       });
 
-      const tx = txAdapter.begin();
-      try {
-        const handle = txAdapter.toHandle(tx);
-        await userRepository.saveUser(handle, user);
-        await tx.commit();
-      } catch (error) {
-        await tx.rollback();
-        throw error;
-      }
+      await manager.executeInTx(async (tx) => {
+        await userRepository.saveUser(tx, user);
+      });
 
       // 保存されたユーザーを取得して確認
-      const getTx = txAdapter.begin();
-      const getHandle = txAdapter.toHandle(getTx);
-      const savedUser = await userRepository.getUserById(getHandle, UserId.fromString("test-user-1"));
+      const savedUser = await manager.executeInTx(async (tx) => {
+        return await userRepository.getUserById(tx, UserId.fromString("test-user-1"));
+      });
 
       expect(savedUser).toEqual(user);
     });
@@ -91,31 +54,22 @@ describe("DynamoDB.Infra", () => {
       });
 
       // ユーザーを保存
-      const saveTx = txAdapter.begin();
-      try {
-        const saveHandle = txAdapter.toHandle(saveTx);
-        await userRepository.saveUser(saveHandle, user);
-        await saveTx.commit();
-      } catch (error) {
-        await saveTx.rollback();
-        throw error;
-      }
+      await manager.executeInTx(async (tx) => {
+        await userRepository.saveUser(tx, user);
+      });
 
       // ユーザーを取得
-      const getTx = txAdapter.begin();
-      const getHandle = txAdapter.toHandle(getTx);
-      const retrievedUser = await userRepository.getUserById(
-        getHandle,
-        UserId.fromString("test-user-2"),
-      );
+      const retrievedUser = await manager.executeInTx(async (tx) => {
+        return await userRepository.getUserById(tx, UserId.fromString("test-user-2"));
+      });
 
       expect(retrievedUser).toEqual(user);
     });
 
     test("getUserById で存在しないユーザーを取得するとnullが返される", async () => {
-      const tx = txAdapter.begin();
-      const handle = txAdapter.toHandle(tx);
-      const result = await userRepository.getUserById(handle, UserId.fromString("non-existent-user"));
+      const result = await manager.executeInTx(async (tx) => {
+        return await userRepository.getUserById(tx, UserId.fromString("non-existent-user"));
+      });
 
       expect(result).toBeNull();
     });
@@ -134,21 +88,15 @@ describe("DynamoDB.Infra", () => {
       });
 
       // 複数ユーザーを保存
-      const saveTx = txAdapter.begin();
-      try {
-        const saveHandle = txAdapter.toHandle(saveTx);
-        await userRepository.saveUser(saveHandle, user1);
-        await userRepository.saveUser(saveHandle, user2);
-        await saveTx.commit();
-      } catch (error) {
-        await saveTx.rollback();
-        throw error;
-      }
+      await manager.executeInTx(async (tx) => {
+        await userRepository.saveUser(tx, user1);
+        await userRepository.saveUser(tx, user2);
+      });
 
       // ユーザーリストを取得
-      const listTx = txAdapter.begin();
-      const listHandle = txAdapter.toHandle(listTx);
-      const userIds = await userRepository.listUsers(listHandle);
+      const userIds = await manager.executeInTx(async (tx) => {
+        return await userRepository.listUsers(tx);
+      });
 
       expect(userIds).toHaveLength(2);
       expect(userIds.map((id) => id as string)).toContain("list-test-user-1");
@@ -163,43 +111,25 @@ describe("DynamoDB.Infra", () => {
       });
 
       // ユーザーを保存
-      const saveTx = txAdapter.begin();
-      try {
-        const saveHandle = txAdapter.toHandle(saveTx);
-        await userRepository.saveUser(saveHandle, user);
-        await saveTx.commit();
-      } catch (error) {
-        await saveTx.rollback();
-        throw error;
-      }
+      await manager.executeInTx(async (tx) => {
+        await userRepository.saveUser(tx, user);
+      });
 
       // 保存確認
-      const checkTx = txAdapter.begin();
-      const checkHandle = txAdapter.toHandle(checkTx);
-      const savedUser = await userRepository.getUserById(
-        checkHandle,
-        UserId.fromString("delete-test-user"),
-      );
+      const savedUser = await manager.executeInTx(async (tx) => {
+        return await userRepository.getUserById(tx, UserId.fromString("delete-test-user"));
+      });
       expect(savedUser).not.toBeNull();
 
       // ユーザーを削除
-      const deleteTx = txAdapter.begin();
-      try {
-        const deleteHandle = txAdapter.toHandle(deleteTx);
-        await userRepository.deleteUser(deleteHandle, UserId.fromString("delete-test-user"));
-        await deleteTx.commit();
-      } catch (error) {
-        await deleteTx.rollback();
-        throw error;
-      }
+      await manager.executeInTx(async (tx) => {
+        await userRepository.deleteUser(tx, UserId.fromString("delete-test-user"));
+      });
 
       // 削除確認
-      const verifyTx = txAdapter.begin();
-      const verifyHandle = txAdapter.toHandle(verifyTx);
-      const deletedUser = await userRepository.getUserById(
-        verifyHandle,
-        UserId.fromString("delete-test-user"),
-      );
+      const deletedUser = await manager.executeInTx(async (tx) => {
+        return await userRepository.getUserById(tx, UserId.fromString("delete-test-user"));
+      });
       expect(deletedUser).toBeNull();
     });
 
@@ -209,22 +139,13 @@ describe("DynamoDB.Infra", () => {
         roles: ["default"],
       });
 
-      const saveTx = txAdapter.begin();
-      try {
-        const saveHandle = txAdapter.toHandle(saveTx);
-        await userRepository.saveUser(saveHandle, user);
-        await saveTx.commit();
-      } catch (error) {
-        await saveTx.rollback();
-        throw error;
-      }
+      await manager.executeInTx(async (tx) => {
+        await userRepository.saveUser(tx, user);
+      });
 
-      const getTx = txAdapter.begin();
-      const getHandle = txAdapter.toHandle(getTx);
-      const retrievedUser = await userRepository.getUserById(
-        getHandle,
-        UserId.fromString("minimal-user"),
-      );
+      const retrievedUser = await manager.executeInTx(async (tx) => {
+        return await userRepository.getUserById(tx, UserId.fromString("minimal-user"));
+      });
 
       expect(retrievedUser).toEqual(user);
     });
@@ -243,31 +164,19 @@ describe("DynamoDB.Infra", () => {
       });
 
       // 複数の操作を1つのトランザクションで実行
-      const tx = txAdapter.begin();
-      try {
-        const handle = txAdapter.toHandle(tx);
-        await userRepository.saveUser(handle, user1);
-        await userRepository.saveUser(handle, user2);
-        await tx.commit();
-      } catch (error) {
-        await tx.rollback();
-        throw error;
-      }
+      await manager.executeInTx(async (tx) => {
+        await userRepository.saveUser(tx, user1);
+        await userRepository.saveUser(tx, user2);
+      });
 
       // 両方のユーザーが保存されていることを確認
-      const getTx1 = txAdapter.begin();
-      const getHandle1 = txAdapter.toHandle(getTx1);
-      const savedUser1 = await userRepository.getUserById(
-        getHandle1,
-        UserId.fromString("tx-test-user-1"),
-      );
+      const savedUser1 = await manager.executeInTx(async (tx) => {
+        return await userRepository.getUserById(tx, UserId.fromString("tx-test-user-1"));
+      });
 
-      const getTx2 = txAdapter.begin();
-      const getHandle2 = txAdapter.toHandle(getTx2);
-      const savedUser2 = await userRepository.getUserById(
-        getHandle2,
-        UserId.fromString("tx-test-user-2"),
-      );
+      const savedUser2 = await manager.executeInTx(async (tx) => {
+        return await userRepository.getUserById(tx, UserId.fromString("tx-test-user-2"));
+      });
 
       expect(savedUser1).toEqual(user1);
       expect(savedUser2).toEqual(user2);

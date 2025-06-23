@@ -1,0 +1,30 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["PROJECT_ROOT", "PYTHON_API_DTS"],
+  "tasks": {
+    "dev": {
+      "persistent": true,
+      "cache": false
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "check": {
+      "dependsOn": ["check-types", "lint"]
+    },
+    "lint": {
+      "with": ["//#biome-check"]
+    },
+    "check-types": {
+      "dependsOn": ["__dep-graph"]
+    },
+    "//#biome-check": {},
+    "//#biome-check:fix": {
+      "cache": false
+    },
+    "__dep-graph": {
+      "dependsOn": ["^__dep-graph"]
+    }
+  }
+}

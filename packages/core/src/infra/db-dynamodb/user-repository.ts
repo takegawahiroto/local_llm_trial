@@ -1,7 +1,7 @@
 import { GetCommand, ScanCommand } from "@aws-sdk/lib-dynamodb";
-import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
+import type { TransactionAdapter, Tx } from "@repo/shared";
+import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import { UserId, UserModel, type UserRepository } from "../../domain/user";
-import type { DynamoDBTransaction } from "./transaction";
 
 /**
  * DynamoDBを使用したUserRepositoryの実装

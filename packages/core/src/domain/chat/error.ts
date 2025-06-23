@@ -2,7 +2,7 @@
  * Chatコンテキストで使用するエラー定義
  */
 
-import { CustomErrorBase } from "@pkshatechnology/onion-shared";
+import { CustomErrorBase } from "@repo/shared";
 
 // === Chat関連エラー ===
 

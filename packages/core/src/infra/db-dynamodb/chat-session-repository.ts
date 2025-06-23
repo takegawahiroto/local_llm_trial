@@ -1,5 +1,6 @@
 import { QueryCommand, ScanCommand } from "@aws-sdk/lib-dynamodb";
-import type { TransactionAdapter, Tx } from "@pkshatechnology/onion-shared";
+import type { TransactionAdapter, Tx } from "@repo/shared";
+import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import {
   type ChatSessionId,
   ChatSessionModel,
@@ -8,7 +9,6 @@ import {
 } from "../../domain/chat";
 import { DocumentId } from "../../domain/document";
 import { UserId } from "../../domain/user";
-import type { DynamoDBTransaction } from "./transaction";
 
 /**
  * DynamoDBを使用したChatSessionRepositoryの実装
@@ -117,7 +117,7 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      let command;
+      let command: QueryCommand | ScanCommand;
       if (userId) {
         // Composite Keyで直接クエリ（GSI不要）
         command = new QueryCommand({
@@ -246,7 +246,7 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     }
   }
 
-  private mapItemToModel(item: any): ChatSessionModel {
+  private mapItemToModel(item: Record<string, unknown>): ChatSessionModel {
     try {
       return ChatSessionModel.fromObject({
         id: item.id as string,

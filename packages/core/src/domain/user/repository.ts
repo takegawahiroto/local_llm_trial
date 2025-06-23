@@ -1,4 +1,4 @@
-import type { Tx } from "@pkshatechnology/onion-shared";
+import type { Tx } from "@repo/shared";
 import type { UserId, UserModel } from "./model";
 
 /**

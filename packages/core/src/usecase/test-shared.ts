@@ -1,36 +1,56 @@
 import { createWriteStream, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-
+import type { DIContainer } from "@repo/shared";
 import PDFDocument from "pdfkit";
 import { onTestFinished } from "vitest";
-
-const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
-
-import type { DIContainer } from "@pkshatechnology/onion-shared";
 import { providers } from "../deps";
-import * as schema from "../infra/db-drizzle-pg/schemas";
 
 /**
  * テスト用のPgLiteデータベースを初期化し、テーブルを作成
  */
-export const setupPgLiteDb = async (container: DIContainer) => {
-  const client = new PGlite();
-  onTestFinished(() => {
-    client.close();
+export const setupDb = async (container: DIContainer) => {
+  // import { createRequire } from "node:module";
+  // import { PGlite } from "@electric-sql/pglite";
+  // import { drizzle } from "drizzle-orm/pglite";
+  // const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api");
+  // import * as schema from "../infra/db-drizzle-pg/schemas";
+  // const client = new PGlite();
+  // onTestFinished(() => {
+  //   client.close();
+  // });
+  //
+  // const db = drizzle(client);
+  //
+  // // Drizzleスキーマから直接テーブル作成
+  // const result = await pushSchema(schema, db);
+  // await result.apply();
+  //
+  // providers.Transaction.drizzlePg(db, container);
+  // providers.repositories.drizzlePg(container);
+  // return db;
+
+  const endpoint = process.env.AWS_ENDPOINT_URL || "http://localhost:4566";
+  const region = process.env.AWS_DEFAULT_REGION || "us-east-1";
+
+  const { DynamoDBClient } = await import("@aws-sdk/client-dynamodb");
+  const { DynamoDBDocumentClient } = await import("@aws-sdk/lib-dynamodb");
+  const client = new DynamoDBClient({
+    endpoint,
+    region,
+    credentials: {
+      accessKeyId: process.env.AWS_ACCESS_KEY_ID || "test",
+      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "test",
+    },
+    // LocalStackではSSLを無効にする
+    ...(endpoint.includes("localhost") && {
+      forcePathStyle: true,
+      tls: false,
+    }),
   });
 
-  const db = drizzle(client);
-
-  // Drizzleスキーマから直接テーブル作成
-  const result = await pushSchema(schema, db);
-  await result.apply();
-
-  providers.Transaction.drizzlePg(db, container);
-  providers.repositories.drizzlePg(container);
+  const db = DynamoDBDocumentClient.from(client);
+  await providers.transaction.dynamodb(db, container);
   return db;
 };
 

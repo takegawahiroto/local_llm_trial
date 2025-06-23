@@ -1,97 +1,61 @@
 {
-  "name": "@pkshatechnology/onion-shared",
+  "name": "@repo/shared",
   "version": "0.0.0",
   "packageManager": "pnpm@10.11.0",
   "type": "module",
+  "imports": {
+    "#*": "./src/*"
+  },
   "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
     },
-    "./basicAuth": {
-      "import": {
-        "types": "./dist/basicAuth/index.d.ts",
-        "default": "./dist/basicAuth/index.js"
-      },
-      "require": {
-        "types": "./dist/basicAuth/index.d.cts",
-        "default": "./dist/basicAuth/index.cjs"
-      }
+    "./transaction/drizzle-pg": {
+      "types": "./src/transaction/drizzle-pg.ts",
+      "default": "./dist/transaction/drizzle-pg.js"
     },
-    "./basicAuth/hono": {
-      "import": {
-        "types": "./dist/basicAuth/hono/index.d.ts",
-        "default": "./dist/basicAuth/hono/index.js"
-      },
-      "require": {
-        "types": "./dist/basicAuth/hono/index.d.cts",
-        "default": "./dist/basicAuth/hono/index.cjs"
-      }
-    },
-    "./basicAuth/infra/drizzle-pg": {
-      "import": {
-        "types": "./dist/basicAuth/infra/drizzle-pg/index.d.ts",
-        "default": "./dist/basicAuth/infra/drizzle-pg/index.js"
-      },
-      "require": {
-        "types": "./dist/basicAuth/infra/drizzle-pg/index.d.cts",
-        "default": "./dist/basicAuth/infra/drizzle-pg/index.cjs"
-      }
+    "./transaction/dynamodb": {
+      "types": "./src/transaction/dynamodb.ts",
+      "default": "./dist/transaction/dynamodb.js"
     }
   },
-  "tsup": {
-    "entry": [
-      "src/index.ts",
-      "src/basicAuth/index.ts",
-      "src/basicAuth/hono/index.ts",
-      "src/basicAuth/infra/drizzle-pg/index.ts"
-    ],
-    "splitting": false,
-    "sourcemap": true,
-    "dts": true,
-    "format": [
-      "cjs",
-      "esm"
-    ],
-    "target": "es2024"
+  "scripts": {
+    "test": "vitest run",
+    "clean": "node -e \"fs.rmSync('dist', {recursive: true, force: true})\"",
+    "build": "pnpm run clean && tsc --build",
+    "check-types": "tsc --noEmit --skipLibCheck"
   },
   "dependencies": {
     "lru-cache": "^11.1.0",
     "pino": "^9.7.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.3.2",
     "@types/node": "^22.15.23",
-    "drizzle-kit": "^0.31.1",
-    "drizzle-orm": "^0.43.0",
-    "hono": "^4.0.0",
     "typescript": "^5.8.3",
-    "vitest": "^3.2.4"
+    "vitest": "~3.2.0"
   },
   "peerDependencies": {
-    "argon2": "^0.43.0",
     "drizzle-orm": "^0.43.0",
-    "hono": "^4.0.0",
-    "pg": "^8.16.0"
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/lib-dynamodb": "^3.0.0"
   },
   "peerDependenciesMeta": {
-    "argon2": {
-      "optional": true
-    },
-    "hono": {
-      "optional": true
-    },
-    "pg": {
-      "optional": true
-    },
     "drizzle-orm": {
       "optional": true
+    },
+    "@aws-sdk/client-dynamodb": {
+      "optional": true
+    },
+    "@aws-sdk/lib-dynamodb": {
+      "optional": true
     }
-  }
+  },
+  "files": [
+    "dist",
+    "src",
+    "package.json",
+    "tsconfig.base.json"
+  ]
 }

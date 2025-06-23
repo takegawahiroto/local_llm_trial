@@ -1,8 +1,8 @@
-import { DIContainer } from "@pkshatechnology/onion-shared";
+import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { deps, providers } from "../deps";
-import { setupPgLiteDb } from "./test-shared";
+import { setupDb } from "./test-shared";
 import type { UserProfileUseCase } from "./user-profile-manage";
 
 describe("User.UseCase", () => {
@@ -11,7 +11,7 @@ describe("User.UseCase", () => {
 
   beforeEach(async () => {
     container = new DIContainer();
-    await setupPgLiteDb(container);
+    await setupDb(container);
 
     providers.usecases(container, {
       basicAuth: { enableCache: true },

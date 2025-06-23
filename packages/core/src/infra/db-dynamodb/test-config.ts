@@ -1,15 +1,14 @@
-import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
-import type { TransactionAdapter, TransactionHandle } from "@pkshatechnology/onion-shared";
-import type { DynamoDBTransaction } from "./transaction";
+import type { DeleteRequest } from "@aws-sdk/client-dynamodb";
+import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { AsyncLocalStorageTransactionManager } from "@repo/shared";
+import { type DynamoDBTransaction, TransactionalDynamoDB } from "@repo/shared/transaction/dynamodb";
 
-/**
- * LocalStack用のDynamoDBクライアント設定
- */
-export function createTestDynamoDBClient(): DynamoDBDocumentClient {
+export const createDynamoDBTxManager = async () => {
   const endpoint = process.env.AWS_ENDPOINT_URL || "http://localhost:4566";
   const region = process.env.AWS_DEFAULT_REGION || "us-east-1";
 
+  const { DynamoDBClient } = await import("@aws-sdk/client-dynamodb");
+  const { DynamoDBDocumentClient } = await import("@aws-sdk/lib-dynamodb");
   const client = new DynamoDBClient({
     endpoint,
     region,
@@ -24,8 +23,14 @@ export function createTestDynamoDBClient(): DynamoDBDocumentClient {
     }),
   });
 
-  return DynamoDBDocumentClient.from(client);
-}
+  const docClient = DynamoDBDocumentClient.from(client);
+  const db = new TransactionalDynamoDB(docClient);
+  const txManager = new AsyncLocalStorageTransactionManager<DynamoDBTransaction>(db);
+  return {
+    txManager,
+    docClient,
+  };
+};
 
 /**
  * テスト用のテーブル名を生成
@@ -36,80 +41,50 @@ export function getTestTableName(baseName: string): string {
 }
 
 /**
- * テスト用のDynamoDBトランザクション設定
+ * テスト用のテーブルクリア関数
  */
-export class TestDynamoDBTransaction implements DynamoDBTransaction {
-  public readonly client: DynamoDBDocumentClient;
-  public items: any[] = [];
+export async function clearTable(
+  docClient: DynamoDBDocumentClient,
+  tableName: string,
+  keySchema: { hashKey: string; sortKey?: string },
+): Promise<void> {
+  try {
+    const { ScanCommand, BatchWriteCommand } = await import("@aws-sdk/lib-dynamodb");
 
-  constructor(client?: DynamoDBDocumentClient) {
-    this.client = client || createTestDynamoDBClient();
-  }
+    const response = await docClient.send(
+      new ScanCommand({
+        TableName: tableName,
+      }),
+    );
 
-  addItem(item: any): void {
-    this.items.push(item);
-  }
+    if (response.Items && response.Items.length > 0) {
+      const deleteRequests = response.Items.map((item) => {
+        const key: Record<string, DeleteRequest> = {
+          [keySchema.hashKey]: item[keySchema.hashKey],
+        };
+        if (keySchema.sortKey) {
+          key[keySchema.sortKey] = item[keySchema.sortKey];
+        }
+        return {
+          DeleteRequest: {
+            Key: key,
+          },
+        };
+      });
 
-  getItems(): any[] {
-    return [...this.items];
-  }
-
-  async commit(): Promise<void> {
-    // テスト環境では実際のトランザクションは実行しない
-    // 個別のPut/Delete操作として実行
-    const { PutCommand, DeleteCommand } = await import("@aws-sdk/lib-dynamodb");
-
-    for (const item of this.items) {
-      if (item.Put) {
-        await this.client.send(
-          new PutCommand({
-            TableName: item.Put.TableName,
-            Item: item.Put.Item,
-          }),
-        );
-      } else if (item.Delete) {
-        await this.client.send(
-          new DeleteCommand({
-            TableName: item.Delete.TableName,
-            Key: item.Delete.Key,
+      // 25件ずつバッチ削除
+      for (let i = 0; i < deleteRequests.length; i += 25) {
+        const batch = deleteRequests.slice(i, i + 25);
+        await docClient.send(
+          new BatchWriteCommand({
+            RequestItems: {
+              [tableName]: batch,
+            },
           }),
         );
       }
     }
-    this.items = [];
-  }
-
-  async rollback(): Promise<void> {
-    this.items = [];
-  }
-}
-
-/**
- * テスト用のトランザクションアダプター
- */
-export class TestTransactionAdapter implements TransactionAdapter<DynamoDBTransaction> {
-  private client: DynamoDBDocumentClient;
-  private txMap = new WeakMap<TransactionHandle, DynamoDBTransaction>();
-
-  constructor(client?: DynamoDBDocumentClient) {
-    this.client = client || createTestDynamoDBClient();
-  }
-
-  toHandle(tx: DynamoDBTransaction): TransactionHandle {
-    const handle: TransactionHandle = { _brand: Symbol("TransactionHandle") };
-    this.txMap.set(handle, tx);
-    return handle;
-  }
-
-  toNative(handle: TransactionHandle): DynamoDBTransaction {
-    const tx = this.txMap.get(handle);
-    if (tx === undefined) {
-      throw new Error("TransactionHandle does not exist or has expired");
-    }
-    return tx;
-  }
-
-  begin(): DynamoDBTransaction {
-    return new TestDynamoDBTransaction(this.client);
+  } catch (error) {
+    console.warn("テーブルクリアに失敗しました:", error);
   }
 }
