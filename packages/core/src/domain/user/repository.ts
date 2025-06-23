@@ -1,5 +1,5 @@
 import type { Tx } from "@repo/shared";
-import type { UserId, UserModel } from "./model";
+import type { UserId, UserModel } from "./model.js";
 
 /**
  * ユーザーリポジトリインターフェース

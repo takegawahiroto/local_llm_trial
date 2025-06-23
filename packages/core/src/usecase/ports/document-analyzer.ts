@@ -1,4 +1,4 @@
-import type { DocumentId } from "../../domain/document";
+import type { DocumentId } from "../../domain/document/index.js";
 
 /**
  * ドキュメント解析キューPort

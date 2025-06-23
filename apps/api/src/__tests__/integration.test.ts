@@ -1,10 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { deps } from "@repo/core";
 import { hc } from "hono/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { App } from "../app";
-import { createDIContainer } from "../di";
+import type { App } from "../app.js";
+import { createDIContainer } from "../di.js";
 
 describe("API Integration Tests", () => {
   let serverProcess: ChildProcess;
@@ -28,8 +29,8 @@ describe("API Integration Tests", () => {
     }
 
     // Start the development server with test user setup enabled
-    serverProcess = spawn("mise", ["dev-api"], {
-      cwd: process.cwd(),
+    serverProcess = spawn("pnpm", ["dev"], {
+      cwd: path.dirname(import.meta.dirname),
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,

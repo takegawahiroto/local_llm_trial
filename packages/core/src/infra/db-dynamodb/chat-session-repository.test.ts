@@ -1,11 +1,11 @@
 import type { AsyncLocalStorageTransactionManager } from "@repo/shared";
 import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { ChatSessionId, ChatSessionModel } from "../../domain/chat";
-import { DocumentId } from "../../domain/document";
-import { UserId } from "../../domain/user";
-import { DynamoDBChatSessionRepository } from "./chat-session-repository";
-import { clearTable, createDynamoDBTxManager, getTestTableName } from "./test-config";
+import { ChatSessionId, ChatSessionModel } from "../../domain/chat/index.js";
+import { DocumentId } from "../../domain/document/index.js";
+import { UserId } from "../../domain/user/index.js";
+import { DynamoDBChatSessionRepository } from "./chat-session-repository.js";
+import { clearTable, createDynamoDBTxManager, getTestTableName } from "./config.test.js";
 
 describe("DynamoDB.ChatSession", () => {
   let chatSessionRepository: DynamoDBChatSessionRepository;

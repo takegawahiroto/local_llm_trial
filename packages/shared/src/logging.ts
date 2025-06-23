@@ -113,7 +113,7 @@ const enableCapture = (() => {
 })();
 
 /////// 以降特定実装・ライブラリを想定したコード ///////
-import { pino } from "pino";
+import winston from "winston";
 
 const logObj = (name: string, message: string, opts?: LogOptions) => {
   return {
@@ -126,23 +126,33 @@ const logObj = (name: string, message: string, opts?: LogOptions) => {
 
 const captures = new Map<string, LogObject[]>();
 
+let rootLogger: winston.Logger | undefined;
+
 export const createLogger = (name: string): Logger => {
-  const pinoLogger = (() => {
-    if (logFormat === "json") {
-      return pino({
-        level: logLevel,
-      }).child({ name });
-    }
-    return pino({
+  if (!rootLogger) {
+    const format = (() => {
+      if (logFormat === "json") {
+        return winston.format.combine(winston.format.timestamp(), winston.format.json());
+      }
+      return winston.format.combine(
+        winston.format.colorize(),
+        winston.format.timestamp({ format: "HH:mm:ss" }),
+        winston.format.printf(({ timestamp, level, message }) => {
+          return `[${timestamp}] ${level}: ${message}`;
+        }),
+      );
+    })();
+    rootLogger = winston.createLogger({
+      format,
       level: logLevel,
-      transport: {
-        target: "pino-pretty",
-        options: {
-          colorize: true,
-        },
-      },
-    }).child({ name });
-  })();
+      transports: [
+        new winston.transports.Console({
+          level: logLevel === "trace" ? "silly" : logLevel, // traceはsillyにマッピング
+        }),
+      ],
+    });
+  }
+  const logger = rootLogger.child({ name });
 
   if (enableCapture) {
     if (!captures.has(name)) {
@@ -152,45 +162,45 @@ export const createLogger = (name: string): Logger => {
       trace: (message, opts) => {
         const logEntry = logObj(name, message, opts);
         captures.get(name)?.push(logEntry);
-        pinoLogger.trace(logEntry);
+        logger.silly(logEntry);
       },
       debug: (message, opts) => {
         const logEntry = logObj(name, message, opts);
         captures.get(name)?.push(logEntry);
-        pinoLogger.debug(logEntry);
+        logger.debug(logEntry);
       },
       info: (message, opts) => {
         const logEntry = logObj(name, message, opts);
         captures.get(name)?.push(logEntry);
-        pinoLogger.info(logEntry);
+        logger.info(logEntry);
       },
       warn: (message, opts) => {
         const logEntry = logObj(name, message, opts);
         captures.get(name)?.push(logEntry);
-        pinoLogger.warn(logEntry);
+        logger.warn(logEntry);
       },
       error: (message, opts) => {
         const logEntry = logObj(name, message, opts);
         captures.get(name)?.push(logEntry);
-        pinoLogger.error(logEntry);
+        logger.error(logEntry);
       },
     };
   }
   return {
     trace: (message, opts) => {
-      pinoLogger.trace(logObj(name, message, opts));
+      logger.silly(logObj(name, message, opts));
     },
     debug: (message, opts) => {
-      pinoLogger.debug(logObj(name, message, opts));
+      logger.debug(logObj(name, message, opts));
     },
     info: (message, opts) => {
-      pinoLogger.info(logObj(name, message, opts));
+      logger.info(logObj(name, message, opts));
     },
     warn: (message, opts) => {
-      pinoLogger.warn(logObj(name, message, opts));
+      logger.warn(logObj(name, message, opts));
     },
     error: (message, opts) => {
-      pinoLogger.error(logObj(name, message, opts));
+      logger.error(logObj(name, message, opts));
     },
   };
 };

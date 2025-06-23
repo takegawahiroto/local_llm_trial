@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CustomErrorBase, throwIfCustomError } from "./error";
+import { CustomErrorBase, throwIfCustomError } from "./error.js";
 
 describe("CustomErrorBase", () => {
   describe("カスタムエラークラス", () => {

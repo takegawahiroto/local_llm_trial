@@ -1,7 +1,7 @@
 import { GetCommand, ScanCommand } from "@aws-sdk/lib-dynamodb";
 import type { TransactionAdapter, Tx } from "@repo/shared";
 import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
-import { UserId, UserModel, type UserRepository } from "../../domain/user";
+import { UserId, UserModel, type UserRepository } from "../../domain/user/index.js";
 
 /**
  * DynamoDBを使用したUserRepositoryの実装

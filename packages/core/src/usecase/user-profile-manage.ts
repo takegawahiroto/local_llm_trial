@@ -1,6 +1,11 @@
 import { type TransactionManager, throwIfCustomError } from "@repo/shared";
-import { UserAlreadyExistsError, UserId, UserModel, type UserModelInput } from "../domain/user";
-import type { UserRepository } from "../domain/user/repository";
+import {
+  UserAlreadyExistsError,
+  UserId,
+  UserModel,
+  type UserModelInput,
+} from "../domain/user/index.js";
+import type { UserRepository } from "../domain/user/repository.js";
 
 /**
  * ユーザープロファイル

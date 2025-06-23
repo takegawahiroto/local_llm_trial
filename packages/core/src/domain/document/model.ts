@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { UserId } from "../user";
-import { DocumentValidationError } from "./error";
+import { UserId } from "../user/index.js";
+import { DocumentValidationError } from "./error.js";
 
 /**
  * ドキュメントID値オブジェクト

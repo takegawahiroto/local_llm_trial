@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { createLogger } from "@repo/shared";
 import { fileTypeFromFile } from "file-type";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
-import type { DocumentMetadataExtractor } from "../../../usecase/ports";
+import type { DocumentMetadataExtractor } from "../../../usecase/ports/index.js";
 
 const logger = createLogger("PdfFileProcessor");
 

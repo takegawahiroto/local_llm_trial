@@ -1,5 +1,5 @@
-import type { DocumentId } from "../../../domain/document";
-import type { DocumentAnalysisQueue } from "../../../usecase/ports";
+import type { DocumentId } from "../../../domain/document/index.js";
+import type { DocumentAnalysisQueue } from "../../../usecase/ports/index.js";
 
 export interface AwsBatchConfig {
   jobQueue: string;

@@ -1,10 +1,10 @@
 import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
-import { deps, providers } from "../deps";
-import type { DocumentManagementUseCase } from "./document-manage";
-import type { AnalysisResultUpdate, DocumentUploadUseCase } from "./document-upload";
-import { createTempDir, createTestFile, setupDb } from "./test-shared";
-import type { UserProfileUseCase } from "./user-profile-manage";
+import { deps, providers } from "../deps.js";
+import type { DocumentManagementUseCase } from "./document-manage.js";
+import type { AnalysisResultUpdate, DocumentUploadUseCase } from "./document-upload.js";
+import { createTempDir, createTestFile, setupDb } from "./test-shared.js";
+import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("Document.UploadUseCase", () => {
   let userUseCase: UserProfileUseCase;

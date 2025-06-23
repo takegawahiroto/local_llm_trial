@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { DocumentId } from "../document";
-import { UserId } from "../user";
-import { ChatValidationError } from "./error";
+import { DocumentId } from "../document/index.js";
+import { UserId } from "../user/index.js";
+import { ChatValidationError } from "./error.js";
 
 /**
  * 対話メッセージID値オブジェクト

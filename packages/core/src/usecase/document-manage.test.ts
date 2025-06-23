@@ -1,11 +1,11 @@
 import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
-import { deps, providers } from "../deps";
-import { DocumentAccessDeniedError } from "../domain/document";
-import type { DocumentManagementUseCase } from "./document-manage";
-import type { DocumentUploadUseCase } from "./document-upload";
-import { createTempDir, createTestFile, setupDb } from "./test-shared";
-import type { UserProfileUseCase } from "./user-profile-manage";
+import { deps, providers } from "../deps.js";
+import { DocumentAccessDeniedError } from "../domain/document/index.js";
+import type { DocumentManagementUseCase } from "./document-manage.js";
+import type { DocumentUploadUseCase } from "./document-upload.js";
+import { createTempDir, createTestFile, setupDb } from "./test-shared.js";
+import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("Document.ManagementUseCase", () => {
   let userUseCase: UserProfileUseCase;

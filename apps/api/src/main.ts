@@ -1,11 +1,11 @@
 import "source-map-support/register.js";
 
 import { serve } from "@hono/node-server";
-import { createLogger } from "@repo/shared";
 import { deps } from "@repo/core";
-import { createApp } from "./app";
-import { env } from "./config";
-import { createDIContainer } from "./di";
+import { createLogger } from "@repo/shared";
+import { createApp } from "./app.js";
+import { env } from "./config.js";
+import { createDIContainer } from "./di.js";
 
 const logger = createLogger("main");
 

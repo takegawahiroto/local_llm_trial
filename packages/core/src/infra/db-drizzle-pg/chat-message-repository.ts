@@ -7,9 +7,9 @@ import {
   type ChatMessageRepository,
   ChatSessionId,
   type MessageSender,
-} from "../../domain/chat";
-import { UserId } from "../../domain/user";
-import { chatMessages } from "./schemas";
+} from "../../domain/chat/index.js";
+import { UserId } from "../../domain/user/index.js";
+import { chatMessages } from "./schemas.js";
 
 type ChatMessageRow = InferSelectModel<typeof chatMessages>;
 

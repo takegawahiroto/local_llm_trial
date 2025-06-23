@@ -1,5 +1,5 @@
 import type { TransactionHandle } from "@repo/shared";
-import type { UserAuthInfo } from "./model";
+import type { UserAuthInfo } from "./model.js";
 
 export interface BasicAuthInfoRepository {
   /**

@@ -12,16 +12,16 @@ import {
   MessageContent,
   MessageCorrectionError,
   PageNumber,
-} from "../domain/chat";
-import { DocumentId, type DocumentRepository } from "../domain/document";
-import type { UserId, UserRepository } from "../domain/user";
+} from "../domain/chat/index.js";
+import { DocumentId, type DocumentRepository } from "../domain/document/index.js";
+import type { UserId, UserRepository } from "../domain/user/index.js";
 
 import type {
   AIModulePort,
   PageContentInfo,
   SelectablePageInfo,
   TextCorrectionPort,
-} from "./ports";
+} from "./ports/index.js";
 
 const logger = createLogger("AIChatUseCase");
 

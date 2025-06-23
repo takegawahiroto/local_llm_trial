@@ -2,7 +2,8 @@
   "packageManager": "pnpm@10.11.0",
   "scripts": {
     "biome-check": "biome check",
-    "biome-check:fix": "biome check --write"
+    "biome-check:fix": "biome check --write",
+    "ensure-localstack": "bash scripts/ensure-localstack.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "~2.0.4",

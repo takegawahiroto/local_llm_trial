@@ -1,4 +1,4 @@
-import type { PasswordPolicy } from "../domain/model";
+import type { PasswordPolicy } from "../domain/model.js";
 
 export const minimum8CharsPasswordPolicy: PasswordPolicy = {
   verify: async (password: string) => password.length >= 8,

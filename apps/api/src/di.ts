@@ -1,24 +1,24 @@
-import { DIContainer } from "@repo/shared";
 import { providers } from "@repo/core";
-import { env } from "./config";
+import { DIContainer } from "@repo/shared";
+import { env } from "./config.js";
 
 // visible for testing
 export const registerDb = async (container: DIContainer, database: (typeof env)["DATABASE"]) => {
   if (database.type === "postgres") {
-    const { drizzle } = await import("drizzle-orm/node-postgres");
-    const { Pool } = await import("pg");
-    const pool = new Pool({
-      connectionString: database.connectionString,
-    });
-    const db = drizzle(pool);
-    //providers.transaction.drizzle(db);
+    // const { drizzle } = await import("drizzle-orm/node-postgres");
+    // const { Pool } = await import("pg");
+    // const pool = new Pool({
+    //   connectionString: database.connectionString,
+    // });
+    // const db = drizzle(pool);
+    // providers.transaction.drizzle(db);
     throw new Error("Transaction management is not implemented for Postgres yet");
-
   } else if (database.type === "pglite") {
-    const { PGlite } = await import("@electric-sql/pglite");
-    const { drizzle } = await import("drizzle-orm/pglite");
-    const db = drizzle(new PGlite(env.DATABASE.dataPath));
-    //providers.transaction.drizzle(db);
+    // const { PGlite } = await import("@electric-sql/pglite");
+    // const { drizzle } = await import("drizzle-orm/pglite");
+    // const db = drizzle(new PGlite(env.DATABASE.dataPath));
+    // providers.transaction.drizzle(db);
+    // providers. // db
     throw new Error("Transaction management is not implemented for Postgres yet");
   } else if (database.type === "dynamodb") {
     const { DynamoDBClient } = await import("@aws-sdk/client-dynamodb");
@@ -29,9 +29,11 @@ export const registerDb = async (container: DIContainer, database: (typeof env)[
     });
     const db = DynamoDBDocument.from(client);
     providers.transaction.dynamodb(db, container);
+    providers.repositories.dynamodb(container);
+    return;
   }
   throw new Error("Unsupported database type for DynamoDB");
-}
+};
 
 export const createDIContainer = async () => {
   const container = new DIContainer();

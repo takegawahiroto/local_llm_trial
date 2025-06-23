@@ -5,13 +5,18 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
+    "build:clean": "node -e 'fs.rmSync(\"dist\", { recursive: true, force: true })'",
+    "build": "pnpm build:clean && tsc",
     "check-types": "tsc --noEmit --skipLibCheck"
   },
   "imports": {
     "#*": "./src/*"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
   },
   "dependencies": {
     "@aws-sdk/client-batch": "^3.825.0",

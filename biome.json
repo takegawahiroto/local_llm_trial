@@ -9,11 +9,24 @@
     "lineEnding": "lf",
     "lineWidth": 100
   },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "useImportExtensions": {
+          "level": "error",
+          "options": {
+            "forceJsExtensions": true
+          }
+        }
+      }
+    }
+  },
   "files": {
     "includes": [
+      "apps/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
       "packages/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
-      "!packages/core/src/infra/ports/ai-module/api-schema.d.ts",
-      "!biome.json"
+      "!biome.json",
+      "!turbo.json"
     ]
   }
 }

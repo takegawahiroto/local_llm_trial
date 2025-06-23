@@ -1,5 +1,5 @@
 import { basicAuth } from "hono/basic-auth";
-import type { BasicAuthUseCase } from "../usecase";
+import type { BasicAuthUseCase } from "../usecase/index.js";
 
 /** Basic認証結果のユーザーIDを取得するためのキー */
 export const basicAuthUserIdKey = "x-basic-auth-user-id";

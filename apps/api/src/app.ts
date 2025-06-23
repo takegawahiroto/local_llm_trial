@@ -1,13 +1,13 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import { zValidator } from "@hono/zod-validator";
-import { createLogger, type DIContainer } from "@repo/shared";
 import {
   type BasicAuthVariables,
   basicAuthMiddleware,
   basicAuthUserIdKey,
 } from "@repo/basic-auth/hono";
 import { deps, documentMaxSize } from "@repo/core";
+import { createLogger, type DIContainer } from "@repo/shared";
 
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";

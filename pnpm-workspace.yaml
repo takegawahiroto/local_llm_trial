@@ -1,5 +1,5 @@
 packages:
-- 'apps/*'
-- 'packages/*'
-- 'python/api'
-
+  - apps/*
+  - packages/*
+  - python/api
+autoInstallPeers: true

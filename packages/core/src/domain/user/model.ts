@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { UserValidationError } from "./error";
+import { UserValidationError } from "./error.js";
 
 /**
  * ユーザーID値オブジェクト

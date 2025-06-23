@@ -1,19 +1,19 @@
 import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
-import { deps, providers } from "../deps";
+import { deps, providers } from "../deps.js";
 import {
   ChatSessionNotFoundError,
   ChatSessionPermissionDeniedError,
   ChatValidationError,
   MessageCorrectionError,
-} from "../domain/chat";
-import { MockAIChatModule } from "../infra/ports/ai-module/mock-ai-module";
-import { MockTextCorrectionPort } from "../infra/ports/text-correction/mock-text-correction";
-import type { ChatSessionUseCase } from "./chat-session-manage";
-import type { ChatWithAIUseCase } from "./chat-with-ai";
-import type { DocumentUploadUseCase } from "./document-upload";
-import { createTempDir, createTestFile, setupDb } from "./test-shared";
-import type { UserProfileUseCase } from "./user-profile-manage";
+} from "../domain/chat/index.js";
+import { MockAIChatModule } from "../infra/ports/ai-module/mock-ai-module.js";
+import { MockTextCorrectionPort } from "../infra/ports/text-correction/mock-text-correction.js";
+import type { ChatSessionUseCase } from "./chat-session-manage.js";
+import type { ChatWithAIUseCase } from "./chat-with-ai.js";
+import type { DocumentUploadUseCase } from "./document-upload.js";
+import { createTempDir, createTestFile, setupDb } from "./test-shared.js";
+import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("Chat", () => {
   let userUseCase: UserProfileUseCase;

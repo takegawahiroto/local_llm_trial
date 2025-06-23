@@ -1,6 +1,6 @@
-import type { DocumentId } from "../../../domain/document";
-import type { DocumentUploadUseCase } from "../../../usecase/document-upload";
-import type { DocumentAnalysisQueue } from "../../../usecase/ports";
+import type { DocumentId } from "../../../domain/document/index.js";
+import type { DocumentUploadUseCase } from "../../../usecase/document-upload.js";
+import type { DocumentAnalysisQueue } from "../../../usecase/ports/index.js";
 
 /**
  * Mock implementation of DocumentAnalysisQueue for testing

@@ -7,9 +7,13 @@ import {
   ChatSessionPermissionDeniedError,
   type ChatSessionRepository,
   type ChatSessionSummary,
-} from "../domain/chat";
-import { DocumentId, DocumentNotFoundError, type DocumentRepository } from "../domain/document";
-import { UserId, UserNotFoundError, type UserRepository } from "../domain/user";
+} from "../domain/chat/index.js";
+import {
+  DocumentId,
+  DocumentNotFoundError,
+  type DocumentRepository,
+} from "../domain/document/index.js";
+import { UserId, UserNotFoundError, type UserRepository } from "../domain/user/index.js";
 
 /**
  * 対話セッション作成用入力データ

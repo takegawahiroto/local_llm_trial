@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { BasicAuthUseCase } from "../usecase";
+import type { BasicAuthUseCase } from "../usecase/index.js";
 import {
   type BasicAuthVariables,
   basicAuthMiddleware,
   basicAuthUserIdKey,
   basicAuthUserNameKey,
-} from "./index";
+} from "./index.js";
 
 describe("basicAuthMiddleware", () => {
   let mockUseCase: BasicAuthUseCase;

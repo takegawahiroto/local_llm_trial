@@ -1,7 +1,7 @@
 import type { TransactionHandle } from "@repo/shared";
 
-import type { UserAuthInfo } from "../domain/model";
-import type { BasicAuthInfoRepository } from "../domain/repository";
+import type { UserAuthInfo } from "../domain/model.js";
+import type { BasicAuthInfoRepository } from "../domain/repository.js";
 
 /**
  * 固定のユーザー認証情報を使用するBasicAuthInfoRepositoryの実装

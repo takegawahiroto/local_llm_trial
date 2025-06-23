@@ -14,33 +14,33 @@ import {
 } from "@repo/shared";
 import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 
-import type { ChatMessageRepository, ChatSessionRepository } from "./domain/chat/repository";
-import type { DocumentRepository } from "./domain/document/repository";
-import type { UserRepository } from "./domain/user/repository";
+import type { ChatMessageRepository, ChatSessionRepository } from "./domain/chat/repository.js";
+import type { DocumentRepository } from "./domain/document/repository.js";
+import type { UserRepository } from "./domain/user/repository.js";
 // import type { DrizzlePgDatabase, DrizzlePgTransaction } from "./infra/db-drizzle-pg/transaction";
-import { APIAIModulePort } from "./infra/ports/ai-module/api-ai-module";
-import { MockAIChatModule as MockAIModule } from "./infra/ports/ai-module/mock-ai-module";
-import { AwsBatchDocumentAnalysisQueue } from "./infra/ports/document-analyzer/aws-batch-document-analyzer";
-import { MockDocumentAnalysisQueue } from "./infra/ports/document-analyzer/mock-document-analyzer";
-import { PdfjsMetadataExtractorProcessorImpl } from "./infra/ports/document-metadata/pdfjs-document-metadata";
-import { LocalDocumentStorage } from "./infra/ports/document-storage/local-document-storage";
-import { S3DocumentStorage } from "./infra/ports/document-storage/s3-document-storage";
-import { AzureOpenAIMessageCorrection } from "./infra/ports/text-correction/azure-openai-text-correction";
-import { MockTextCorrectionPort } from "./infra/ports/text-correction/mock-text-correction";
+import { APIAIModulePort } from "./infra/ports/ai-module/api-ai-module.js";
+import { MockAIChatModule as MockAIModule } from "./infra/ports/ai-module/mock-ai-module.js";
+import { AwsBatchDocumentAnalysisQueue } from "./infra/ports/document-analyzer/aws-batch-document-analyzer.js";
+import { MockDocumentAnalysisQueue } from "./infra/ports/document-analyzer/mock-document-analyzer.js";
+import { PdfjsMetadataExtractorProcessorImpl } from "./infra/ports/document-metadata/pdfjs-document-metadata.js";
+import { LocalDocumentStorage } from "./infra/ports/document-storage/local-document-storage.js";
+import { S3DocumentStorage } from "./infra/ports/document-storage/s3-document-storage.js";
+import { AzureOpenAIMessageCorrection } from "./infra/ports/text-correction/azure-openai-text-correction.js";
+import { MockTextCorrectionPort } from "./infra/ports/text-correction/mock-text-correction.js";
 import {
   ChatSessionUseCase,
   ChatWithAIUseCase,
   DocumentManagementUseCase,
   DocumentUploadUseCase,
   UserProfileUseCase,
-} from "./usecase";
+} from "./usecase/index.js";
 import type {
   AIModulePort,
   DocumentAnalysisQueue,
   DocumentMetadataExtractor,
   DocumentStorage,
   TextCorrectionPort,
-} from "./usecase/ports";
+} from "./usecase/ports/index.js";
 
 export const deps = {
   // common
@@ -185,7 +185,7 @@ export const providers = {
     //   );
     // },
     dynamodb: (container: DIContainer) => {
-      const dynamodb = import("./infra/db-dynamodb");
+      const dynamodb = import("./infra/db-dynamodb/index.js");
       container.registerProvider(
         defineProvider(deps.ChatSessionRepository, {
           dependencies: {

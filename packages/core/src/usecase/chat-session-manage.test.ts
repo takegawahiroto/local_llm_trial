@@ -1,13 +1,16 @@
 import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
-import { deps, providers } from "../deps";
-import { ChatSessionNotFoundError, ChatSessionPermissionDeniedError } from "../domain/chat";
-import { DocumentNotFoundError } from "../domain/document";
-import { UserNotFoundError } from "../domain/user";
-import type { ChatSessionUseCase } from "./chat-session-manage";
-import type { DocumentUploadUseCase, UploadDocumentInput } from "./document-upload";
-import { createTempDir, createTestFile, setupDb } from "./test-shared";
-import type { UserProfileUseCase } from "./user-profile-manage";
+import { deps, providers } from "../deps.js";
+import {
+  ChatSessionNotFoundError,
+  ChatSessionPermissionDeniedError,
+} from "../domain/chat/index.js";
+import { DocumentNotFoundError } from "../domain/document/index.js";
+import { UserNotFoundError } from "../domain/user/index.js";
+import type { ChatSessionUseCase } from "./chat-session-manage.js";
+import type { DocumentUploadUseCase, UploadDocumentInput } from "./document-upload.js";
+import { createTempDir, createTestFile, setupDb } from "./test-shared.js";
+import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("Chat.SessionUseCase", () => {
   let userUseCase: UserProfileUseCase;

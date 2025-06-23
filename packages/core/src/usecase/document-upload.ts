@@ -5,9 +5,13 @@ import {
   DocumentModel,
   DocumentNotFoundError,
   type DocumentRepository,
-} from "../domain/document";
-import { UserId } from "../domain/user";
-import type { DocumentAnalysisQueue, DocumentMetadataExtractor, DocumentStorage } from "./ports";
+} from "../domain/document/index.js";
+import { UserId } from "../domain/user/index.js";
+import type {
+  DocumentAnalysisQueue,
+  DocumentMetadataExtractor,
+  DocumentStorage,
+} from "./ports/index.js";
 
 /**
  * ドキュメントアップロード用入力型

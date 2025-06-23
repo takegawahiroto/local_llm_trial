@@ -3,7 +3,7 @@ import type { DrizzlePgTransaction } from "@repo/shared/transaction/drizzle-pg";
 import { eq } from "drizzle-orm";
 import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
-import type { BasicAuthInfoRepository, UserAuthInfo } from "../domain";
+import type { BasicAuthInfoRepository, UserAuthInfo } from "../domain/index.js";
 
 /**
  * User credentials table schema

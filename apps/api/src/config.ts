@@ -37,9 +37,15 @@ const s3Uri = (name: string) =>
 const databaseUrl = (name: string) =>
   z
     .string()
-    .refine((url) => url.startsWith("postgres://") || url.startsWith("pglite://") || url.startsWith("dynamodb://"), {
-      message: `${name} must start with 'postgres://' or 'pglite://'.`,
-    })
+    .refine(
+      (url) =>
+        url.startsWith("postgres://") ||
+        url.startsWith("pglite://") ||
+        url.startsWith("dynamodb://"),
+      {
+        message: `${name} must start with 'postgres://' or 'pglite://'.`,
+      },
+    )
     .transform((url) => {
       if (url.startsWith("pglite://")) {
         return {

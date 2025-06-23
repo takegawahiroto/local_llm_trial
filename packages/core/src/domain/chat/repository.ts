@@ -1,12 +1,12 @@
 import type { Tx } from "@repo/shared";
-import type { DocumentId } from "../document";
-import type { UserId } from "../user";
+import type { DocumentId } from "../document/index.js";
+import type { UserId } from "../user/index.js";
 import type {
   ChatMessageModel,
   ChatSessionId,
   ChatSessionModel,
   ChatSessionSummary,
-} from "./model";
+} from "./model.js";
 
 /**
  * 対話セッションリポジトリインターフェース

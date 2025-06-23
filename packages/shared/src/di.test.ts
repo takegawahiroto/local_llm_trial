@@ -5,7 +5,7 @@ import {
   defineDependency,
   defineProvider,
   NoProviderError,
-} from "./di";
+} from "./di.js";
 
 describe("DIContainer", () => {
   let container: DIContainer;

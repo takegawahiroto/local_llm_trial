@@ -1,4 +1,4 @@
-import type { UserId } from "../../domain/user";
+import type { UserId } from "../../domain/user/index.js";
 
 /**
  * 外部ストレージPort

@@ -1,6 +1,6 @@
 import type { DynamoDBDocumentClient, TransactWriteCommandInput } from "@aws-sdk/lib-dynamodb";
 import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
-import type { TransactionalDatabase } from "./index";
+import type { TransactionalDatabase } from "./index.js";
 
 export class TransactionalDynamoDB implements TransactionalDatabase<DynamoDBTransaction> {
   constructor(private readonly client: DynamoDBDocumentClient) {}

@@ -8,11 +8,11 @@
       "ESNext.Iterator",
       "ESNext.Promise"
     ],
-    "module": "preserve",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
     "target": "es2022",
     "strict": true,
-    "skipLibCheck": true,
-    "moduleResolution": "bundler",
-    "verbatimModuleSyntax": true
+    "esModuleInterop": true,
+    "skipLibCheck": true
   },
 }

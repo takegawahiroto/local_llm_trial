@@ -6,8 +6,8 @@ import {
   type ChatMessageRepository,
   ChatSessionId,
   type MessageSender,
-} from "../../domain/chat";
-import { UserId } from "../../domain/user";
+} from "../../domain/chat/index.js";
+import { UserId } from "../../domain/user/index.js";
 
 /**
  * DynamoDBを使用したChatMessageRepositoryの実装

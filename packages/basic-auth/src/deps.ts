@@ -19,7 +19,7 @@ export const providers = {
       defineProvider(deps.BasicAuthInfoRepository, {
         dependencies: {},
         factory: async () => {
-          const { FixedBasicAuthInfoRepository } = await import("./infra/db-fixed");
+          const { FixedBasicAuthInfoRepository } = await import("./infra/db-fixed.js");
           return new FixedBasicAuthInfoRepository(creds);
         },
       }),
@@ -33,7 +33,7 @@ export const providers = {
           adapter: adapterToken,
         },
         factory: async ({ adapter }) => {
-          const { DrizzlePgBasicAuthInfoRepository } = await import("./infra/db-drizzle-pg");
+          const { DrizzlePgBasicAuthInfoRepository } = await import("./infra/db-drizzle-pg.js");
           return new DrizzlePgBasicAuthInfoRepository(adapter);
         },
       }),
@@ -51,7 +51,9 @@ export const providers = {
       },
       factory: async ({ authInfoRepo, transactionManager }) => {
         const { argon2PasswordHasher } = await import("./infra/password-hasher-argon2.js");
-        const { minimum8CharsPasswordPolicy } = await import("./infra/password-policy-min8chars");
+        const { minimum8CharsPasswordPolicy } = await import(
+          "./infra/password-policy-min8chars.js"
+        );
 
         return new BasicAuthUseCase({
           basicAuthInfoRepo: authInfoRepo,

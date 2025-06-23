@@ -104,7 +104,7 @@
  *     - resolve() は常に Promise で返す
  **/
 
-import { createLogger } from "./logging";
+import { createLogger } from "./logging.js";
 
 const logger = createLogger("DIContainer");
 

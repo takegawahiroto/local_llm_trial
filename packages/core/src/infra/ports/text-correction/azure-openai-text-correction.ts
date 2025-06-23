@@ -4,7 +4,7 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3
 import { createLogger } from "@repo/shared";
 import { AzureOpenAI } from "openai";
 import { z } from "zod";
-import type { TextCorrectionPort } from "../../../usecase/ports";
+import type { TextCorrectionPort } from "../../../usecase/ports/index.js";
 
 const logger = createLogger("AzureOpenAIMessageCorrection");
 

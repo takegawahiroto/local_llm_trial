@@ -6,12 +6,9 @@ MISE_PYTHON_COMPILE = "false"
 # devcontainerなどでLOCALSTACK_HOSTが設定されていればそれを使い、その他はデフォルトのlocalhost:4570を使う
 LOCALSTACK_HOST = "{{ get_env(name='LOCALSTACK_HOST', default='localhost:4570') }}"
 
-PYTHON_API_DTS = "packages/core/src/infra/ports/ai-module/api-schema.d.ts"
-PROJECT_ROOT = "{{ config_root }}"
-
 [tools]
 node = "24"
 pnpm = "10"
-python = "3.10.18"
-"pipx:uv" = "0.7"
 "npm:turbo" = "2.5.4"
+python = "3.10.18"
+uv = "0.7"

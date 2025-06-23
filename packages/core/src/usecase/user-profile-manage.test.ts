@@ -1,9 +1,9 @@
 import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { deps, providers } from "../deps";
-import { setupDb } from "./test-shared";
-import type { UserProfileUseCase } from "./user-profile-manage";
+import { deps, providers } from "../deps.js";
+import { setupDb } from "./test-shared.js";
+import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("User.UseCase", () => {
   let userUseCase: UserProfileUseCase;

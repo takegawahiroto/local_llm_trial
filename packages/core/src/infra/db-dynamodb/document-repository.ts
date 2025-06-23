@@ -6,8 +6,8 @@ import {
   type DocumentId,
   DocumentModel,
   type DocumentRepository,
-} from "../../domain/document";
-import { UserId } from "../../domain/user";
+} from "../../domain/document/index.js";
+import { UserId } from "../../domain/user/index.js";
 
 /**
  * DynamoDBを使用したDocumentRepositoryの実装

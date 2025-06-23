@@ -1,8 +1,7 @@
 import type { TransactionManager } from "@repo/shared";
 import { LRUCache } from "lru-cache";
-
-import { type BasicAuthInfoRepository, UserAuthInfo } from "../domain";
-import type { PasswordPolicy } from "../domain/model";
+import { type PasswordPolicy, UserAuthInfo } from "../domain/model.js";
+import type { BasicAuthInfoRepository } from "../domain/repository.js";
 
 export type AuthResult =
   | {

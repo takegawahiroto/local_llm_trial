@@ -1,4 +1,4 @@
-import type { PasswordHasher } from "../usecase/index";
+import type { PasswordHasher } from "../usecase/index.js";
 
 export const argon2PasswordHasher: PasswordHasher = {
   hashPassword: async (password: string) => {

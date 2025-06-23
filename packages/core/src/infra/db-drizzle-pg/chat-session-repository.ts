@@ -7,10 +7,10 @@ import {
   ChatSessionModel,
   type ChatSessionRepository,
   type ChatSessionSummary,
-} from "../../domain/chat";
-import { DocumentId } from "../../domain/document";
-import { UserId } from "../../domain/user";
-import { chatSessions } from "./schemas";
+} from "../../domain/chat/index.js";
+import { DocumentId } from "../../domain/document/index.js";
+import { UserId } from "../../domain/user/index.js";
+import { chatSessions } from "./schemas.js";
 
 type ChatSessionRow = InferSelectModel<typeof chatSessions>;
 

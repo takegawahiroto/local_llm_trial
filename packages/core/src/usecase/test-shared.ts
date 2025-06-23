@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import type { DIContainer } from "@repo/shared";
 import PDFDocument from "pdfkit";
 import { onTestFinished } from "vitest";
-import { providers } from "../deps";
+import { providers } from "../deps.js";
 
 /**
  * テスト用のPgLiteデータベースを初期化し、テーブルを作成

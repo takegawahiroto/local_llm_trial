@@ -6,7 +6,7 @@ import type {
   PageContentInfo,
   SelectablePageInfo,
   UserData,
-} from "../../../usecase/ports";
+} from "../../../usecase/ports/index.js";
 
 /**
  * 対話処理ポートの設定
