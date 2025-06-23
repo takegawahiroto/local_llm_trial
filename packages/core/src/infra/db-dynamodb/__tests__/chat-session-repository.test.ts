@@ -1,16 +1,16 @@
 import type { AsyncLocalStorageTransactionManager } from "@repo/shared";
 import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { ChatSessionId, ChatSessionModel } from "../../domain/chat/index.js";
-import { DocumentId } from "../../domain/document/index.js";
-import { UserId } from "../../domain/user/index.js";
-import { DynamoDBChatSessionRepository } from "./chat-session-repository.js";
-import { clearTable, createDynamoDBTxManager, getTestTableName } from "./config.test.js";
+import { ChatSessionId, ChatSessionModel } from "../../../domain/chat/index.js";
+import { DocumentId } from "../../../domain/document/index.js";
+import { UserId } from "../../../domain/user/index.js";
+import { DynamoDBChatSessionRepository } from "../chat-session-repository.js";
+import { clearTable, createDynamoDBTxManager, getTestTableName } from "./test-config.js";
 
 describe("DynamoDB.ChatSession", () => {
   let chatSessionRepository: DynamoDBChatSessionRepository;
   let manager: AsyncLocalStorageTransactionManager<DynamoDBTransaction>;
-  const tableName = getTestTableName("chat-sessions");
+  const tableName = getTestTableName("chatSessions");
 
   beforeEach(async () => {
     // LocalStack DynamoDBクライアントを作成

@@ -5,6 +5,7 @@ import type { DIContainer } from "@repo/shared";
 import PDFDocument from "pdfkit";
 import { onTestFinished } from "vitest";
 import { providers } from "../deps.js";
+import { testTableNames } from "#infra/db-dynamodb/__tests__/test-config.js";
 
 /**
  * テスト用のPgLiteデータベースを初期化し、テーブルを作成
@@ -51,6 +52,49 @@ export const setupDb = async (container: DIContainer) => {
 
   const db = DynamoDBDocumentClient.from(client);
   await providers.transaction.dynamodb(db, container);
+
+  // テストごとにユニークなテーブル名を生成（ランダムサフィックス付き）
+  const testId = Math.random().toString(36).substring(2, 8);
+  const uniqueTableNames = {
+    chatMessage: `${testTableNames.chatMessages}-${testId}`,
+    chatSession: `${testTableNames.chatSessions}-${testId}`,
+    user: `${testTableNames.users}-${testId}`,
+    document: `${testTableNames.documents}-${testId}`,
+    basicAuthInfo: `dev-basic-auth-info-${testId}`,
+  };
+
+  providers.repositories.dynamodb(container, uniqueTableNames);
+
+  // ユニークなテーブルを作成
+  const { createTable } = await import("#infra/db-dynamodb/__tests__/test-config.js");
+  await createTable(client, uniqueTableNames.user, "userId", "SK");
+  await createTable(client, uniqueTableNames.document, "ownerId", "SK", [
+    {
+      indexName: "DocumentIdIndex",
+      pkName: "id",
+    },
+  ]);
+  await createTable(client, uniqueTableNames.chatSession, "userId", "SK", [
+    {
+      indexName: "SessionIdIndex",
+      pkName: "id",
+    },
+  ]);
+  await createTable(client, uniqueTableNames.chatMessage, "sessionId", "SK");
+
+  // テスト終了時にテーブルを削除
+  onTestFinished(async () => {
+    try {
+      const { DeleteTableCommand } = await import("@aws-sdk/client-dynamodb");
+      await client.send(new DeleteTableCommand({ TableName: uniqueTableNames.user }));
+      await client.send(new DeleteTableCommand({ TableName: uniqueTableNames.document }));
+      await client.send(new DeleteTableCommand({ TableName: uniqueTableNames.chatSession }));
+      await client.send(new DeleteTableCommand({ TableName: uniqueTableNames.chatMessage }));
+    } catch (error) {
+      console.warn("Failed to cleanup test tables:", error);
+    }
+  });
+
   return db;
 };
 

@@ -1,4 +1,4 @@
-import type { DeleteRequest, DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import type { CreateTableInput, DeleteRequest, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { AsyncLocalStorageTransactionManager } from "@repo/shared";
 import { type DynamoDBTransaction, TransactionalDynamoDB } from "@repo/shared/transaction/dynamodb";
@@ -32,12 +32,22 @@ export const createDynamoDBTxManager = async () => {
   };
 };
 
+export const testTableNames = {
+  users: "dev-users",
+  documents: "dev-documents",
+  chatSessions: "dev-chat-sessions",
+  chatMessages: "dev-chat-messages",
+};
+
 /**
  * テスト用のテーブル名を生成
  */
-export function getTestTableName(baseName: string): string {
-  // LocalStackではテーブル名をそのまま使用
-  return baseName;
+export function getTestTableName(baseName: keyof typeof testTableNames): string {
+  const name = testTableNames[baseName as keyof typeof testTableNames];
+  if (!name) {
+    throw new Error(`Invalid table name: ${baseName}`);
+  }
+  return name;
 }
 
 /**
@@ -48,6 +58,11 @@ export async function createTable(
   tableName: string,
   pkName: string,
   skName: string,
+  gsiConfigs?: Array<{
+    indexName: string;
+    pkName: string;
+    skName?: string;
+  }>,
 ): Promise<void> {
   try {
     const { CreateTableCommand, DescribeTableCommand } = await import("@aws-sdk/client-dynamodb");
@@ -65,32 +80,84 @@ export async function createTable(
       // テーブルが存在しない場合は作成処理を続行
     }
 
-    await client.send(
-      new CreateTableCommand({
-        TableName: tableName,
-        KeySchema: [
+    // 基本的な属性定義
+    const attributeDefinitions: CreateTableInput["AttributeDefinitions"] = [
+      {
+        AttributeName: pkName,
+        AttributeType: "S",
+      },
+      {
+        AttributeName: skName,
+        AttributeType: "S",
+      },
+    ];
+
+    // GSI設定がある場合は属性を追加
+    const globalSecondaryIndexes: CreateTableInput["GlobalSecondaryIndexes"] = [];
+    if (gsiConfigs) {
+      for (const gsi of gsiConfigs) {
+        // GSI用の属性をattributeDefinitionsに追加（重複を避ける）
+        if (!attributeDefinitions?.find((attr) => attr.AttributeName === gsi.pkName)) {
+          attributeDefinitions?.push({
+            AttributeName: gsi.pkName,
+            AttributeType: "S",
+          });
+        }
+        if (
+          gsi.skName &&
+          !attributeDefinitions?.find((attr) => attr.AttributeName === gsi.skName)
+        ) {
+          attributeDefinitions?.push({
+            AttributeName: gsi.skName,
+            AttributeType: "S",
+          });
+        }
+
+        // GSI設定を追加
+        const keySchema: CreateTableInput["KeySchema"] = [
           {
-            AttributeName: pkName,
+            AttributeName: gsi.pkName,
             KeyType: "HASH",
           },
-          {
-            AttributeName: skName,
+        ];
+        if (gsi.skName) {
+          keySchema?.push({
+            AttributeName: gsi.skName,
             KeyType: "RANGE",
+          });
+        }
+
+        globalSecondaryIndexes?.push({
+          IndexName: gsi.indexName,
+          KeySchema: keySchema,
+          Projection: {
+            ProjectionType: "ALL",
           },
-        ],
-        AttributeDefinitions: [
-          {
-            AttributeName: pkName,
-            AttributeType: "S",
-          },
-          {
-            AttributeName: skName,
-            AttributeType: "S",
-          },
-        ],
-        BillingMode: "PAY_PER_REQUEST",
-      }),
-    );
+        });
+      }
+    }
+
+    const createTableInput: CreateTableInput = {
+      TableName: tableName,
+      KeySchema: [
+        {
+          AttributeName: pkName,
+          KeyType: "HASH",
+        },
+        {
+          AttributeName: skName,
+          KeyType: "RANGE",
+        },
+      ],
+      AttributeDefinitions: attributeDefinitions,
+      BillingMode: "PAY_PER_REQUEST",
+      ...(globalSecondaryIndexes &&
+        globalSecondaryIndexes.length > 0 && {
+          GlobalSecondaryIndexes: globalSecondaryIndexes,
+        }),
+    };
+
+    await client.send(new CreateTableCommand(createTableInput));
 
     console.log(`✅ Table ${tableName} created successfully`);
   } catch (error) {
@@ -125,19 +192,31 @@ export async function createAllTables(): Promise<void> {
 
   // Create Users table
   // PK: userId, SK: userId
-  await createTable(client, "users", "userId", "SK");
+  await createTable(client, testTableNames["users"], "userId", "SK");
 
-  // Create Documents table
+  // Create Documents table with DocumentIdIndex GSI
   // PK: ownerId, SK: uploadedAt#id
-  await createTable(client, "documents", "ownerId", "SK");
+  // GSI: DocumentIdIndex (PK: id)
+  await createTable(client, testTableNames["documents"], "ownerId", "SK", [
+    {
+      indexName: "DocumentIdIndex",
+      pkName: "id",
+    },
+  ]);
 
-  // Create Chat Sessions table
+  // Create Chat Sessions table with SessionIdIndex GSI
   // PK: userId, SK: lastUpdatedAt#documentId#id
-  await createTable(client, "chat-sessions", "userId", "SK");
+  // GSI: SessionIdIndex (PK: id)
+  await createTable(client, testTableNames["chatSessions"], "userId", "SK", [
+    {
+      indexName: "SessionIdIndex",
+      pkName: "id",
+    },
+  ]);
 
   // Create Chat Messages table
   // PK: sessionId, SK: createdAt#id
-  await createTable(client, "chat-messages", "sessionId", "SK");
+  await createTable(client, testTableNames["chatMessages"], "sessionId", "SK");
 
   console.log("🎉 All DynamoDB tables created successfully!");
 }

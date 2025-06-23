@@ -184,7 +184,16 @@ export const providers = {
     //     basicAuthProviders.BasicAuthInfoRepository.drizzlePg(deps.DrizzlePgTransactionAdapter),
     //   );
     // },
-    dynamodb: (container: DIContainer) => {
+    dynamodb: (
+      container: DIContainer,
+      tableNames: {
+        chatSession: string;
+        chatMessage: string;
+        document: string;
+        user: string;
+        basicAuthInfo: string;
+      },
+    ) => {
       const dynamodb = import("./infra/db-dynamodb/index.js");
       container.registerProvider(
         defineProvider(deps.ChatSessionRepository, {
@@ -192,7 +201,7 @@ export const providers = {
             txAdapter: deps.DynamoDBTransactionAdapter,
           },
           factory: async ({ txAdapter }) =>
-            new (await dynamodb).DynamoDBChatSessionRepository(txAdapter),
+            new (await dynamodb).DynamoDBChatSessionRepository(txAdapter, tableNames.chatSession),
         }),
       );
       container.registerProvider(
@@ -201,7 +210,7 @@ export const providers = {
             txAdapter: deps.DynamoDBTransactionAdapter,
           },
           factory: async ({ txAdapter }) =>
-            new (await dynamodb).DynamoDBChatMessageRepository(txAdapter),
+            new (await dynamodb).DynamoDBChatMessageRepository(txAdapter, tableNames.chatMessage),
         }),
       );
       container.registerProvider(
@@ -210,7 +219,7 @@ export const providers = {
             txAdapter: deps.DynamoDBTransactionAdapter,
           },
           factory: async ({ txAdapter }) =>
-            new (await dynamodb).DynamoDBDocumentRepository(txAdapter),
+            new (await dynamodb).DynamoDBDocumentRepository(txAdapter, tableNames.document),
         }),
       );
       container.registerProvider(
@@ -218,8 +227,15 @@ export const providers = {
           dependencies: {
             txAdapter: deps.DynamoDBTransactionAdapter,
           },
-          factory: async ({ txAdapter }) => new (await dynamodb).DynamoDBUserRepository(txAdapter),
+          factory: async ({ txAdapter }) =>
+            new (await dynamodb).DynamoDBUserRepository(txAdapter, tableNames.user),
         }),
+      );
+      container.registerProvider(
+        basicAuthProviders.BasicAuthInfoRepository.dynamoDB(
+          deps.DynamoDBTransactionAdapter,
+          tableNames.basicAuthInfo,
+        ),
       );
     },
   },

@@ -1,9 +1,9 @@
 import type { AsyncLocalStorageTransactionManager } from "@repo/shared";
 import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { UserId, UserModel } from "../../domain/user/index.js";
-import { clearTable, createDynamoDBTxManager, getTestTableName } from "./config.test.js";
-import { DynamoDBUserRepository } from "./user-repository.js";
+import { UserId, UserModel } from "../../../domain/user/index.js";
+import { clearTable, createDynamoDBTxManager, getTestTableName } from "./test-config.js";
+import { DynamoDBUserRepository } from "../user-repository.js";
 
 describe("DynamoDB.Infra", () => {
   let userRepository: DynamoDBUserRepository;

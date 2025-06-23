@@ -67,31 +67,59 @@ const databaseUrl = (name: string) =>
       }
       throw new Error(`${name} must be a valid database URL.`);
     });
+const dynamodbTableNameSchema = z
+  .object({
+    chatSession: z.string().min(1),
+    chatMessage: z.string().min(1),
+    document: z.string().min(1),
+    user: z.string().min(1),
+    basicAuthInfo: z.string().min(1),
+  })
+  .optional();
 
-export const envSchema = z.object({
-  AZURE_SPEECH_API_KEY: z.string().min(1),
-  AZURE_SPEECH_REGION: z.string().optional().default("japaneast"),
+const dynamodbTableNames = (name: string) =>
+  z
+    .string()
+    .optional()
+    .transform((value) => {
+      if (!value) return undefined;
+      return dynamodbTableNameSchema.parse(JSON.parse(value));
+    });
 
-  AZURE_OPENAI_API_KEY: z.string().min(1),
-  AZURE_OPENAI_ENDPOINT: z.string().url(),
-  AZURE_OPENAI_API_VERSION: z.string().optional().default("2024-04-01-preview"),
-  AZURE_OPENAI_MAIN_MODEL: z.string().min(1),
-  AZURE_OPENAI_FAST_MODEL: z.string().min(1),
+export const envSchema = z
+  .object({
+    AZURE_SPEECH_API_KEY: z.string().min(1),
+    AZURE_SPEECH_REGION: z.string().optional().default("japaneast"),
 
-  S3_ENDPOINT_URL: z.string().optional(),
+    AZURE_OPENAI_API_KEY: z.string().min(1),
+    AZURE_OPENAI_ENDPOINT: z.string().url(),
+    AZURE_OPENAI_API_VERSION: z.string().optional().default("2024-04-01-preview"),
+    AZURE_OPENAI_MAIN_MODEL: z.string().min(1),
+    AZURE_OPENAI_FAST_MODEL: z.string().min(1),
 
-  TEXT_CORRECTION_CACHE_S3_URI: s3Uri("TEXT_CORRECTION_CACHE_S3_URI"),
-  DOCUMENT_STORAGE_S3_URI: s3Uri("DOCUMENT_STORAGE_S3_URI"),
+    S3_ENDPOINT_URL: z.string().optional(),
 
-  DATABASE: databaseUrl("DATABASE_URL"),
+    TEXT_CORRECTION_CACHE_S3_URI: s3Uri("TEXT_CORRECTION_CACHE_S3_URI"),
+    DOCUMENT_STORAGE_S3_URI: s3Uri("DOCUMENT_STORAGE_S3_URI"),
 
-  ALGO_API_BASE_URL: z.string().url(),
+    DATABASE: databaseUrl("DATABASE_URL"),
+    DYNAMODB_TABLE_NAMES: dynamodbTableNames("DYNAMODB_TABLE_NAMES"),
 
-  PORT: z.coerce.number().optional().default(3000),
+    ALGO_API_BASE_URL: z.string().url(),
 
-  // Test environment configuration
-  TEST_USER_SETUP: z.string().optional().default("false"),
-});
+    PORT: z.coerce.number().optional().default(3000),
+
+    // Test environment configuration
+    TEST_USER_SETUP: z.string().optional().default("false"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.DATABASE.type === "dynamodb" && !data.DYNAMODB_TABLE_NAMES) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "DYNAMODB_TABLE_NAMES must be defined when using DynamoDB.",
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 export const env = envSchema.parse(process.env);

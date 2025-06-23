@@ -1,4 +1,4 @@
-import { createAllTables } from "./config.test.js";
+import { createAllTables } from "./test-config.js";
 
 export async function setup() {
   console.log("🚀 Starting DynamoDB test setup...");

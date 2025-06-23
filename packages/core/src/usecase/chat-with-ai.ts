@@ -141,7 +141,7 @@ export class ChatWithAIUseCase {
       );
 
       await this.transactionManager.executeInTx(async (tx) => {
-        // 人間メッセージを保存
+        // 人間メッセージを保存（先に作成して保存）
         const humanMessage = ChatMessageModel.createHumanMessage({
           sessionId: session.id,
           userId: session.userId,
@@ -149,6 +149,9 @@ export class ChatWithAIUseCase {
         });
         await this.chatMessageRepository.save(tx, humanMessage);
 
+        // 少し待ってからAI応答メッセージを作成（時刻を確実に後にする）
+        await new Promise(resolve => setTimeout(resolve, 1));
+        
         // AI応答メッセージを保存
         const aiMessage = ChatMessageModel.createAIMessage({
           sessionId: session.id,

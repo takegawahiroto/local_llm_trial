@@ -16,20 +16,26 @@ describe("API Integration Tests", () => {
   beforeAll(async () => {
     const container = await createDIContainer();
 
+    const manager = await container.resolve(deps.TransactionManager);
+    const adapter = await container.resolve(deps.DynamoDBTransactionAdapter);
+    await manager.executeInTx(async (tx) => {
+      const transaction = adapter.toNative(tx);
+    });
+
     try {
       const basicAuthUseCase = await container.resolve(deps.BasicAuthUseCase);
       await basicAuthUseCase.registerUserAuthInfo("test-user-id", "test-user", "test-password");
-
-      // Create additional test users
       await basicAuthUseCase.registerUserAuthInfo("admin-user-id", "admin", "admin-password");
     } catch (error) {
       if (error instanceof Error && error.message.includes("already exists")) {
         console.warn(`Failed to create test users: ${String(error)}`);
+      } else {
+        throw error; // Re-throw unexpected errors
       }
     }
 
     // Start the development server with test user setup enabled
-    serverProcess = spawn("pnpm", ["dev"], {
+    serverProcess = spawn("pnpm", ["dev:server"], {
       cwd: path.dirname(import.meta.dirname),
       stdio: ["ignore", "pipe", "pipe"],
       env: {

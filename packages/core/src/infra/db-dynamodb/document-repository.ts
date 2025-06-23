@@ -27,7 +27,23 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
   async save(tx: Tx, document: DocumentModel): Promise<void> {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
-      const uploadedAt = new Date().toISOString();
+
+      // 既存ドキュメントかどうかを確認（idがあるかで判断）
+      let uploadedAt: string;
+      let analyzedAt: string | null = null;
+
+      // 既存ドキュメントの場合、元のuploadedAtを取得
+      const existingDocument = await this.findById(tx, document.id);
+      if (existingDocument) {
+        // 既存ドキュメントの場合、元のuploadedAtを維持
+        const existingItem = await this._getExistingItem(tx, document.id);
+        uploadedAt = (existingItem?.uploadedAt as string) || new Date().toISOString();
+        analyzedAt = document.analysisResult ? new Date().toISOString() : null;
+      } else {
+        // 新規ドキュメントの場合
+        uploadedAt = new Date().toISOString();
+        analyzedAt = document.analysisResult ? uploadedAt : null;
+      }
 
       const item = {
         ownerId: document.ownerId as string,
@@ -39,7 +55,7 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
         mimeType: document.mimeType,
         analysisResult: document.analysisResult || null,
         uploadedAt,
-        analyzedAt: document.analysisResult ? uploadedAt : null,
+        analyzedAt,
       };
 
       transaction.addItem({
@@ -53,15 +69,43 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
     }
   }
 
+  private async _getExistingItem(
+    tx: Tx,
+    documentId: DocumentId,
+  ): Promise<Record<string, unknown> | null> {
+    try {
+      const transaction = this.transactionAdapter.toNative(tx);
+
+      const command = new QueryCommand({
+        TableName: this.tableName,
+        IndexName: "DocumentIdIndex",
+        KeyConditionExpression: "id = :documentId",
+        ExpressionAttributeValues: {
+          ":documentId": documentId as string,
+        },
+      });
+
+      const result = await transaction.client.send(command);
+
+      if (!result.Items || result.Items.length === 0) {
+        return null;
+      }
+
+      return result.Items[0];
+    } catch (error) {
+      return null;
+    }
+  }
+
   async findById(tx: Tx, documentId: DocumentId): Promise<DocumentModel | null> {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      // Composite Keyでは全テーブルスキャンが必要（効率は悪いが、GSI無しの制約）
-      const { ScanCommand } = await import("@aws-sdk/lib-dynamodb");
-      const command = new ScanCommand({
+      // DocumentIdIndex GSIを使用してScanを回避
+      const command = new QueryCommand({
         TableName: this.tableName,
-        FilterExpression: "id = :documentId",
+        IndexName: "DocumentIdIndex",
+        KeyConditionExpression: "id = :documentId",
         ExpressionAttributeValues: {
           ":documentId": documentId as string,
         },
@@ -109,17 +153,17 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      // まずドキュメントを取得してPKとSKを特定（スキャンを使用）
-      const { ScanCommand } = await import("@aws-sdk/lib-dynamodb");
-      const scanCommand = new ScanCommand({
+      // DocumentIdIndex GSIを使用してドキュメントを取得
+      const command = new QueryCommand({
         TableName: this.tableName,
-        FilterExpression: "id = :documentId",
+        IndexName: "DocumentIdIndex",
+        KeyConditionExpression: "id = :documentId",
         ExpressionAttributeValues: {
           ":documentId": documentId as string,
         },
       });
 
-      const result = await transaction.client.send(scanCommand);
+      const result = await transaction.client.send(command);
 
       if (!result.Items || result.Items.length === 0) {
         return; // ドキュメントが存在しない場合は何もしない
@@ -132,7 +176,7 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
           TableName: this.tableName,
           Key: {
             ownerId: item.ownerId as string,
-            SK: item.SK as string, // 元のSKを使用
+            SK: item.SK as string,
           },
         },
       });
@@ -149,24 +193,19 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      // まずドキュメントを取得してSKを特定
-      const document = await this.findById(tx, documentId);
-      if (!document) {
-        return; // ドキュメントが存在しない場合は何もしない
-      }
-
-      // SKを取得するためにスキャンで再度検索
-      const { ScanCommand } = await import("@aws-sdk/lib-dynamodb");
-      const scanCommand = new ScanCommand({
+      // DocumentIdIndex GSIを使用してドキュメントを取得
+      const command = new QueryCommand({
         TableName: this.tableName,
-        FilterExpression: "id = :documentId AND ownerId = :ownerId",
+        IndexName: "DocumentIdIndex",
+        KeyConditionExpression: "id = :documentId",
+        FilterExpression: "ownerId = :ownerId",
         ExpressionAttributeValues: {
           ":documentId": documentId as string,
           ":ownerId": ownerId as string,
         },
       });
 
-      const result = await transaction.client.send(scanCommand);
+      const result = await transaction.client.send(command);
       if (!result.Items || result.Items.length === 0) {
         return;
       }

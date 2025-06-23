@@ -37,6 +37,22 @@ export const providers = {
           return new DrizzlePgBasicAuthInfoRepository(adapter);
         },
       }),
+    dynamoDB: (
+      adapterToken: DependencyToken<
+        TransactionAdapter<import("@repo/shared/transaction/dynamodb").DynamoDBTransaction>
+      >,
+      tableName?: string,
+    ) => {
+      return defineProvider(deps.BasicAuthInfoRepository, {
+        dependencies: {
+          adapter: adapterToken,
+        },
+        factory: async ({ adapter }) => {
+          const { DynamoDBBasicAuthInfoRepository } = await import("./infra/db-dynamodb.js");
+          return new DynamoDBBasicAuthInfoRepository(adapter, tableName);
+        },
+      });
+    },
   },
   BasicAuthUseCase: (
     managerToken: DependencyToken<TransactionManager>,

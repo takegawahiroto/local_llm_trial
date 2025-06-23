@@ -55,11 +55,12 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      // Composite Keyでは全テーブルスキャンが必要（効率は悪いが、GSI無しの制約）
-      const { ScanCommand } = await import("@aws-sdk/lib-dynamodb");
-      const command = new ScanCommand({
+      // SessionIdIndex GSIを使用してScanを回避
+      const command = new QueryCommand({
         TableName: this.tableName,
-        FilterExpression: "id = :sessionId AND deleted = :deleted",
+        IndexName: "SessionIdIndex",
+        KeyConditionExpression: "id = :sessionId",
+        FilterExpression: "deleted = :deleted",
         ExpressionAttributeValues: {
           ":sessionId": sessionId as string,
           ":deleted": false,
@@ -86,7 +87,7 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      // Composite KeyではSKでフィルタできないので、まず全ユーザーセッションを取得してアプリでフィルタ
+      // ユーザーIDでクエリしてアプリケーション層でドキュメントIDフィルタリング
       const command = new QueryCommand({
         TableName: this.tableName,
         KeyConditionExpression: "userId = :userId",
@@ -95,7 +96,7 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
           ":userId": userId as string,
           ":deleted": false,
         },
-        ScanIndexForward: true, // lastUpdatedAtの昇順
+        ScanIndexForward: false, // lastUpdatedAtの降順（最新が上）
       });
 
       const result = await transaction.client.send(command);
@@ -104,8 +105,13 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
         return [];
       }
 
+      // SKのフォーマット: lastUpdatedAt#documentId#sessionId
       // アプリケーション層でドキュメントIDフィルタリング
-      const filteredItems = result.Items.filter((item) => item.SK?.includes(`#${documentId}#`));
+      const filteredItems = result.Items.filter((item) => {
+        const sk = item.SK as string;
+        const parts = sk.split("#");
+        return parts.length >= 3 && parts[1] === (documentId as string);
+      });
 
       return filteredItems.map((item) => this.mapItemToModel(item));
     } catch (error) {

@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export type AuthResult =
   | {
       /** 認証成功/失敗フラグ */
@@ -14,16 +16,18 @@ export type AuthResult =
       isAuthenticated: false;
     };
 
-export type UserAuthInfo = {
+const userAuthInfoSchema = z.object({
   /** ユーザーID */
-  userId: string;
+  userId: z.string(),
   /** ユーザー名 */
-  username: string;
+  username: z.string(),
   /** ハッシュ化されたパスワード */
-  hashedPassword: string;
+  hashedPassword: z.string(),
   /** ソルト */
-  salt: string;
-};
+  salt: z.string(),
+});
+
+export type UserAuthInfo = z.infer<typeof userAuthInfoSchema>;
 
 /** パスワードポリシー関数の型 */
 export type PasswordPolicy = {
@@ -63,5 +67,13 @@ export const UserAuthInfo = {
       hashedPassword,
       salt,
     };
+  },
+
+  fromObject: (obj: z.input<typeof userAuthInfoSchema>): UserAuthInfo => {
+    const parsed = userAuthInfoSchema.safeParse(obj);
+    if (!parsed.success) {
+      throw new Error("Invalid UserAuthInfo object");
+    }
+    return parsed.data;
   },
 };

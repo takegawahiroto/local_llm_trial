@@ -138,7 +138,7 @@ export class ChatSessionUseCase {
         );
       }
 
-      this.transactionManager.executeInTx(async (tx) => {
+      await this.transactionManager.executeInTx(async (tx) => {
         // 関連メッセージを削除
         await this.chatMessageRepository.deleteBySessionId(tx, sessionIdObj);
 

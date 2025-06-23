@@ -1,9 +1,13 @@
 import { providers } from "@repo/core";
 import { DIContainer } from "@repo/shared";
-import { env } from "./config.js";
+import { env, Env } from "./config.js";
 
 // visible for testing
-export const registerDb = async (container: DIContainer, database: (typeof env)["DATABASE"]) => {
+export const registerDb = async (
+  container: DIContainer,
+  database: (typeof env)["DATABASE"],
+  ddbTableNames: Env["DYNAMODB_TABLE_NAMES"],
+) => {
   if (database.type === "postgres") {
     // const { drizzle } = await import("drizzle-orm/node-postgres");
     // const { Pool } = await import("pg");
@@ -23,13 +27,17 @@ export const registerDb = async (container: DIContainer, database: (typeof env)[
   } else if (database.type === "dynamodb") {
     const { DynamoDBClient } = await import("@aws-sdk/client-dynamodb");
     const { DynamoDBDocument } = await import("@aws-sdk/lib-dynamodb");
+    console.log("Using DynamoDB with table names:", database);
     const client = new DynamoDBClient({
       region: database.region,
       endpoint: database.endpointUrl,
     });
     const db = DynamoDBDocument.from(client);
     providers.transaction.dynamodb(db, container);
-    providers.repositories.dynamodb(container);
+    if (!ddbTableNames) {
+      throw new Error("DynamoDB table names must be provided in the environment variables");
+    }
+    providers.repositories.dynamodb(container, ddbTableNames);
     return;
   }
   throw new Error("Unsupported database type for DynamoDB");
@@ -37,7 +45,7 @@ export const registerDb = async (container: DIContainer, database: (typeof env)[
 
 export const createDIContainer = async () => {
   const container = new DIContainer();
-  await registerDb(container, env.DATABASE);
+  await registerDb(container, env.DATABASE, env.DYNAMODB_TABLE_NAMES);
 
   providers.usecases(container, {
     basicAuth: { enableCache: true },

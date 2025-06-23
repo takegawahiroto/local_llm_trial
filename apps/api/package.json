@@ -31,7 +31,7 @@
     "test": "vitest run",
     "build": "tsup-node --clean",
     "dev": "concurrently 'pnpm dev:server' 'pnpm dev:build'",
-    "dev:server": "node --watch dist/main.cjs",
+    "dev:server": "node --watch dist/main.js",
     "dev:build": "tsup-node --watch",
     "check-types": "tsc --noEmit"
   }

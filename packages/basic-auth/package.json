@@ -28,9 +28,13 @@
   },
   "dependencies": {
     "@repo/shared": "workspace:^",
-    "lru-cache": "^11.1.0"
+    "lru-cache": "^11.1.0",
+    "zod": "^3.25.67"
   },
   "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.825.0",
+    "@aws-sdk/lib-dynamodb": "^3.825.0",
+    "@aws-sdk/util-dynamodb": "^3.825.0",
     "@electric-sql/pglite": "^0.3.2",
     "@types/node": "^22.15.23",
     "drizzle-kit": "^0.31.1",
