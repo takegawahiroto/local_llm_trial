@@ -1,4 +1,4 @@
-import { QueryCommand, ScanCommand } from "@aws-sdk/lib-dynamodb";
+import { QueryCommand, ScanCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
 import type { TransactionAdapter, Tx } from "@repo/shared";
 import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import {
@@ -31,10 +31,11 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
 
       const lastUpdatedAt = session.lastUpdatedAt.toISOString();
       const item = {
-        userId: session.userId as string,
-        SK: `${lastUpdatedAt}#${session.documentId}#${session.id}`,
         id: session.id as string,
+        SK: session.id as string, // 将来拡張用に同じ値を設定
+        userId: session.userId as string,
         documentId: session.documentId as string,
+        "userId#documentId": `${session.userId}#${session.documentId}`, // GSI用複合キー
         deleted: session.deleted,
         lastUpdatedAt,
         createdAt: session.createdAt.toISOString(),
@@ -55,25 +56,22 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      // SessionIdIndex GSIを使用してScanを回避
-      const command = new QueryCommand({
+      // GetItemに変更（最高速）
+      const command = new GetCommand({
         TableName: this.tableName,
-        IndexName: "SessionIdIndex",
-        KeyConditionExpression: "id = :sessionId",
-        FilterExpression: "deleted = :deleted",
-        ExpressionAttributeValues: {
-          ":sessionId": sessionId as string,
-          ":deleted": false,
+        Key: {
+          id: sessionId as string,
+          SK: sessionId as string,
         },
       });
 
       const result = await transaction.client.send(command);
 
-      if (!result.Items || result.Items.length === 0) {
+      if (!result.Item || result.Item.deleted === true) {
         return null;
       }
 
-      return this.mapItemToModel(result.Items[0]);
+      return this.mapItemToModel(result.Item);
     } catch (error) {
       throw new Error("Failed to find chat session by ID", { cause: error });
     }
@@ -87,13 +85,17 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      // ユーザーIDでクエリしてアプリケーション層でドキュメントIDフィルタリング
+      // UserDocumentSessionsIndex GSIを使用
       const command = new QueryCommand({
         TableName: this.tableName,
-        KeyConditionExpression: "userId = :userId",
+        IndexName: "UserDocumentSessionsIndex",
+        KeyConditionExpression: "#userDocKey = :userDocumentId",
         FilterExpression: "deleted = :deleted",
+        ExpressionAttributeNames: {
+          "#userDocKey": "userId#documentId",
+        },
         ExpressionAttributeValues: {
-          ":userId": userId as string,
+          ":userDocumentId": `${userId}#${documentId}`,
           ":deleted": false,
         },
         ScanIndexForward: false, // lastUpdatedAtの降順（最新が上）
@@ -105,15 +107,7 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
         return [];
       }
 
-      // SKのフォーマット: lastUpdatedAt#documentId#sessionId
-      // アプリケーション層でドキュメントIDフィルタリング
-      const filteredItems = result.Items.filter((item) => {
-        const sk = item.SK as string;
-        const parts = sk.split("#");
-        return parts.length >= 3 && parts[1] === (documentId as string);
-      });
-
-      return filteredItems.map((item) => this.mapItemToModel(item));
+      return result.Items.map((item) => this.mapItemToModel(item));
     } catch (error) {
       throw new Error("Failed to find chat sessions by user ID and document ID", { cause: error });
     }
@@ -123,11 +117,11 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      let command: QueryCommand | ScanCommand;
       if (userId) {
-        // Composite Keyで直接クエリ（GSI不要）
-        command = new QueryCommand({
+        // UserSessionsIndex GSIを使用
+        const command = new QueryCommand({
           TableName: this.tableName,
+          IndexName: "UserSessionsIndex",
           KeyConditionExpression: "userId = :userId",
           FilterExpression: "deleted = :deleted",
           ExpressionAttributeValues: {
@@ -135,11 +129,23 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
             ":deleted": false,
           },
           ProjectionExpression: "id, userId, documentId",
-          ScanIndexForward: true,
+          ScanIndexForward: false, // lastUpdatedAtの降順
         });
+
+        const result = await transaction.client.send(command);
+
+        if (!result.Items) {
+          return [];
+        }
+
+        return result.Items.map((item) => ({
+          id: item.id as string,
+          userId: item.userId as string,
+          documentId: item.documentId as string,
+        }));
       } else {
-        // 全体をスキャンして削除されていないセッションを取得
-        command = new ScanCommand({
+        // 全ユーザーのセッションをScan（管理用途のみ）
+        const command = new ScanCommand({
           TableName: this.tableName,
           FilterExpression: "deleted = :deleted",
           ExpressionAttributeValues: {
@@ -147,19 +153,19 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
           },
           ProjectionExpression: "id, userId, documentId",
         });
+
+        const result = await transaction.client.send(command);
+
+        if (!result.Items) {
+          return [];
+        }
+
+        return result.Items.map((item) => ({
+          id: item.id as string,
+          userId: item.userId as string,
+          documentId: item.documentId as string,
+        }));
       }
-
-      const result = await transaction.client.send(command);
-
-      if (!result.Items) {
-        return [];
-      }
-
-      return result.Items.map((item) => ({
-        id: item.id as string,
-        userId: item.userId as string,
-        documentId: item.documentId as string,
-      }));
     } catch (error) {
       throw new Error("Failed to find chat session summaries", { cause: error });
     }
@@ -169,22 +175,13 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      // まずセッションを取得してPKとSKを特定
-      const session = await this.findById(tx, sessionId);
-      if (!session) {
-        return; // セッションが存在しない場合は何もしない
-      }
-
-      // SKを再構成
-      const lastUpdatedAt = session.lastUpdatedAt.toISOString();
-      const sk = `${lastUpdatedAt}#${session.documentId}#${sessionId}`;
-
+      // PKとSKで直接削除（GSI検索不要）
       transaction.addItem({
         Delete: {
           TableName: this.tableName,
           Key: {
-            userId: session.userId as string,
-            SK: sk,
+            id: sessionId as string,
+            SK: sessionId as string,
           },
         },
       });
@@ -201,22 +198,26 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
-      // まずセッションを取得してSKを特定
-      const session = await this.findById(tx, sessionId);
-      if (!session) {
-        return; // セッションが存在しない場合は何もしない
-      }
+      // GetItemでユーザー確認後、直接削除
+      const getCommand = new GetCommand({
+        TableName: this.tableName,
+        Key: {
+          id: sessionId as string,
+          SK: sessionId as string,
+        },
+      });
 
-      // SKを再構成
-      const lastUpdatedAt = session.lastUpdatedAt.toISOString();
-      const sk = `${lastUpdatedAt}#${session.documentId}#${sessionId}`;
+      const result = await transaction.client.send(getCommand);
+      if (!result.Item || result.Item.userId !== (userId as string)) {
+        return; // セッションが存在しないかユーザーが異なる場合
+      }
 
       transaction.addItem({
         Delete: {
           TableName: this.tableName,
           Key: {
-            userId: userId as string,
-            SK: sk,
+            id: sessionId as string,
+            SK: sessionId as string,
           },
         },
       });
@@ -229,15 +230,17 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     try {
       const transaction = this.transactionAdapter.toNative(tx);
 
+      // UserSessionsIndex GSIを使用
       const command = new QueryCommand({
         TableName: this.tableName,
+        IndexName: "UserSessionsIndex",
         KeyConditionExpression: "userId = :userId",
         FilterExpression: "deleted = :deleted",
         ExpressionAttributeValues: {
           ":userId": userId as string,
           ":deleted": false,
         },
-        ScanIndexForward: true,
+        ScanIndexForward: false, // lastUpdatedAtの降順（最新が上）
       });
 
       const result = await transaction.client.send(command);

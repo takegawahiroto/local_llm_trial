@@ -6,17 +6,18 @@
 
 リポジトリインターフェースの要件を満たしつつ、DynamoDBの特性を活かした効率的なデータアクセスパターンを実現するため、以下の設計原則に従っています：
 
-- **リポジトリIF完全対応**: 全メソッドでScan操作を回避
-- **Composite Key + GSI併用**: 効率的クエリと個別アクセスの両立
-- **最適なGSI配置**: findById系メソッドでのScan回避にGSI活用
+- **GetItem最優先**: 個別取得操作を全てGetItemで実現（最高速化）
+- **GSI最小化**: 必要最小限のGSIでコスト削減（4個→3個）
+- **Scan操作完全排除**: 全メソッドでScan操作を回避
+- **将来拡張対応**: SK設定で今後のComposite Key対応を準備
 - **トランザクション操作** への対応（最大25項目制限）
 - **スケーラビリティ** を考慮したパーティションキーの設計
 
-### GSI構成概要
-- **Users**: GSI不要（単純な個別アクセスのみ）
-- **Documents**: `DocumentIdIndex` (個別ドキュメント取得用)
-- **Sessions**: `SessionIdIndex` (個別セッション取得用)  
-- **Messages**: GSI不要（個別メッセージ取得が不要）
+### 最適化後のGSI構成
+- **Users**: GSI不要（GetItemのみ）
+- **Documents**: `OwnerDocumentsIndex` (所有者別ドキュメント一覧用)
+- **Sessions**: `UserSessionsIndex` + `UserDocumentSessionsIndex` (ユーザー別・ユーザー×ドキュメント別)
+- **Messages**: GSI不要（セッション別アクセスのみ）
 
 ## テーブル一覧
 
@@ -48,28 +49,28 @@
 
 ---
 
-### 2. Documents テーブル
+### 2. Documents テーブル（最適化版）
 
 **テーブル名**: `documents`
 
 **用途**: アップロードされたドキュメント情報の管理
 
 #### プライマリキー
-- **パーティションキー**: `ownerId` (String) - 所有者のユーザーID
-- **ソートキー**: `uploadedAt#id` (String) - アップロード時刻とドキュメントIDの複合キー
+- **パーティションキー**: `id` (String) - ドキュメントID（UUID）
+- **ソートキー**: `id` (String) - ドキュメントID（同じ値、将来拡張用）
 
 #### Global Secondary Index (GSI)
-- **DocumentIdIndex**
-  - **パーティションキー**: `id` (String) - ドキュメントID
-  - **ソートキー**: なし
-  - **用途**: ドキュメントIDでの個別取得（Scan回避）
+- **OwnerDocumentsIndex**
+  - **パーティションキー**: `ownerId` (String) - 所有者のユーザーID
+  - **ソートキー**: `uploadedAt` (String) - アップロード日時
+  - **用途**: 所有者別ドキュメント一覧取得（時系列順）
 
 #### 属性
 | 属性名 | 型 | 必須 | 説明 |
 |--------|----|----|------|
-| ownerId | String | ✓ | 所有者のユーザーID（パーティションキー） |
-| uploadedAt#id | String | ✓ | 複合ソートキー（アップロード時刻#ドキュメントID） |
-| id | String | ✓ | ドキュメントの一意識別子（UUID） |
+| id | String | ✓ | ドキュメントの一意識別子（UUID）（パーティションキー） |
+| SK | String | ✓ | ソートキー（idと同じ値、将来拡張用） |
+| ownerId | String | ✓ | 所有者のユーザーID |
 | filename | String | ✓ | 元のファイル名 |
 | filePath | String | ✓ | 保存先パス |
 | fileSize | Number | ✓ | ファイルサイズ（バイト） |
@@ -102,44 +103,49 @@
 ```
 
 #### アクセスパターン
-- **所有者別ドキュメント一覧**: `ownerId` で直接クエリ（時系列順）
-- **個別ドキュメント取得**: `DocumentIdIndex` GSIを使用（Scan回避）
-- **ドキュメント削除**: まずGSIで取得してPK+SK特定後削除
+- **個別ドキュメント取得**: PK(`id`) + SK(`id`) で**GetItem**（最高速）
+- **所有者別ドキュメント一覧**: `OwnerDocumentsIndex` GSIで時系列順クエリ
+- **ドキュメント削除**: PK+SKで直接削除（GSI検索不要）
 
 ---
 
-### 3. Chat Sessions テーブル
+### 3. Chat Sessions テーブル（最適化版）
 
 **テーブル名**: `chat-sessions`
 
 **用途**: チャット対話セッションの管理
 
 #### プライマリキー
-- **パーティションキー**: `userId` (String) - ユーザーID
-- **ソートキー**: `lastUpdatedAt#documentId#id` (String) - 最終更新時刻、ドキュメントID、セッションIDの複合キー
+- **パーティションキー**: `id` (String) - セッションID（UUID）
+- **ソートキー**: `id` (String) - セッションID（同じ値、将来拡張用）
 
 #### Global Secondary Index (GSI)
-- **SessionIdIndex**
-  - **パーティションキー**: `id` (String) - セッションID
-  - **ソートキー**: なし
-  - **用途**: セッションIDでの個別取得（Scan回避）
+- **UserSessionsIndex**
+  - **パーティションキー**: `userId` (String) - ユーザーID
+  - **ソートキー**: `lastUpdatedAt` (String) - 最終更新日時
+  - **用途**: ユーザー別セッション一覧取得（時系列順）
+- **UserDocumentSessionsIndex**
+  - **パーティションキー**: `userId#documentId` (String) - ユーザーID#ドキュメントID
+  - **ソートキー**: `lastUpdatedAt` (String) - 最終更新日時
+  - **用途**: ユーザー×ドキュメント別セッション一覧取得
 
 #### 属性
 | 属性名 | 型 | 必須 | 説明 |
 |--------|----|----|------|
-| userId | String | ✓ | 参加ユーザーID（パーティションキー） |
-| lastUpdatedAt#documentId#id | String | ✓ | 複合ソートキー（最終更新時刻#ドキュメントID#セッションID） |
-| id | String | ✓ | セッションの一意識別子（UUID） |
+| id | String | ✓ | セッションの一意識別子（UUID）（パーティションキー） |
+| SK | String | ✓ | ソートキー（idと同じ値、将来拡張用） |
+| userId | String | ✓ | 参加ユーザーID |
 | documentId | String | ✓ | 関連ドキュメントID |
+| userId#documentId | String | ✓ | GSI用複合キー（userId#documentId） |
 | deleted | Boolean | ✓ | 論理削除フラグ（デフォルト: false） |
 | lastUpdatedAt | String | ✓ | 最終更新日時（ISO 8601形式） |
 | createdAt | String | ✓ | 作成日時（ISO 8601形式） |
 
 #### アクセスパターン
-- **ユーザー別セッション一覧**: `userId` で直接クエリ（時系列順）
-- **ユーザー・ドキュメント別セッション**: `userId` + `begins_with(SK, documentId)` でフィルタ
-- **個別セッション取得**: `SessionIdIndex` GSIを使用（Scan回避）
-- **セッション概要一覧**: ユーザー指定ありなら`userId`クエリ、なしならScan操作
+- **個別セッション取得**: PK(`id`) + SK(`id`) で**GetItem**（最高速）
+- **ユーザー別セッション一覧**: `UserSessionsIndex` GSIで時系列順クエリ
+- **ユーザー×ドキュメント別セッション**: `UserDocumentSessionsIndex` GSIでクエリ
+- **セッション削除**: PK+SKで直接削除（GSI検索不要）
 
 ---
 

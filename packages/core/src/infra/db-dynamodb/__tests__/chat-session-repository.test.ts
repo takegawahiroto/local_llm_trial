@@ -19,7 +19,7 @@ describe("DynamoDB.ChatSession", () => {
     chatSessionRepository = new DynamoDBChatSessionRepository(txManager, tableName);
 
     // テーブルをクリア（テスト間のデータ分離）
-    await clearTable(docClient, tableName, { hashKey: "userId", sortKey: "SK" });
+    await clearTable(docClient, tableName, { hashKey: "id", sortKey: "SK" });
   });
 
   afterEach(() => {

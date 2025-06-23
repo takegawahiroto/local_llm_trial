@@ -194,23 +194,31 @@ export async function createAllTables(): Promise<void> {
   // PK: userId, SK: userId
   await createTable(client, testTableNames["users"], "userId", "SK");
 
-  // Create Documents table with DocumentIdIndex GSI
-  // PK: ownerId, SK: uploadedAt#id
-  // GSI: DocumentIdIndex (PK: id)
-  await createTable(client, testTableNames["documents"], "ownerId", "SK", [
+  // Create Documents table (最適化版)
+  // PK: id, SK: id (将来拡張用)
+  // GSI: OwnerDocumentsIndex (PK: ownerId, SK: uploadedAt)
+  await createTable(client, testTableNames["documents"], "id", "SK", [
     {
-      indexName: "DocumentIdIndex",
-      pkName: "id",
+      indexName: "OwnerDocumentsIndex",
+      pkName: "ownerId",
+      skName: "uploadedAt",
     },
   ]);
 
-  // Create Chat Sessions table with SessionIdIndex GSI
-  // PK: userId, SK: lastUpdatedAt#documentId#id
-  // GSI: SessionIdIndex (PK: id)
-  await createTable(client, testTableNames["chatSessions"], "userId", "SK", [
+  // Create Chat Sessions table (最適化版)
+  // PK: id, SK: id (将来拡張用)
+  // GSI1: UserSessionsIndex (PK: userId, SK: lastUpdatedAt)
+  // GSI2: UserDocumentSessionsIndex (PK: userId#documentId, SK: lastUpdatedAt)
+  await createTable(client, testTableNames["chatSessions"], "id", "SK", [
     {
-      indexName: "SessionIdIndex",
-      pkName: "id",
+      indexName: "UserSessionsIndex",
+      pkName: "userId",
+      skName: "lastUpdatedAt",
+    },
+    {
+      indexName: "UserDocumentSessionsIndex",
+      pkName: "userId#documentId",
+      skName: "lastUpdatedAt",
     },
   ]);
 
@@ -240,7 +248,7 @@ export async function clearTable(
 
     if (response.Items && response.Items.length > 0) {
       const deleteRequests = response.Items.map((item) => {
-        const key: Record<string, DeleteRequest> = {
+        const key: Record<string, unknown> = {
           [keySchema.hashKey]: item[keySchema.hashKey],
         };
         if (keySchema.sortKey) {

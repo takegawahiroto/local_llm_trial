@@ -65,21 +65,33 @@ export const setupDb = async (container: DIContainer) => {
 
   providers.repositories.dynamodb(container, uniqueTableNames);
 
-  // ユニークなテーブルを作成
+  // ユニークなテーブルを作成（最適化済み構造）
   const { createTable } = await import("#infra/db-dynamodb/__tests__/test-config.js");
   await createTable(client, uniqueTableNames.user, "userId", "SK");
-  await createTable(client, uniqueTableNames.document, "ownerId", "SK", [
+  
+  // Documents テーブル（最適化版）
+  await createTable(client, uniqueTableNames.document, "id", "SK", [
     {
-      indexName: "DocumentIdIndex",
-      pkName: "id",
+      indexName: "OwnerDocumentsIndex",
+      pkName: "ownerId",
+      skName: "uploadedAt",
     },
   ]);
-  await createTable(client, uniqueTableNames.chatSession, "userId", "SK", [
+  
+  // Chat Sessions テーブル（最適化版）
+  await createTable(client, uniqueTableNames.chatSession, "id", "SK", [
     {
-      indexName: "SessionIdIndex",
-      pkName: "id",
+      indexName: "UserSessionsIndex",
+      pkName: "userId",
+      skName: "lastUpdatedAt",
+    },
+    {
+      indexName: "UserDocumentSessionsIndex",
+      pkName: "userId#documentId",
+      skName: "lastUpdatedAt",
     },
   ]);
+  
   await createTable(client, uniqueTableNames.chatMessage, "sessionId", "SK");
 
   // テスト終了時にテーブルを削除

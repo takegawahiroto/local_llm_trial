@@ -18,7 +18,7 @@ describe("DynamoDB.Document", () => {
     documentRepository = new DynamoDBDocumentRepository(txManager, tableName);
 
     // テーブルをクリア（テスト間のデータ分離）
-    await clearTable(docClient, tableName, { hashKey: "ownerId", sortKey: "SK" });
+    await clearTable(docClient, tableName, { hashKey: "id", sortKey: "SK" });
   });
 
   afterEach(() => {
