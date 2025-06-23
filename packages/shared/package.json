@@ -28,20 +28,19 @@
     "check-types": "tsc --noEmit --skipLibCheck"
   },
   "dependencies": {
-    "lru-cache": "^11.1.0"
+    "lru-cache": "^11.1.0",
+    "winston": "^3.17.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.23",
     "pino": "^9.7.0",
     "typescript": "^5.8.3",
-    "vitest": "~3.2.0",
-    "winston": "^3.17.0"
+    "vitest": "~3.2.0"
   },
   "peerDependencies": {
     "@aws-sdk/client-dynamodb": "^3.0.0",
     "@aws-sdk/lib-dynamodb": "^3.0.0",
-    "drizzle-orm": "^0.43.0",
-    "winston": "^3.17.0"
+    "drizzle-orm": "^0.43.0"
   },
   "peerDependenciesMeta": {
     "drizzle-orm": {

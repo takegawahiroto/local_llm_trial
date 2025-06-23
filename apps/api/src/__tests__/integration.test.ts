@@ -9,18 +9,13 @@ import { createDIContainer } from "../di.js";
 
 describe("API Integration Tests", () => {
   let serverProcess: ChildProcess;
-  const baseUrl = "http://localhost:13000";
+  const port = 13000;
+  const baseUrl = `http://localhost:${port}`;
   const authHeader = "Basic dGVzdC11c2VyOnRlc3QtcGFzc3dvcmQ="; // test-user:test-password
   const client: ReturnType<typeof hc<App>> = hc<App>(baseUrl);
 
   beforeAll(async () => {
     const container = await createDIContainer();
-
-    const manager = await container.resolve(deps.TransactionManager);
-    const adapter = await container.resolve(deps.DynamoDBTransactionAdapter);
-    await manager.executeInTx(async (tx) => {
-      const transaction = adapter.toNative(tx);
-    });
 
     try {
       const basicAuthUseCase = await container.resolve(deps.BasicAuthUseCase);
@@ -41,7 +36,7 @@ describe("API Integration Tests", () => {
       env: {
         ...process.env,
         NODE_ENV: "development",
-        PORT: "13000",
+        PORT: port.toString(),
       },
     });
     serverProcess.stdout?.on("data", async (data) => {

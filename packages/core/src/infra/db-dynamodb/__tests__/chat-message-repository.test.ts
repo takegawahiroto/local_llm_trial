@@ -1,24 +1,14 @@
-import type { AsyncLocalStorageTransactionManager } from "@repo/shared";
-import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { ChatMessageModel, ChatSessionId } from "../../../domain/chat/index.js";
 import { UserId } from "../../../domain/user/index.js";
-import { DynamoDBChatMessageRepository } from "../chat-message-repository.js";
-import { clearTable, createDynamoDBTxManager, getTestTableName } from "./test-config.js";
+import { DynamoDBTestSetup } from "./dynamodb-test-setup.js";
 
 describe("DynamoDB.ChatMessage", () => {
-  let chatMessageRepository: DynamoDBChatMessageRepository;
-  let manager: AsyncLocalStorageTransactionManager<DynamoDBTransaction>;
-  const tableName = getTestTableName("chatMessages");
+  let testEnv: Awaited<ReturnType<typeof DynamoDBTestSetup.forRepository>>;
 
   beforeEach(async () => {
-    // LocalStack DynamoDBクライアントを作成
-    const { txManager, docClient } = await createDynamoDBTxManager();
-    manager = txManager;
-    chatMessageRepository = new DynamoDBChatMessageRepository(txManager, tableName);
-
-    // テーブルをクリア（テスト間のデータ分離）
-    await clearTable(docClient, tableName, { hashKey: "sessionId", sortKey: "SK" });
+    testEnv = await DynamoDBTestSetup.forRepository();
+    await testEnv.clearTables();
   });
 
   afterEach(() => {
@@ -37,13 +27,13 @@ describe("DynamoDB.ChatMessage", () => {
         createdAt: now,
       });
 
-      await manager.executeInTx(async (tx) => {
-        await chatMessageRepository.save(tx, message);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.chatMessage.save(tx, message);
       });
 
       // 保存されたメッセージをセッション検索で確認
-      const sessionMessages = await manager.executeInTx(async (tx) => {
-        return await chatMessageRepository.findBySessionId(tx, message.sessionId);
+      const sessionMessages = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.chatMessage.findBySessionId(tx, message.sessionId);
       });
       const savedMessage = sessionMessages.find((m) => m.id === message.id);
       expect(savedMessage).toEqual(message);
@@ -82,15 +72,15 @@ describe("DynamoDB.ChatMessage", () => {
       });
 
       // 複数メッセージを保存
-      await manager.executeInTx(async (tx) => {
-        await chatMessageRepository.save(tx, message1);
-        await chatMessageRepository.save(tx, message2);
-        await chatMessageRepository.save(tx, message3);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.chatMessage.save(tx, message1);
+        await testEnv.repositories.chatMessage.save(tx, message2);
+        await testEnv.repositories.chatMessage.save(tx, message3);
       });
 
       // session-1のメッセージ一覧を取得
-      const sessionMessages = await manager.executeInTx(async (tx) => {
-        return await chatMessageRepository.findBySessionId(tx, sessionId);
+      const sessionMessages = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.chatMessage.findBySessionId(tx, sessionId);
       });
 
       expect(sessionMessages).toHaveLength(2);
@@ -131,32 +121,32 @@ describe("DynamoDB.ChatMessage", () => {
       });
 
       // 複数メッセージを保存
-      await manager.executeInTx(async (tx) => {
-        await chatMessageRepository.save(tx, message1);
-        await chatMessageRepository.save(tx, message2);
-        await chatMessageRepository.save(tx, message3);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.chatMessage.save(tx, message1);
+        await testEnv.repositories.chatMessage.save(tx, message2);
+        await testEnv.repositories.chatMessage.save(tx, message3);
       });
 
       // 保存確認
-      const beforeDeleteMessages = await manager.executeInTx(async (tx) => {
-        return await chatMessageRepository.findBySessionId(tx, sessionId);
+      const beforeDeleteMessages = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.chatMessage.findBySessionId(tx, sessionId);
       });
       expect(beforeDeleteMessages).toHaveLength(2);
 
       // セッションのメッセージを削除
-      await manager.executeInTx(async (tx) => {
-        await chatMessageRepository.deleteBySessionId(tx, sessionId);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.chatMessage.deleteBySessionId(tx, sessionId);
       });
 
       // 削除確認
-      const afterDeleteMessages = await manager.executeInTx(async (tx) => {
-        return await chatMessageRepository.findBySessionId(tx, sessionId);
+      const afterDeleteMessages = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.chatMessage.findBySessionId(tx, sessionId);
       });
       expect(afterDeleteMessages).toHaveLength(0);
 
       // 他のセッションのメッセージは残っていることを確認
-      const keepMessages = await manager.executeInTx(async (tx) => {
-        return await chatMessageRepository.findBySessionId(
+      const keepMessages = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.chatMessage.findBySessionId(
           tx,
           ChatSessionId.fromString("keep-session"),
         );
@@ -189,14 +179,14 @@ describe("DynamoDB.ChatMessage", () => {
       });
 
       // 両方のメッセージを保存
-      await manager.executeInTx(async (tx) => {
-        await chatMessageRepository.save(tx, humanMessage);
-        await chatMessageRepository.save(tx, aiMessage);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.chatMessage.save(tx, humanMessage);
+        await testEnv.repositories.chatMessage.save(tx, aiMessage);
       });
 
       // 両方のメッセージをセッション検索で取得
-      const sessionMessages = await manager.executeInTx(async (tx) => {
-        return await chatMessageRepository.findBySessionId(tx, sessionId);
+      const sessionMessages = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.chatMessage.findBySessionId(tx, sessionId);
       });
       const retrievedHuman = sessionMessages.find((m) => m.id === "human-message");
       const retrievedAI = sessionMessages.find((m) => m.id === "ai-message");
@@ -231,14 +221,14 @@ describe("DynamoDB.ChatMessage", () => {
       });
 
       // 複数の操作を1つのトランザクションで実行
-      await manager.executeInTx(async (tx) => {
-        await chatMessageRepository.save(tx, message1);
-        await chatMessageRepository.save(tx, message2);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.chatMessage.save(tx, message1);
+        await testEnv.repositories.chatMessage.save(tx, message2);
       });
 
       // 両方のメッセージが保存されていることを確認
-      const savedMessages = await manager.executeInTx(async (tx) => {
-        return await chatMessageRepository.findBySessionId(tx, sessionId);
+      const savedMessages = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.chatMessage.findBySessionId(tx, sessionId);
       });
 
       expect(savedMessages).toHaveLength(2);

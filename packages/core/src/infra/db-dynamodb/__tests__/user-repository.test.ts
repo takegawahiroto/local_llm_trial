@@ -1,23 +1,13 @@
-import type { AsyncLocalStorageTransactionManager } from "@repo/shared";
-import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { UserId, UserModel } from "../../../domain/user/index.js";
-import { clearTable, createDynamoDBTxManager, getTestTableName } from "./test-config.js";
-import { DynamoDBUserRepository } from "../user-repository.js";
+import { DynamoDBTestSetup } from "./dynamodb-test-setup.js";
 
 describe("DynamoDB.Infra", () => {
-  let userRepository: DynamoDBUserRepository;
-  let manager: AsyncLocalStorageTransactionManager<DynamoDBTransaction>;
-  const tableName = getTestTableName("users");
+  let testEnv: Awaited<ReturnType<typeof DynamoDBTestSetup.forRepository>>;
 
   beforeEach(async () => {
-    // LocalStack DynamoDBクライアントを作成
-    const { txManager, docClient } = await createDynamoDBTxManager();
-    manager = txManager;
-    userRepository = new DynamoDBUserRepository(txManager, tableName);
-
-    // テーブルをクリア（テスト間のデータ分離）
-    await clearTable(docClient, tableName, { hashKey: "userId", sortKey: "SK" });
+    testEnv = await DynamoDBTestSetup.forRepository();
+    await testEnv.clearTables();
   });
 
   afterEach(() => {
@@ -33,13 +23,13 @@ describe("DynamoDB.Infra", () => {
         department: "開発部",
       });
 
-      await manager.executeInTx(async (tx) => {
-        await userRepository.saveUser(tx, user);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.user.saveUser(tx, user);
       });
 
       // 保存されたユーザーを取得して確認
-      const savedUser = await manager.executeInTx(async (tx) => {
-        return await userRepository.getUserById(tx, UserId.fromString("test-user-1"));
+      const savedUser = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.user.getUserById(tx, UserId.fromString("test-user-1"));
       });
 
       expect(savedUser).toEqual(user);
@@ -54,21 +44,21 @@ describe("DynamoDB.Infra", () => {
       });
 
       // ユーザーを保存
-      await manager.executeInTx(async (tx) => {
-        await userRepository.saveUser(tx, user);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.user.saveUser(tx, user);
       });
 
       // ユーザーを取得
-      const retrievedUser = await manager.executeInTx(async (tx) => {
-        return await userRepository.getUserById(tx, UserId.fromString("test-user-2"));
+      const retrievedUser = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.user.getUserById(tx, UserId.fromString("test-user-2"));
       });
 
       expect(retrievedUser).toEqual(user);
     });
 
     test("getUserById で存在しないユーザーを取得するとnullが返される", async () => {
-      const result = await manager.executeInTx(async (tx) => {
-        return await userRepository.getUserById(tx, UserId.fromString("non-existent-user"));
+      const result = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.user.getUserById(tx, UserId.fromString("non-existent-user"));
       });
 
       expect(result).toBeNull();
@@ -88,14 +78,14 @@ describe("DynamoDB.Infra", () => {
       });
 
       // 複数ユーザーを保存
-      await manager.executeInTx(async (tx) => {
-        await userRepository.saveUser(tx, user1);
-        await userRepository.saveUser(tx, user2);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.user.saveUser(tx, user1);
+        await testEnv.repositories.user.saveUser(tx, user2);
       });
 
       // ユーザーリストを取得
-      const userIds = await manager.executeInTx(async (tx) => {
-        return await userRepository.listUsers(tx);
+      const userIds = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.user.listUsers(tx);
       });
 
       expect(userIds).toHaveLength(2);
@@ -111,24 +101,24 @@ describe("DynamoDB.Infra", () => {
       });
 
       // ユーザーを保存
-      await manager.executeInTx(async (tx) => {
-        await userRepository.saveUser(tx, user);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.user.saveUser(tx, user);
       });
 
       // 保存確認
-      const savedUser = await manager.executeInTx(async (tx) => {
-        return await userRepository.getUserById(tx, UserId.fromString("delete-test-user"));
+      const savedUser = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.user.getUserById(tx, UserId.fromString("delete-test-user"));
       });
       expect(savedUser).not.toBeNull();
 
       // ユーザーを削除
-      await manager.executeInTx(async (tx) => {
-        await userRepository.deleteUser(tx, UserId.fromString("delete-test-user"));
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.user.deleteUser(tx, UserId.fromString("delete-test-user"));
       });
 
       // 削除確認
-      const deletedUser = await manager.executeInTx(async (tx) => {
-        return await userRepository.getUserById(tx, UserId.fromString("delete-test-user"));
+      const deletedUser = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.user.getUserById(tx, UserId.fromString("delete-test-user"));
       });
       expect(deletedUser).toBeNull();
     });
@@ -139,12 +129,12 @@ describe("DynamoDB.Infra", () => {
         roles: ["default"],
       });
 
-      await manager.executeInTx(async (tx) => {
-        await userRepository.saveUser(tx, user);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.user.saveUser(tx, user);
       });
 
-      const retrievedUser = await manager.executeInTx(async (tx) => {
-        return await userRepository.getUserById(tx, UserId.fromString("minimal-user"));
+      const retrievedUser = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.user.getUserById(tx, UserId.fromString("minimal-user"));
       });
 
       expect(retrievedUser).toEqual(user);
@@ -164,18 +154,18 @@ describe("DynamoDB.Infra", () => {
       });
 
       // 複数の操作を1つのトランザクションで実行
-      await manager.executeInTx(async (tx) => {
-        await userRepository.saveUser(tx, user1);
-        await userRepository.saveUser(tx, user2);
+      await testEnv.txManager.executeInTx(async (tx) => {
+        await testEnv.repositories.user.saveUser(tx, user1);
+        await testEnv.repositories.user.saveUser(tx, user2);
       });
 
       // 両方のユーザーが保存されていることを確認
-      const savedUser1 = await manager.executeInTx(async (tx) => {
-        return await userRepository.getUserById(tx, UserId.fromString("tx-test-user-1"));
+      const savedUser1 = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.user.getUserById(tx, UserId.fromString("tx-test-user-1"));
       });
 
-      const savedUser2 = await manager.executeInTx(async (tx) => {
-        return await userRepository.getUserById(tx, UserId.fromString("tx-test-user-2"));
+      const savedUser2 = await testEnv.txManager.executeInTx(async (tx) => {
+        return await testEnv.repositories.user.getUserById(tx, UserId.fromString("tx-test-user-2"));
       });
 
       expect(savedUser1).toEqual(user1);
