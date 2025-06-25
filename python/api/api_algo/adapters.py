@@ -1,11 +1,14 @@
 import os
+import json
 import boto3
+from urllib.parse import urlparse
 from openai import AzureOpenAI
 from anthropic import AnthropicBedrock
 
 from knowledge_transfer import (
     LLMServiceAdapter,
     GUIDialoguePlannerImpl,
+    DocumentUploadResult,
 )
 
 from knowledge_transfer.services.session import SessionDataService, UserInfo
@@ -83,3 +86,69 @@ def create_session_data_service(
         session_id=session_id,
         s3_endpoint_url=settings.S3_ENDPOINT_URL,
     )
+
+
+def load_document_upload_result(path: str) -> DocumentUploadResult:
+    """
+    S3 URI/ローカルパス両対応のDocumentUploadResult読み込み
+    
+    Args:
+        path: ローカルファイルパス または S3 URI (s3://bucket/key)
+    
+    Returns:
+        DocumentUploadResult: 読み込み結果
+    
+    Raises:
+        ValueError: 無効なS3 URI
+        FileNotFoundError: ファイル/オブジェクトが存在しない
+        boto3.exceptions.*: S3アクセスエラー
+    """
+    if path.startswith('s3://'):
+        return _load_from_s3(path)
+    else:
+        return DocumentUploadResult.from_json_file(path)
+
+
+def _load_from_s3(s3_uri: str) -> DocumentUploadResult:
+    """
+    S3からJSONファイルを読み込みDocumentUploadResultを作成
+    
+    Args:
+        s3_uri: S3 URI (s3://bucket/key)
+    
+    Returns:
+        DocumentUploadResult: 読み込み結果
+    """
+    # S3 URI解析
+    parsed = urlparse(s3_uri)
+    if parsed.scheme != 's3':
+        raise ValueError(f"Invalid S3 URI: {s3_uri}")
+    
+    bucket = parsed.netloc
+    key = parsed.path.lstrip('/')
+    
+    if not bucket or not key:
+        raise ValueError(f"Invalid S3 URI format: {s3_uri}")
+    
+    # S3クライアント作成（設定統一）
+    s3_client = boto3.client(
+        's3',
+        endpoint_url=settings.S3_ENDPOINT_URL,
+        region_name=getattr(settings, 'AWS_REGION', 'ap-northeast-1')
+    )
+    
+    # S3からファイル取得
+    try:
+        response = s3_client.get_object(Bucket=bucket, Key=key)
+        json_content = response['Body'].read()
+        
+        # JSONパース
+        data = json.loads(json_content.decode('utf-8'))
+        
+        # DocumentUploadResult作成
+        return DocumentUploadResult(**data)
+        
+    except s3_client.exceptions.NoSuchKey:
+        raise FileNotFoundError(f"S3 object not found: {s3_uri}")
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Invalid JSON in S3 object {s3_uri}: {e}")

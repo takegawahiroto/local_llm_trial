@@ -5,11 +5,11 @@ from pydantic import BaseModel
 
 from knowledge_transfer import (
     DialogueRunner,
-    DocumentUploadResult,
 )
 from .adapters import (
     openai_adapter,
     create_session_data_service,
+    load_document_upload_result,
 )
 
 
@@ -42,7 +42,7 @@ async def chat_prepare(session_id: str, req: ChatPrepareRequest) -> ChatPrepareR
     dialogue_runner = DialogueRunner(llm_service_adapter=openai_adapter)
 
     if req.init_session is True:
-        upload_result = DocumentUploadResult.from_json_file(req.document_output_path)
+        upload_result = load_document_upload_result(req.document_output_path)
         dialogue_runner.init_session(
             session_data_service=session_data_service,
             document_reader_result=upload_result.document_reader_result,
@@ -80,7 +80,7 @@ async def get_document_for_chat(
         user_department=req.user_department,
     )
     dialogue_runner = DialogueRunner(llm_service_adapter=openai_adapter)
-    result = DocumentUploadResult.from_json_file(req.document_output_path)
+    result = load_document_upload_result(req.document_output_path)
 
     pages_to_display = dialogue_runner.get_page_numbers_to_display(session_data_service)
     page_numbers = result.get_page_numbers()
