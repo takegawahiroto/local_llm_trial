@@ -143,12 +143,16 @@ def _load_from_s3(s3_uri: str) -> DocumentUploadResult:
         json_content = response['Body'].read()
         
         # JSONパース
-        data = json.loads(json_content.decode('utf-8'))
+        try:
+            data = json.loads(json_content.decode('utf-8'))
+        except json.JSONDecodeError as e:
+            raise ValueError(f"Invalid JSON in S3 object {s3_uri}: {e}")
         
         # DocumentUploadResult作成
         return DocumentUploadResult(**data)
         
-    except s3_client.exceptions.NoSuchKey:
-        raise FileNotFoundError(f"S3 object not found: {s3_uri}")
-    except json.JSONDecodeError as e:
-        raise ValueError(f"Invalid JSON in S3 object {s3_uri}: {e}")
+    except Exception as e:
+        # S3関連のエラーをチェック
+        if hasattr(e, 'response') and e.response.get('Error', {}).get('Code') == 'NoSuchKey':
+            raise FileNotFoundError(f"S3 object not found: {s3_uri}")
+        raise

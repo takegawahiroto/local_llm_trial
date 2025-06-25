@@ -47,6 +47,7 @@
 |------|----------|------------|---------|------|
 | 0001 | [画像API実装](./0001-image-api-implementation.md) | 実装済み | 2025-06-25 | PDFドキュメント解析時に生成される画像の配信機能実装 |
 | 0002 | [Python API S3対応](./0002-python-api-s3-support.md) | 実装済み | 2025-06-25 | Python APIでS3 URIからのドキュメント読み込み対応 |
+| 0003 | [Python API結合テスト戦略](./0003-python-api-integration-testing.md) | 承認済み | 2025-06-25 | LocalStack S3を使用した結合テスト実装戦略 |
 
 ## 運用ルール
 
