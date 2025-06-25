@@ -172,6 +172,16 @@ export const createApp = async (
           pages: pages,
         });
       })
+      .get("/api/chat/:session_id/document", async (c) => {
+        const document = await aiChatUseCase.getPageContent({
+          sessionId: c.req.param("session_id"),
+          userId: c.get(basicAuthUserIdKey),
+        });
+        if (!document) {
+          return c.json({ error: "Document not found" }, 404);
+        }
+        return c.json(document);
+      })
 
       // Document routes
       .get("/api/documents", async (c) => {

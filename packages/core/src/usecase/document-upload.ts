@@ -64,13 +64,16 @@ export class DocumentUploadUseCase {
       const fileInfo = await this.metadataExtractor.extractFileInfo(input.tempLocalFilePath);
 
       // 2. 外部ストレージに保存
+      const documentId = DocumentId.create();
       const { filePath } = await this.documentStorage.uploadDocument(input.tempLocalFilePath, {
         ownerId: UserId.fromString(input.ownerId),
+        documentId,
         filename: fileInfo.filename,
       });
 
       // 3. ドメインモデル作成（検証含む）
-      const document = DocumentModel.create({
+      const document = DocumentModel.fromObject({
+        id: documentId,
         ownerId: input.ownerId as string,
         filename: fileInfo.filename,
         filePath: filePath,

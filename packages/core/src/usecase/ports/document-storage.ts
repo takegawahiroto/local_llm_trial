@@ -7,6 +7,7 @@ export interface DocumentStorage {
   uploadDocument(
     tempFilePath: string,
     metadata: {
+      documentId: string;
       ownerId: UserId;
       filename: string;
     },

@@ -23,6 +23,13 @@ export const DocumentId = {
     }
     return validation.data;
   },
+
+  /**
+   * 新規ドキュメントIDを生成
+   */
+  create: (): DocumentId => {
+    return documentIdSchema.parse(crypto.randomUUID());
+  },
 };
 
 /**
