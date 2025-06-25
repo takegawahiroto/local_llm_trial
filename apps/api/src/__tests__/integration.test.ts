@@ -1,26 +1,37 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { deps } from "@repo/core";
 import { hc } from "hono/client";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import type { App } from "../app.js";
-import { createDIContainer } from "../di.js";
+import { createDependencies } from "../di.js";
+import { createTestDynamoDBClient, setupTestDynamoDBTables } from "@repo/core/test-utils";
 
 describe("API Integration Tests", () => {
   let serverProcess: ChildProcess;
+  let deleteTables: () => Promise<void>;
   const port = 13000;
   const baseUrl = `http://localhost:${port}`;
   const authHeader = "Basic dGVzdC11c2VyOnRlc3QtcGFzc3dvcmQ="; // test-user:test-password
   const client: ReturnType<typeof hc<App>> = hc<App>(baseUrl);
 
   beforeAll(async () => {
-    const container = await createDIContainer();
+    const docClient = await createTestDynamoDBClient();
+    const { tableNames, deleteTables: deleteTables_ } = await setupTestDynamoDBTables(docClient);
+    const useCases = await createDependencies({ tableNames });
+    deleteTables = deleteTables_;
 
     try {
-      const basicAuthUseCase = await container.resolve(deps.BasicAuthUseCase);
-      await basicAuthUseCase.registerUserAuthInfo("test-user-id", "test-user", "test-password");
-      await basicAuthUseCase.registerUserAuthInfo("admin-user-id", "admin", "admin-password");
+      await useCases.basicAuthUseCase.registerUserAuthInfo(
+        "test-user-id",
+        "test-user",
+        "test-password",
+      );
+      await useCases.basicAuthUseCase.registerUserAuthInfo(
+        "admin-user-id",
+        "admin",
+        "admin-password",
+      );
     } catch (error) {
       if (error instanceof Error && error.message.includes("already exists")) {
         console.warn(`Failed to create test users: ${String(error)}`);
@@ -37,6 +48,10 @@ describe("API Integration Tests", () => {
         ...process.env,
         NODE_ENV: "development",
         PORT: port.toString(),
+        LOG_LEVEL: "debug",
+        DYNAMODB_TABLE_NAMES: JSON.stringify(tableNames),
+        AWS_ACCESS_KEY_ID: "test",
+        AWS_SECRET_ACCESS_KEY: "test",
       },
     });
     serverProcess.stdout?.on("data", async (data) => {
@@ -68,6 +83,9 @@ describe("API Integration Tests", () => {
       if (!serverProcess.killed) {
         serverProcess.kill("SIGKILL");
       }
+    }
+    if (deleteTables) {
+      await deleteTables();
     }
   });
 

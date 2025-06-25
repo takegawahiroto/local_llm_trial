@@ -1,5 +1,5 @@
 import type { TransactionAdapter, Tx } from "@repo/shared";
-import type { DrizzlePgTransaction } from "@repo/shared/transaction/drizzle-pg";
+import type { DrizzlePgTransaction } from "@repo/shared/infra/drizzle-pg";
 import type { InferSelectModel } from "drizzle-orm";
 import { and, eq } from "drizzle-orm";
 import {
@@ -18,7 +18,7 @@ type ChatSessionRow = InferSelectModel<typeof chatSessions>;
  * Drizzle implementation of ChatSessionRepository
  */
 export class DrizzleChatSessionRepository implements ChatSessionRepository {
-  constructor(private readonly transactionAdapter: TransactionAdapter<DrizzlePgTransaction>) {}
+  constructor(private readonly transactionAdapter: TransactionAdapter<DrizzlePgTransaction>) { }
 
   async save(tx: Tx, session: ChatSessionModel): Promise<void> {
     try {

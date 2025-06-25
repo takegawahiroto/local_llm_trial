@@ -1,5 +1,5 @@
 import type { TransactionAdapter, Tx } from "@repo/shared";
-import type { DrizzlePgTransaction } from "@repo/shared/transaction/drizzle-pg";
+import type { DrizzlePgTransaction } from "@repo/shared/infra/drizzle-pg";
 import type { InferSelectModel } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import {

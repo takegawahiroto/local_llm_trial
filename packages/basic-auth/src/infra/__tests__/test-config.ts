@@ -1,11 +1,7 @@
-import type {
-  CreateTableCommandInput,
-  DeleteRequest,
-  DynamoDBClient,
-} from "@aws-sdk/client-dynamodb";
+import type { CreateTableCommandInput, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import type { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { AsyncLocalStorageTransactionManager } from "@repo/shared";
-import { type DynamoDBTransaction, TransactionalDynamoDB } from "@repo/shared/transaction/dynamodb";
+import { type DynamoDBTransaction, TransactionalDynamoDB } from "@repo/shared/infra/dynamodb";
 
 export const createDynamoDBTxManager = async () => {
   const endpoint = process.env.AWS_ENDPOINT_URL || "http://localhost:4566";
@@ -96,7 +92,7 @@ export async function createTable(
       },
     ];
 
-    let globalSecondaryIndexes: CreateTableCommandInput["GlobalSecondaryIndexes"] = undefined;
+    let globalSecondaryIndexes: CreateTableCommandInput["GlobalSecondaryIndexes"];
 
     // GSIの設定がある場合
     if (gsiConfig) {
@@ -121,11 +117,11 @@ export async function createTable(
       const gsiKeySchema: NonNullable<
         CreateTableCommandInput["GlobalSecondaryIndexes"]
       >[0]["KeySchema"] = [
-        {
-          AttributeName: gsiConfig.pkName,
-          KeyType: "HASH",
-        },
-      ];
+          {
+            AttributeName: gsiConfig.pkName,
+            KeyType: "HASH",
+          },
+        ];
 
       if (gsiConfig.skName) {
         gsiKeySchema.push({
@@ -222,7 +218,7 @@ export async function clearTable(
 
     if (response.Items && response.Items.length > 0) {
       const deleteRequests = response.Items.map((item) => {
-        const key: Record<string, any> = {
+        const key: Record<string, unknown> = {
           [keySchema.hashKey]: item[keySchema.hashKey],
         };
         if (keySchema.sortKey) {

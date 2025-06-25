@@ -12,13 +12,9 @@
       "types": "./src/index.ts",
       "default": "./dist/index.js"
     },
-    "./transaction/drizzle-pg": {
-      "types": "./src/transaction/drizzle-pg.ts",
-      "default": "./dist/transaction/drizzle-pg.js"
-    },
-    "./transaction/dynamodb": {
-      "types": "./src/transaction/dynamodb.ts",
-      "default": "./dist/transaction/dynamodb.js"
+    "./infra/*": {
+      "types": "./src/infra/*.ts",
+      "default": "./dist/infra/*.js"
     }
   },
   "scripts": {

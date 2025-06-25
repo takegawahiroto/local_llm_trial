@@ -1,14 +1,26 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
 import { DocumentId, DocumentModel } from "../../../domain/document/index.js";
 import { UserId } from "../../../domain/user/index.js";
-import { DynamoDBTestSetup } from "./dynamodb-test-setup.js";
+import { createTestDynamoDBClient, setupTestDynamoDBTables } from "./dynamodb-test-setup.js";
+import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
+import { TransactionManager } from "@repo/shared";
 
 describe("DynamoDB.Document", () => {
-  let testEnv: Awaited<ReturnType<typeof DynamoDBTestSetup.forRepository>>;
+  let repositories: Awaited<ReturnType<typeof createRepositories>>;
+  let documentRepo: Awaited<ReturnType<typeof createRepositories>>["documentRepository"];
+  let txManager: TransactionManager;
 
   beforeEach(async () => {
-    testEnv = await DynamoDBTestSetup.forRepository();
-    await testEnv.clearTables();
+    const docClient = await createTestDynamoDBClient();
+    const { tableNames, deleteTables } = await setupTestDynamoDBTables(docClient);
+    onTestFinished(deleteTables);
+
+    const { transactionAdapter, transactionManager } =
+      await createDynamoDBTransactionManager(docClient);
+    txManager = transactionManager;
+
+    repositories = await createRepositories(transactionAdapter, tableNames);
+    documentRepo = repositories.documentRepository;
   });
 
   afterEach(() => {
@@ -26,13 +38,13 @@ describe("DynamoDB.Document", () => {
         mimeType: "application/pdf",
       });
 
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.document.save(tx, document);
+      await txManager.executeInTx(async (tx) => {
+        await documentRepo.save(tx, document);
       });
 
       // 保存されたドキュメントを取得して確認
-      const savedDocument = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.document.findById(tx, DocumentId.fromString("test-doc-1"));
+      const savedDocument = await txManager.executeInTx(async (tx) => {
+        return await documentRepo.findById(tx, DocumentId.fromString("test-doc-1"));
       });
 
       expect(savedDocument).toEqual(document);
@@ -49,21 +61,21 @@ describe("DynamoDB.Document", () => {
       });
 
       // ドキュメントを保存
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.document.save(tx, document);
+      await txManager.executeInTx(async (tx) => {
+        await documentRepo.save(tx, document);
       });
 
       // ドキュメントを取得
-      const retrievedDocument = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.document.findById(tx, DocumentId.fromString("test-doc-2"));
+      const retrievedDocument = await txManager.executeInTx(async (tx) => {
+        return await documentRepo.findById(tx, DocumentId.fromString("test-doc-2"));
       });
 
       expect(retrievedDocument).toEqual(document);
     });
 
     test("findById で存在しないドキュメントを取得するとnullが返される", async () => {
-      const result = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.document.findById(tx, DocumentId.fromString("non-existent-doc"));
+      const result = await txManager.executeInTx(async (tx) => {
+        return await documentRepo.findById(tx, DocumentId.fromString("non-existent-doc"));
       });
 
       expect(result).toBeNull();
@@ -101,15 +113,15 @@ describe("DynamoDB.Document", () => {
       });
 
       // 複数ドキュメントを保存
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.document.save(tx, doc1);
-        await testEnv.repositories.document.save(tx, doc2);
-        await testEnv.repositories.document.save(tx, doc3);
+      await txManager.executeInTx(async (tx) => {
+        await documentRepo.save(tx, doc1);
+        await documentRepo.save(tx, doc2);
+        await documentRepo.save(tx, doc3);
       });
 
       // owner1のドキュメント一覧を取得
-      const owner1Docs = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.document.findByOwnerId(tx, owner1);
+      const owner1Docs = await txManager.executeInTx(async (tx) => {
+        return await documentRepo.findByOwnerId(tx, owner1);
       });
 
       expect(owner1Docs).toHaveLength(2);
@@ -128,24 +140,24 @@ describe("DynamoDB.Document", () => {
       });
 
       // ドキュメントを保存
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.document.save(tx, document);
+      await txManager.executeInTx(async (tx) => {
+        await documentRepo.save(tx, document);
       });
 
       // 保存確認
-      const savedDocument = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.document.findById(tx, DocumentId.fromString("delete-test-doc"));
+      const savedDocument = await txManager.executeInTx(async (tx) => {
+        return await documentRepo.findById(tx, DocumentId.fromString("delete-test-doc"));
       });
       expect(savedDocument).not.toBeNull();
 
       // ドキュメントを削除
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.document.delete(tx, DocumentId.fromString("delete-test-doc"));
+      await txManager.executeInTx(async (tx) => {
+        await documentRepo.delete(tx, DocumentId.fromString("delete-test-doc"));
       });
 
       // 削除確認
-      const deletedDocument = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.document.findById(tx, DocumentId.fromString("delete-test-doc"));
+      const deletedDocument = await txManager.executeInTx(async (tx) => {
+        return await documentRepo.findById(tx, DocumentId.fromString("delete-test-doc"));
       });
       expect(deletedDocument).toBeNull();
     });
@@ -168,12 +180,12 @@ describe("DynamoDB.Document", () => {
         analysisResult,
       });
 
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.document.save(tx, document);
+      await txManager.executeInTx(async (tx) => {
+        await documentRepo.save(tx, document);
       });
 
-      const retrievedDocument = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.document.findById(tx, DocumentId.fromString("analyzed-doc"));
+      const retrievedDocument = await txManager.executeInTx(async (tx) => {
+        return await documentRepo.findById(tx, DocumentId.fromString("analyzed-doc"));
       });
 
       expect(retrievedDocument).toEqual(document);
@@ -200,18 +212,18 @@ describe("DynamoDB.Document", () => {
       });
 
       // 複数の操作を1つのトランザクションで実行
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.document.save(tx, doc1);
-        await testEnv.repositories.document.save(tx, doc2);
+      await txManager.executeInTx(async (tx) => {
+        await documentRepo.save(tx, doc1);
+        await documentRepo.save(tx, doc2);
       });
 
       // 両方のドキュメントが保存されていることを確認
-      const savedDoc1 = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.document.findById(tx, DocumentId.fromString("tx-doc-1"));
+      const savedDoc1 = await txManager.executeInTx(async (tx) => {
+        return await documentRepo.findById(tx, DocumentId.fromString("tx-doc-1"));
       });
 
-      const savedDoc2 = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.document.findById(tx, DocumentId.fromString("tx-doc-2"));
+      const savedDoc2 = await txManager.executeInTx(async (tx) => {
+        return await documentRepo.findById(tx, DocumentId.fromString("tx-doc-2"));
       });
 
       expect(savedDoc1).toEqual(doc1);

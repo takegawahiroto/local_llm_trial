@@ -1,58 +1,63 @@
-import { providers } from "@repo/core";
-import { DIContainer } from "@repo/shared";
-import { env, Env } from "./config.js";
+import {
+  createAIModulePorts,
+  createAllUseCases,
+  createDocumentAnalysisQueuePorts,
+  createDocumentMetadataExtractorPorts,
+  createDocumentStoragePorts,
+  createDynamoDBTransactionManager,
+  createRepositories,
+  createTextCorrectionPorts,
+} from "@repo/core";
+import { env } from "./config.js";
+import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import {
+  createCredentialChain,
+  fromIni,
+  fromInstanceMetadata,
+  fromEnv,
+} from "@aws-sdk/credential-providers";
 
-// visible for testing
-export const registerDb = async (
-  container: DIContainer,
-  database: (typeof env)["DATABASE"],
-  ddbTableNames: Env["DYNAMODB_TABLE_NAMES"],
-) => {
-  if (database.type === "postgres") {
-    // const { drizzle } = await import("drizzle-orm/node-postgres");
-    // const { Pool } = await import("pg");
-    // const pool = new Pool({
-    //   connectionString: database.connectionString,
-    // });
-    // const db = drizzle(pool);
-    // providers.transaction.drizzle(db);
-    throw new Error("Transaction management is not implemented for Postgres yet");
-  } else if (database.type === "pglite") {
-    // const { PGlite } = await import("@electric-sql/pglite");
-    // const { drizzle } = await import("drizzle-orm/pglite");
-    // const db = drizzle(new PGlite(env.DATABASE.dataPath));
-    // providers.transaction.drizzle(db);
-    // providers. // db
-    throw new Error("Transaction management is not implemented for Postgres yet");
-  } else if (database.type === "dynamodb") {
-    const { DynamoDBClient } = await import("@aws-sdk/client-dynamodb");
-    const { DynamoDBDocument } = await import("@aws-sdk/lib-dynamodb");
-    console.log("Using DynamoDB with table names:", database);
-    const client = new DynamoDBClient({
-      region: database.region,
-      endpoint: database.endpointUrl,
-    });
-    const db = DynamoDBDocument.from(client);
-    providers.transaction.dynamodb(db, container);
-    if (!ddbTableNames) {
-      throw new Error("DynamoDB table names must be provided in the environment variables");
-    }
-    providers.repositories.dynamodb(container, ddbTableNames);
-    return;
+export const createDependencies = async ({
+  tableNames,
+}: {
+  tableNames?: typeof env.DYNAMODB_TABLE_NAMES;
+}) => {
+  if (!tableNames) {
+    tableNames = env.DYNAMODB_TABLE_NAMES ?? {
+      user: "users",
+      document: "documents",
+      chatSession: "chat_sessions",
+      chatMessage: "chat_messages",
+      basicAuthInfo: "basic_auth_info",
+    };
   }
-  throw new Error("Unsupported database type for DynamoDB");
-};
+  if (env.DATABASE.type !== "dynamodb") {
+    throw new Error("DynamoDB client is required for DynamoDB database type");
+  }
 
-export const createDIContainer = async () => {
-  const container = new DIContainer();
-  await registerDb(container, env.DATABASE, env.DYNAMODB_TABLE_NAMES);
+  const docClient = DynamoDBDocumentClient.from(
+    new DynamoDBClient({
+      region: env.DATABASE.region,
+      endpoint: env.DATABASE.endpointUrl,
+      credentials: createCredentialChain(fromEnv(), fromInstanceMetadata(), fromIni()),
+    }),
+  );
 
-  providers.usecases(container, {
-    basicAuth: { enableCache: true },
-  });
+  // Create transaction manager and repositories
+  const { transactionManager, transactionAdapter } =
+    await createDynamoDBTransactionManager(docClient);
+  const repositories = await createRepositories(transactionAdapter, tableNames);
 
-  providers.ports.AIModulePort.api(container, { baseUrl: env.ALGO_API_BASE_URL });
-  providers.ports.TextCorrectionPort.azureOpenAI(container, {
+  // Create ports
+  const aiModulePorts = await createAIModulePorts();
+  const textCorrectionPorts = await createTextCorrectionPorts();
+  const documentAnalysisQueuePorts = await createDocumentAnalysisQueuePorts();
+  const documentStoragePorts = await createDocumentStoragePorts();
+  const documentMetadataExtractorPorts = await createDocumentMetadataExtractorPorts();
+
+  const aiModulePort = await aiModulePorts.api({ baseUrl: env.ALGO_API_BASE_URL });
+  const textCorrectionPort = await textCorrectionPorts.azureOpenAI({
     azureOpenAIApiKey: env.AZURE_OPENAI_API_KEY,
     azureOpenAIEndpoint: env.AZURE_OPENAI_ENDPOINT,
     azureOpenAIModel: env.AZURE_OPENAI_MAIN_MODEL,
@@ -63,15 +68,27 @@ export const createDIContainer = async () => {
 
     s3EndpointUrl: env.S3_ENDPOINT_URL,
   });
-
-  providers.ports.DocumentAnalysisQueue.mock(container);
-
-  providers.ports.DocumentStorage.s3(container, {
+  const documentAnalysisQueue = await documentAnalysisQueuePorts.mock();
+  const documentStorage = await documentStoragePorts.s3({
     bucketName: env.DOCUMENT_STORAGE_S3_URI.bucketName,
     prefix: env.DOCUMENT_STORAGE_S3_URI.prefix,
     endpointUrl: env.S3_ENDPOINT_URL,
   });
-  providers.ports.DocumentMetadataExtractor.pdfjs(container);
+  const documentMetadataExtractor = await documentMetadataExtractorPorts.pdfjs();
 
-  return container;
+  // Create all use cases
+  const useCases = await createAllUseCases({
+    transactionManager,
+    repositories,
+    ports: {
+      aiModulePort,
+      documentAnalysisQueue,
+      documentMetadataExtractor,
+      documentStorage,
+      textCorrectionPort,
+    },
+    basicAuthConfig: { enableCache: true },
+  });
+
+  return useCases;
 };

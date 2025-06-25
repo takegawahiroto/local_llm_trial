@@ -1,15 +1,27 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
 import { ChatSessionId, ChatSessionModel } from "../../../domain/chat/index.js";
 import { DocumentId } from "../../../domain/document/index.js";
 import { UserId } from "../../../domain/user/index.js";
-import { DynamoDBTestSetup } from "./dynamodb-test-setup.js";
+import { createTestDynamoDBClient, setupTestDynamoDBTables } from "./dynamodb-test-setup.js";
+import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
+import { TransactionManager } from "@repo/shared";
 
 describe("DynamoDB.ChatSession", () => {
-  let testEnv: Awaited<ReturnType<typeof DynamoDBTestSetup.forRepository>>;
+  let repositories: Awaited<ReturnType<typeof createRepositories>>;
+  let chatSessionRepo: Awaited<ReturnType<typeof createRepositories>>["chatSessionRepository"];
+  let txManager: TransactionManager;
 
   beforeEach(async () => {
-    testEnv = await DynamoDBTestSetup.forRepository();
-    await testEnv.clearTables();
+    const docClient = await createTestDynamoDBClient();
+    const { tableNames, deleteTables } = await setupTestDynamoDBTables(docClient);
+    onTestFinished(deleteTables);
+
+    const { transactionAdapter, transactionManager } =
+      await createDynamoDBTransactionManager(docClient);
+    txManager = transactionManager;
+
+    repositories = await createRepositories(transactionAdapter, tableNames);
+    chatSessionRepo = repositories.chatSessionRepository;
   });
 
   afterEach(() => {
@@ -28,13 +40,13 @@ describe("DynamoDB.ChatSession", () => {
         createdAt: now,
       });
 
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.chatSession.save(tx, session);
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.save(tx, session);
       });
 
       // 保存されたセッションを取得して確認
-      const savedSession = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.chatSession.findById(tx, ChatSessionId.fromString("test-session-1"));
+      const savedSession = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findById(tx, ChatSessionId.fromString("test-session-1"));
       });
 
       expect(savedSession).toEqual(session);
@@ -52,24 +64,21 @@ describe("DynamoDB.ChatSession", () => {
       });
 
       // セッションを保存
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.chatSession.save(tx, session);
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.save(tx, session);
       });
 
       // セッションを取得
-      const retrievedSession = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.chatSession.findById(tx, ChatSessionId.fromString("test-session-2"));
+      const retrievedSession = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findById(tx, ChatSessionId.fromString("test-session-2"));
       });
 
       expect(retrievedSession).toEqual(session);
     });
 
     test("findById で存在しないセッションを取得するとnullが返される", async () => {
-      const result = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.chatSession.findById(
-          tx,
-          ChatSessionId.fromString("non-existent-session"),
-        );
+      const result = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findById(tx, ChatSessionId.fromString("non-existent-session"));
       });
 
       expect(result).toBeNull();
@@ -109,15 +118,15 @@ describe("DynamoDB.ChatSession", () => {
       });
 
       // 複数セッションを保存
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.chatSession.save(tx, session1);
-        await testEnv.repositories.chatSession.save(tx, session2);
-        await testEnv.repositories.chatSession.save(tx, session3);
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.save(tx, session1);
+        await chatSessionRepo.save(tx, session2);
+        await chatSessionRepo.save(tx, session3);
       });
 
       // user1とdoc1のセッション一覧を取得
-      const userDocSessions = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.chatSession.findByUserIdAndDocumentId(tx, user1, doc1);
+      const userDocSessions = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findByUserIdAndDocumentId(tx, user1, doc1);
       });
 
       expect(userDocSessions).toHaveLength(2);
@@ -158,15 +167,15 @@ describe("DynamoDB.ChatSession", () => {
       });
 
       // 複数セッションを保存
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.chatSession.save(tx, session1);
-        await testEnv.repositories.chatSession.save(tx, session2);
-        await testEnv.repositories.chatSession.save(tx, session3);
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.save(tx, session1);
+        await chatSessionRepo.save(tx, session2);
+        await chatSessionRepo.save(tx, session3);
       });
 
       // user1のセッション概要一覧を取得
-      const user1Summaries = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.chatSession.findSummariesByUserId(tx, user1);
+      const user1Summaries = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findSummariesByUserId(tx, user1);
       });
 
       expect(user1Summaries).toHaveLength(2);
@@ -186,24 +195,24 @@ describe("DynamoDB.ChatSession", () => {
       });
 
       // セッションを保存
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.chatSession.save(tx, session);
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.save(tx, session);
       });
 
       // 保存確認
-      const savedSession = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.chatSession.findById(tx, ChatSessionId.fromString("delete-session"));
+      const savedSession = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findById(tx, ChatSessionId.fromString("delete-session"));
       });
       expect(savedSession).not.toBeNull();
 
       // セッションを削除
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.chatSession.delete(tx, ChatSessionId.fromString("delete-session"));
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.delete(tx, ChatSessionId.fromString("delete-session"));
       });
 
       // 削除確認
-      const deletedSession = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.chatSession.findById(tx, ChatSessionId.fromString("delete-session"));
+      const deletedSession = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findById(tx, ChatSessionId.fromString("delete-session"));
       });
       expect(deletedSession).toBeNull();
     });
@@ -232,18 +241,18 @@ describe("DynamoDB.ChatSession", () => {
       });
 
       // 両方のセッションを保存
-      await testEnv.txManager.executeInTx(async (tx) => {
-        await testEnv.repositories.chatSession.save(tx, activeSession);
-        await testEnv.repositories.chatSession.save(tx, deletedSession);
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.save(tx, activeSession);
+        await chatSessionRepo.save(tx, deletedSession);
       });
 
       // ユーザーとドキュメントのセッション検索（削除されたものは含まれない）
-      const userDocSessions = await testEnv.txManager.executeInTx(async (tx) => {
-        return await testEnv.repositories.chatSession.findByUserIdAndDocumentId(tx, user1, doc1);
+      const userDocSessions = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findByUserIdAndDocumentId(tx, user1, doc1);
       });
 
       expect(userDocSessions).toHaveLength(1);
       expect(userDocSessions[0].id as string).toBe("active-session");
     });
   });
-});
+  });

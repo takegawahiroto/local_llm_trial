@@ -1,9 +1,9 @@
 import type { AsyncLocalStorageTransactionManager } from "@repo/shared";
 import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { UserAuthInfo } from "../../domain/model.js";
-import { clearTable, createDynamoDBTxManager, getTestTableName } from "./test-config.js";
+import type { UserAuthInfo } from "../../domain/model.js";
 import { DynamoDBBasicAuthInfoRepository } from "../db-dynamodb.js";
+import { clearTable, createDynamoDBTxManager, getTestTableName } from "./test-config.js";
 
 describe("DynamoDB.Infra (LocalStack Non-Transactional)", () => {
   let repository: DynamoDBBasicAuthInfoRepository;

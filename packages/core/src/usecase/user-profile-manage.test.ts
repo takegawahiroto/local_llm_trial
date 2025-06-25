@@ -1,23 +1,19 @@
-import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { deps, providers } from "../deps.js";
+import { createUserProfileUseCase } from "../deps.js";
 import { setupDb } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("User.UseCase", () => {
   let userUseCase: UserProfileUseCase;
-  let container: DIContainer;
 
   beforeEach(async () => {
-    container = new DIContainer();
-    await setupDb(container);
+    const { transactionManager, repositories } = await setupDb();
 
-    providers.usecases(container, {
-      basicAuth: { enableCache: true },
+    userUseCase = createUserProfileUseCase({
+      transactionManager,
+      userRepository: repositories.userRepository,
     });
-
-    userUseCase = await container.resolve(deps.UserProfileUseCase);
   });
 
   describe("UserUseCaseImpl", () => {

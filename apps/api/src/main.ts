@@ -4,14 +4,14 @@ import { serve } from "@hono/node-server";
 import { createLogger } from "@repo/shared";
 import { createApp } from "./app.js";
 import { env } from "./config.js";
-import { createDIContainer } from "./di.js";
+import { createDependencies } from "./di.js";
 
 const logger = createLogger("main");
 
 const main = async () => {
-  const container = await createDIContainer();
+  const useCases = await createDependencies({});
 
-  const app = await createApp(container, {
+  const app = await createApp(useCases, {
     apiKey: env.AZURE_SPEECH_API_KEY,
     region: env.AZURE_SPEECH_REGION,
   });

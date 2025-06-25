@@ -15,7 +15,7 @@
  */
 export type LogOptions = {
   context?: Record<string, unknown>;
-  error?: Error;
+  error?: unknown;
 };
 
 /**
@@ -25,7 +25,7 @@ export type LogObject = {
   name: string;
   message: string;
   context?: Record<string, unknown>;
-  error?: Error;
+  error?: unknown;
 };
 
 export interface Logger {

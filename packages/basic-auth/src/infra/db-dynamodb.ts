@@ -1,8 +1,23 @@
-import { PutCommand, QueryCommand as DocQueryCommand } from "@aws-sdk/lib-dynamodb";
-import type { TransactionAdapter, TransactionHandle } from "@repo/shared";
-import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
-import type { BasicAuthInfoRepository } from "../domain/repository.js";
+import { QueryCommand as DocQueryCommand } from "@aws-sdk/lib-dynamodb";
+import { createLogger, type TransactionAdapter, type TransactionHandle } from "@repo/shared";
+import { defineDynamoDBTableWithSK, type DynamoDBTransaction } from "@repo/shared/infra/dynamodb";
 import { UserAuthInfo } from "../domain/model.js";
+import type { BasicAuthInfoRepository } from "../domain/repository.js";
+
+const logger = createLogger("DynamoDBBasicAuthInfoRepository");
+
+export const basicAuthInfoTable = defineDynamoDBTableWithSK({
+  KeySchema: [
+    { AttributeName: "PK", KeyType: "HASH" }, // Primary Key
+    { AttributeName: "SK", KeyType: "RANGE" }, // Sort Key
+  ],
+  AttributeDefinitions: [
+    { AttributeName: "PK", AttributeType: "S" }, // String type for username
+    { AttributeName: "SK", AttributeType: "S" }, // String type for fixed value "USER"
+  ],
+  LocalSecondaryIndexes: [],
+  GlobalSecondaryIndexes: [],
+});
 
 /**
  * DynamoDB Basic Auth Repository (Non-transactional)
@@ -26,7 +41,7 @@ export class DynamoDBBasicAuthInfoRepository implements BasicAuthInfoRepository 
     try {
       const command = new DocQueryCommand({
         TableName: this.tableName,
-        KeyConditionExpression: "PK = :username AND SK = :sk",
+        KeyConditionExpression: `${basicAuthInfoTable.PK.name} = :username AND ${basicAuthInfoTable.SK.name} = :sk`,
         ExpressionAttributeValues: {
           ":username": username,
           ":sk": "USER",
@@ -38,8 +53,10 @@ export class DynamoDBBasicAuthInfoRepository implements BasicAuthInfoRepository 
       const result = await transaction.client.send(command);
 
       if (!result.Items || result.Items.length === 0) {
+        logger.debug(`No user auth info found for username: ${username}`);
         return null;
       }
+      logger.debug(`Found user auth info for username: ${username}`);
 
       const item = result.Items[0];
       return UserAuthInfo.fromObject({
@@ -49,6 +66,9 @@ export class DynamoDBBasicAuthInfoRepository implements BasicAuthInfoRepository 
         salt: item.salt,
       });
     } catch (error) {
+      logger.error(`Failed to get user auth info by username: ${username}`, {
+        error: error instanceof Error ? error : new Error(String(error)),
+      });
       throw new Error(`Failed to get user auth info by username: ${error}`);
     }
   }

@@ -32,6 +32,11 @@
         "lint"
       ]
     },
+    "check-fix": {
+      "dependsOn": [
+        "//#biome-check:fix"
+      ]
+    },
     "lint": {
       "with": [
         "//#biome-check"

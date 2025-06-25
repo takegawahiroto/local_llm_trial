@@ -1,23 +1,27 @@
 import { createWriteStream, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname } from "node:path";
-import type { DIContainer } from "@repo/shared";
 import PDFDocument from "pdfkit";
 import { onTestFinished } from "vitest";
-import { providers } from "../deps.js";
-import { DynamoDBTestSetup } from "../infra/db-dynamodb/__tests__/dynamodb-test-setup.js";
+import { createDynamoDBTransactionManager, createRepositories } from "../deps.js";
+import { createTestDynamoDBClient, setupTestDynamoDBTables } from "../test-utils.js";
 
 /**
- * テスト用のPgLiteデータベースを初期化し、テーブルを作成
+ * テスト用のDynamoDBデータベースを初期化し、テーブルを作成
  */
-export const setupDb = async (container: DIContainer) => {
-  const env = await DynamoDBTestSetup.forRepository();
+export const setupDb = async () => {
+  const docClient = await createTestDynamoDBClient();
+  const { tableNames, deleteTables } = await setupTestDynamoDBTables(docClient);
+  onTestFinished(deleteTables);
 
-  // DIコンテナにプロバイダーを設定
-  await providers.transaction.dynamodb(env.docClient, container);
-  providers.repositories.dynamodb(container, env.tableNames);
+  // トランザクションマネージャーを作成
+  const { transactionManager, transactionAdapter } =
+    await createDynamoDBTransactionManager(docClient);
 
-  return env;
+  // リポジトリを作成
+  const repositories = await createRepositories(transactionAdapter, tableNames);
+
+  return { transactionManager, repositories };
 };
 
 /**

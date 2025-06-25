@@ -1,6 +1,13 @@
-import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
-import { deps, providers } from "../deps.js";
+import {
+  createChatSessionUseCase,
+  createChatWithAIUseCase,
+  createDocumentAnalysisQueuePorts,
+  createDocumentMetadataExtractorPorts,
+  createDocumentStoragePorts,
+  createDocumentUploadUseCase,
+  createUserProfileUseCase,
+} from "../deps.js";
 import {
   ChatSessionNotFoundError,
   ChatSessionPermissionDeniedError,
@@ -20,7 +27,6 @@ describe("Chat", () => {
   let documentUploadUseCase: DocumentUploadUseCase;
   let chatSessionUseCase: ChatSessionUseCase;
   let aiChatUseCase: ChatWithAIUseCase;
-  let container: DIContainer;
   let testFilePath: string;
   let mockAIChatPort: MockAIChatModule;
   let mockTextCorrectionPort: MockTextCorrectionPort;
@@ -76,26 +82,50 @@ describe("Chat", () => {
   beforeEach(async () => {
     mockAIChatPort = new MockAIChatModule();
     mockTextCorrectionPort = new MockTextCorrectionPort();
-    container = new DIContainer();
-    const tempDir = createTempDir();
-    await setupDb(container);
 
-    providers.usecases(container, {
-      basicAuth: { enableCache: true },
+    const tempDir = createTempDir();
+    const { transactionManager, repositories } = await setupDb();
+
+    // Create ports
+    const documentStoragePorts = await createDocumentStoragePorts();
+    const documentMetadataExtractorPorts = await createDocumentMetadataExtractorPorts();
+    const documentAnalysisQueuePorts = await createDocumentAnalysisQueuePorts();
+
+    const documentStorage = await documentStoragePorts.local(tempDir);
+    const documentMetadataExtractor = await documentMetadataExtractorPorts.pdfjs();
+    const documentAnalysisQueue = await documentAnalysisQueuePorts.mock();
+
+    // Create use cases
+    userUseCase = createUserProfileUseCase({
+      transactionManager,
+      userRepository: repositories.userRepository,
     });
 
-    providers.ports.DocumentStorage.local(container, tempDir);
-    providers.ports.DocumentMetadataExtractor.pdfjs(container);
-    providers.ports.DocumentAnalysisQueue.mock(container);
+    documentUploadUseCase = createDocumentUploadUseCase({
+      transactionManager,
+      documentRepository: repositories.documentRepository,
+      documentStorage,
+      metadataExtractor: documentMetadataExtractor,
+      analysisQueue: documentAnalysisQueue,
+    });
 
-    // モックインスタンスをDIコンテナに登録
-    container.registerValue(deps.AIModulePort, mockAIChatPort);
-    container.registerValue(deps.TextCorrectionPort, mockTextCorrectionPort);
+    chatSessionUseCase = createChatSessionUseCase({
+      transactionManager,
+      chatSessionRepository: repositories.chatSessionRepository,
+      chatMessageRepository: repositories.chatMessageRepository,
+      documentRepository: repositories.documentRepository,
+      userRepository: repositories.userRepository,
+    });
 
-    userUseCase = await container.resolve(deps.UserProfileUseCase);
-    documentUploadUseCase = await container.resolve(deps.DocumentUploadUseCase);
-    chatSessionUseCase = await container.resolve(deps.ChatSessionUseCase);
-    aiChatUseCase = await container.resolve(deps.ChatWithAIUseCase);
+    aiChatUseCase = createChatWithAIUseCase({
+      transactionManager,
+      chatSessionRepository: repositories.chatSessionRepository,
+      chatMessageRepository: repositories.chatMessageRepository,
+      documentRepository: repositories.documentRepository,
+      userRepository: repositories.userRepository,
+      aiModulePort: mockAIChatPort,
+      textCorrectionPort: mockTextCorrectionPort,
+    });
 
     testFilePath = await createTestFile("sample.pdf");
   });

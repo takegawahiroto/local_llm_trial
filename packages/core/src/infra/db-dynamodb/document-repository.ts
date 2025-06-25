@@ -1,6 +1,6 @@
-import { QueryCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import type { TransactionAdapter, Tx } from "@repo/shared";
-import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
+import type { DynamoDBTransaction } from "@repo/shared/infra/dynamodb";
 import {
   type DocumentAnalysisResult,
   type DocumentId,
@@ -88,7 +88,7 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
       const result = await transaction.client.send(command);
 
       return result.Item || null;
-    } catch (error) {
+    } catch (_error) {
       return null;
     }
   }

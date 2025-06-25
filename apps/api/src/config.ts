@@ -77,7 +77,7 @@ const dynamodbTableNameSchema = z
   })
   .optional();
 
-const dynamodbTableNames = (name: string) =>
+const dynamodbTableNames = () =>
   z
     .string()
     .optional()
@@ -103,7 +103,7 @@ export const envSchema = z
     DOCUMENT_STORAGE_S3_URI: s3Uri("DOCUMENT_STORAGE_S3_URI"),
 
     DATABASE: databaseUrl("DATABASE_URL"),
-    DYNAMODB_TABLE_NAMES: dynamodbTableNames("DYNAMODB_TABLE_NAMES"),
+    DYNAMODB_TABLE_NAMES: dynamodbTableNames(),
 
     ALGO_API_BASE_URL: z.string().url(),
 
@@ -123,3 +123,5 @@ export const envSchema = z
 
 export type Env = z.infer<typeof envSchema>;
 export const env = envSchema.parse(process.env);
+
+console.log("Environment variables loaded:", { ...env });

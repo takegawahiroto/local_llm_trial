@@ -1,13 +1,19 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import { zValidator } from "@hono/zod-validator";
+import type { BasicAuthUseCase } from "@repo/basic-auth";
 import {
   type BasicAuthVariables,
   basicAuthMiddleware,
   basicAuthUserIdKey,
 } from "@repo/basic-auth/hono";
-import { deps, documentMaxSize } from "@repo/core";
-import { createLogger, type DIContainer } from "@repo/shared";
+import {
+  type ChatWithAIUseCase,
+  type DocumentManagementUseCase,
+  type DocumentUploadUseCase,
+  documentMaxSize,
+} from "@repo/core";
+import { createLogger } from "@repo/shared";
 
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -24,15 +30,23 @@ export type AzureSpeachConfig = {
 
 export type App = Awaited<ReturnType<typeof createApp>>;
 
-export const createApp = async (container: DIContainer, speechConfig: AzureSpeachConfig) => {
+export const createApp = async (
+  useCases: {
+    chatWithAIUseCase: ChatWithAIUseCase;
+    documentManagementUseCase: DocumentManagementUseCase;
+    documentUploadUseCase: DocumentUploadUseCase;
+    basicAuthUseCase: BasicAuthUseCase;
+  },
+  speechConfig: AzureSpeachConfig,
+) => {
   const app = new Hono<{ Variables: BasicAuthVariables }>();
 
   const azureSpeachCondig = speechConfig;
 
-  const aiChatUseCase = await container.resolve(deps.ChatWithAIUseCase);
-  const documentManagementUseCase = await container.resolve(deps.DocumentManagementUseCase);
-  const documentUploadUseCase = await container.resolve(deps.DocumentUploadUseCase);
-  const basicAuthUseCase = await container.resolve(deps.BasicAuthUseCase);
+  const aiChatUseCase = useCases.chatWithAIUseCase;
+  const documentManagementUseCase = useCases.documentManagementUseCase;
+  const documentUploadUseCase = useCases.documentUploadUseCase;
+  const basicAuthUseCase = useCases.basicAuthUseCase;
 
   return (
     app

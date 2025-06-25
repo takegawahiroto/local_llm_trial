@@ -1,6 +1,12 @@
-import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
-import { deps, providers } from "../deps.js";
+import {
+  createChatSessionUseCase,
+  createDocumentAnalysisQueuePorts,
+  createDocumentMetadataExtractorPorts,
+  createDocumentStoragePorts,
+  createDocumentUploadUseCase,
+  createUserProfileUseCase,
+} from "../deps.js";
 import {
   ChatSessionNotFoundError,
   ChatSessionPermissionDeniedError,
@@ -16,25 +22,42 @@ describe("Chat.SessionUseCase", () => {
   let userUseCase: UserProfileUseCase;
   let documentUploadUseCase: DocumentUploadUseCase;
   let chatSessionUseCase: ChatSessionUseCase;
-  let container: DIContainer;
   let testFilePath: string;
 
   beforeEach(async () => {
-    container = new DIContainer();
     const tempDir = createTempDir();
-    await setupDb(container);
+    const { transactionManager, repositories } = await setupDb();
 
-    providers.usecases(container, {
-      basicAuth: { enableCache: true },
+    // Create ports
+    const documentStoragePorts = await createDocumentStoragePorts();
+    const documentMetadataExtractorPorts = await createDocumentMetadataExtractorPorts();
+    const documentAnalysisQueuePorts = await createDocumentAnalysisQueuePorts();
+
+    const documentStorage = await documentStoragePorts.local(tempDir);
+    const documentMetadataExtractor = await documentMetadataExtractorPorts.pdfjs();
+    const documentAnalysisQueue = await documentAnalysisQueuePorts.mock();
+
+    // Create use cases
+    userUseCase = createUserProfileUseCase({
+      transactionManager,
+      userRepository: repositories.userRepository,
     });
 
-    providers.ports.DocumentStorage.local(container, tempDir);
-    providers.ports.DocumentMetadataExtractor.pdfjs(container);
-    providers.ports.DocumentAnalysisQueue.mock(container);
+    documentUploadUseCase = createDocumentUploadUseCase({
+      transactionManager,
+      documentRepository: repositories.documentRepository,
+      documentStorage,
+      metadataExtractor: documentMetadataExtractor,
+      analysisQueue: documentAnalysisQueue,
+    });
 
-    userUseCase = await container.resolve(deps.UserProfileUseCase);
-    documentUploadUseCase = await container.resolve(deps.DocumentUploadUseCase);
-    chatSessionUseCase = await container.resolve(deps.ChatSessionUseCase);
+    chatSessionUseCase = createChatSessionUseCase({
+      transactionManager,
+      chatSessionRepository: repositories.chatSessionRepository,
+      chatMessageRepository: repositories.chatMessageRepository,
+      documentRepository: repositories.documentRepository,
+      userRepository: repositories.userRepository,
+    });
 
     testFilePath = await createTestFile("sample.pdf");
   });

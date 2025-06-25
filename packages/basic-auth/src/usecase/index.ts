@@ -1,7 +1,9 @@
-import type { TransactionManager } from "@repo/shared";
+import { createLogger, type TransactionManager } from "@repo/shared";
 import { LRUCache } from "lru-cache";
 import { type PasswordPolicy, UserAuthInfo } from "../domain/model.js";
 import type { BasicAuthInfoRepository } from "../domain/repository.js";
+
+const logger = createLogger("BasicAuthUseCase");
 
 export type AuthResult =
   | {
@@ -128,7 +130,7 @@ export class BasicAuthUseCase {
         username: authInfo.username,
       };
     } catch (error) {
-      console.error("Authentication error:", error);
+      logger.error(`Error during user authentication for username ${username}:`, { error });
       return {
         isAuthenticated: false,
       };

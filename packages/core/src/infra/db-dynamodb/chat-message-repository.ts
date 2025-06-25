@@ -1,6 +1,6 @@
 import { QueryCommand } from "@aws-sdk/lib-dynamodb";
 import type { TransactionAdapter, Tx } from "@repo/shared";
-import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
+import type { DynamoDBTransaction } from "@repo/shared/infra/dynamodb";
 import {
   ChatMessageModel,
   type ChatMessageRepository,

@@ -9,9 +9,7 @@
     "build": "pnpm build:clean && tsc",
     "check-types": "tsc --noEmit --skipLibCheck"
   },
-  "imports": {
-    "#*": "./src/*"
-  },
+  "imports": {},
   "exports": {
     ".": {
       "types": "./src/index.ts",

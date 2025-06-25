@@ -1,6 +1,12 @@
-import { DIContainer } from "@repo/shared";
 import { beforeEach, describe, expect, test } from "vitest";
-import { deps, providers } from "../deps.js";
+import {
+  createDocumentAnalysisQueuePorts,
+  createDocumentManagementUseCase,
+  createDocumentMetadataExtractorPorts,
+  createDocumentStoragePorts,
+  createDocumentUploadUseCase,
+  createUserProfileUseCase,
+} from "../deps.js";
 import { DocumentAccessDeniedError } from "../domain/document/index.js";
 import type { DocumentManagementUseCase } from "./document-manage.js";
 import type { DocumentUploadUseCase } from "./document-upload.js";
@@ -11,25 +17,39 @@ describe("Document.ManagementUseCase", () => {
   let userUseCase: UserProfileUseCase;
   let documentUploadUseCase: DocumentUploadUseCase;
   let documentManagementUseCase: DocumentManagementUseCase;
-  let container: DIContainer;
   let testFilePath: string;
 
   beforeEach(async () => {
-    container = new DIContainer();
     const tempDir = createTempDir();
-    await setupDb(container);
+    const { transactionManager, repositories } = await setupDb();
 
-    providers.usecases(container, {
-      basicAuth: { enableCache: true },
+    // Create ports
+    const documentStoragePorts = await createDocumentStoragePorts();
+    const documentMetadataExtractorPorts = await createDocumentMetadataExtractorPorts();
+    const documentAnalysisQueuePorts = await createDocumentAnalysisQueuePorts();
+
+    const documentStorage = await documentStoragePorts.local(tempDir);
+    const documentMetadataExtractor = await documentMetadataExtractorPorts.pdfjs();
+    const documentAnalysisQueue = await documentAnalysisQueuePorts.mock();
+
+    // Create use cases
+    userUseCase = createUserProfileUseCase({
+      transactionManager,
+      userRepository: repositories.userRepository,
     });
 
-    providers.ports.DocumentStorage.local(container, tempDir);
-    providers.ports.DocumentMetadataExtractor.pdfjs(container);
-    providers.ports.DocumentAnalysisQueue.mock(container);
+    documentUploadUseCase = createDocumentUploadUseCase({
+      transactionManager,
+      documentRepository: repositories.documentRepository,
+      documentStorage,
+      metadataExtractor: documentMetadataExtractor,
+      analysisQueue: documentAnalysisQueue,
+    });
 
-    userUseCase = await container.resolve(deps.UserProfileUseCase);
-    documentUploadUseCase = await container.resolve(deps.DocumentUploadUseCase);
-    documentManagementUseCase = await container.resolve(deps.DocumentManagementUseCase);
+    documentManagementUseCase = createDocumentManagementUseCase({
+      transactionManager,
+      documentRepository: repositories.documentRepository,
+    });
 
     testFilePath = await createTestFile("sample.pdf");
   });
