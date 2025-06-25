@@ -40,6 +40,7 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
                 outputPath: `/mock/analysis/${documentId}`,
                 summary: "Mock analysis completed successfully",
                 title: "Mock Document Analysis",
+                imageBasePath: `mock/images/${documentId}/`,
               });
             }, this.processingDelay);
           }

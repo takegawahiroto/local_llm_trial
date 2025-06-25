@@ -101,6 +101,7 @@ describe("Document.UploadUseCase", () => {
         outputPath: "/storage/analysis/doc123/",
         summary: "Test document analysis summary",
         title: "Analyzed Test Document",
+        imageBasePath: "test/images/doc123/",
       };
       await documentUploadUseCase.updateAnalysisResult(completedUpdate);
 

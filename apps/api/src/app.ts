@@ -208,9 +208,58 @@ export const createApp = async (
         }
         return c.json({ ...document.analysisResult });
       })
-      .get("/api/documents/:document_id/images/*", async (_c) => {
-        // TODO: Implement image retrieval logic
-        throw new Error("Not implemented");
+      .get("/api/documents/:document_id/images/*", async (c) => {
+        const documentId = c.req.param("document_id");
+        const imagePath = c.req.param("*");
+        const userId = c.get(basicAuthUserIdKey);
+
+        if (!imagePath) {
+          return c.json({ error: "Image path is required" }, 400);
+        }
+
+        try {
+          const clientETag = c.req.header("If-None-Match");
+          const imageResult = await documentManagementUseCase.getDocumentImage(
+            documentId,
+            imagePath,
+            userId,
+            clientETag,
+          );
+
+          if (imageResult === null) {
+            return c.body(null, { status: 304 });
+          }
+
+          const headers: Record<string, string> = {
+            "Content-Type": imageResult.mimeType,
+            "Cache-Control": "public, max-age=31536000",
+            "Content-Disposition": `inline; filename="${imageResult.fileName}"`,
+          };
+
+          if (imageResult.fileSize) {
+            headers["Content-Length"] = imageResult.fileSize.toString();
+          }
+
+          if (imageResult.etag) {
+            headers.ETag = `"${imageResult.etag}"`;
+          }
+
+          if (imageResult.lastModified) {
+            headers["Last-Modified"] = imageResult.lastModified.toUTCString();
+          }
+
+          return c.body(imageResult.stream, { headers });
+        } catch (error: unknown) {
+          const errorMessage = error instanceof Error ? error.message : String(error);
+          if (errorMessage.includes("Document not found")) {
+            return c.json({ error: "Document not found" }, 404);
+          }
+          if (errorMessage.includes("Image not found")) {
+            return c.json({ error: "Image not found" }, 404);
+          }
+          logger.error("Error serving image:", { context: { documentId, imagePath }, error });
+          return c.json({ error: "Internal server error" }, 500);
+        }
       })
       .post("/api/documents/upload", bodyLimit({ maxSize: documentMaxSize }), async (c) => {
         const formData = await c.req.formData();

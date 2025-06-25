@@ -59,6 +59,8 @@ class ChatDocumentRequest(BaseModel):
     user_name: str
     user_department: str
     document_output_path: str
+    image_base_path: str | None = None
+    image_api_base_url: str | None = None
 
 
 class ChatDocumentResponse(BaseModel):
@@ -114,12 +116,26 @@ async def get_document_for_chat(
         if page in page_numbers:
             page_content = result.get_page_content(page_number=page)
             page_image_full = result.get_page_image_path(page_number=page)
-            marker = "parse_document/images/"
-            relative_image_path = page_image_full.split(marker, 1)[1]
+            
+            # 動的な画像パス変換
+            if req.image_base_path and req.image_api_base_url:
+                if req.image_base_path in page_image_full:
+                    relative_image_path = page_image_full.replace(req.image_base_path, "", 1)
+                    image_src = req.image_api_base_url + relative_image_path
+                else:
+                    image_src = page_image_full
+            else:
+                # 従来の方式
+                marker = "parse_document/images/"
+                if marker in page_image_full:
+                    relative_image_path = page_image_full.split(marker, 1)[1]
+                    image_src = relative_image_path
+                else:
+                    image_src = page_image_full
 
             page_markdown = (
                 f"## p.{page}\n"
-                f'<img src="{relative_image_path}" alt="図" width="600px">\n\n'
+                f'<img src="{image_src}" alt="図" width="600px">\n\n'
                 f"{page_content}\n\n"
                 "---\n"
             )

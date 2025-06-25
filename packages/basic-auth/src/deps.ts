@@ -49,19 +49,19 @@ export async function createBasicAuthUseCase(deps: {
 export async function createBasicAuthDependencies(config: {
   transactionManager: TransactionManager;
   repository:
-  | {
-    type: "fixed";
-    creds: UserAuthInfo[];
-  }
-  | {
-    type: "drizzlePg";
-    adapter: TransactionAdapter<import("@repo/shared/infra/drizzle-pg").DrizzlePgTransaction>;
-  }
-  | {
-    type: "dynamoDB";
-    adapter: TransactionAdapter<import("@repo/shared/infra/dynamodb").DynamoDBTransaction>;
-    tableName?: string;
-  };
+    | {
+        type: "fixed";
+        creds: UserAuthInfo[];
+      }
+    | {
+        type: "drizzlePg";
+        adapter: TransactionAdapter<import("@repo/shared/infra/drizzle-pg").DrizzlePgTransaction>;
+      }
+    | {
+        type: "dynamoDB";
+        adapter: TransactionAdapter<import("@repo/shared/infra/dynamodb").DynamoDBTransaction>;
+        tableName?: string;
+      };
   basicAuthConfig?: ConstructorParameters<typeof BasicAuthUseCase>[0]["config"];
   passwordPolicy?: PasswordPolicy;
   passwordHasher?: PasswordHasher;

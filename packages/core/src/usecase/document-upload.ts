@@ -32,6 +32,7 @@ export type AnalysisResultUpdate =
       outputPath: string;
       summary: string;
       title: string;
+      imageBasePath: string;
     }
   | { documentId: string; status: "FAILED"; errorMessage: string; retryCount?: number };
 
@@ -122,6 +123,7 @@ export class DocumentUploadUseCase {
             outputPath: update.outputPath,
             summary: update.summary,
             title: update.title,
+            imageBasePath: update.imageBasePath,
           };
           break;
         case "FAILED":

@@ -1,8 +1,8 @@
-import { CreateTableCommandInput, DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { type CreateTableCommandInput, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
-import { DynamoDBTable } from "@repo/shared/infra/dynamodb";
-import * as schema from "../schema.js";
 import { basicAuthInfoTable } from "@repo/basic-auth/infra/db-dynamodb";
+import type { DynamoDBTable } from "@repo/shared/infra/dynamodb";
+import * as schema from "../schema.js";
 
 /**
  * テーブル名の型定義
@@ -92,7 +92,10 @@ async function createTable(
   };
 
   // GlobalSecondaryIndexesが空配列の場合は削除
-  if (createTableInput.GlobalSecondaryIndexes && createTableInput.GlobalSecondaryIndexes.length === 0) {
+  if (
+    createTableInput.GlobalSecondaryIndexes &&
+    createTableInput.GlobalSecondaryIndexes.length === 0
+  ) {
     delete createTableInput.GlobalSecondaryIndexes;
   }
 

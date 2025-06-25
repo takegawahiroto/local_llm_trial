@@ -56,6 +56,7 @@ describe("Chat", () => {
       outputPath: "/test/output/path",
       summary: "Test document summary",
       title: "Test Document",
+      imageBasePath: "test/images/",
     });
 
     return documentId;

@@ -1,3 +1,11 @@
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import {
+  createCredentialChain,
+  fromEnv,
+  fromIni,
+  fromInstanceMetadata,
+} from "@aws-sdk/credential-providers";
+import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import {
   createAIModulePorts,
   createAllUseCases,
@@ -9,14 +17,6 @@ import {
   createTextCorrectionPorts,
 } from "@repo/core";
 import { env } from "./config.js";
-import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
-import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import {
-  createCredentialChain,
-  fromIni,
-  fromInstanceMetadata,
-  fromEnv,
-} from "@aws-sdk/credential-providers";
 
 export const createDependencies = async ({
   tableNames,

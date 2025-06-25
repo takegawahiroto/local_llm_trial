@@ -1,8 +1,8 @@
+import type { TransactionManager } from "@repo/shared";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
+import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
 import { UserId, UserModel } from "../../../domain/user/index.js";
 import { createTestDynamoDBClient, setupTestDynamoDBTables } from "./dynamodb-test-setup.js";
-import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
-import { TransactionManager } from "@repo/shared";
 
 describe("DynamoDB.Infra", () => {
   let repositories: Awaited<ReturnType<typeof createRepositories>>;

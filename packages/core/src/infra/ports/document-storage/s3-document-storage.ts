@@ -1,9 +1,15 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 
 import type { UserId } from "../../../domain/user/index.js";
-import type { DocumentStorage } from "../../../usecase/ports/index.js";
+import type { DocumentStorage, ImageStreamResult } from "../../../usecase/ports/index.js";
 
 export class S3DocumentStorage implements DocumentStorage {
   private s3Client: S3Client;
@@ -84,6 +90,49 @@ export class S3DocumentStorage implements DocumentStorage {
     await this.s3Client.send(deleteCommand);
   }
 
+  async getImageStream(
+    documentId: string,
+    imagePath: string,
+    clientETag?: string,
+  ): Promise<ImageStreamResult | null> {
+    const s3Key = `documents/${documentId}/images/${imagePath}`;
+
+    const headCommand = new HeadObjectCommand({
+      Bucket: this.bucketName,
+      Key: s3Key,
+    });
+
+    try {
+      const headResponse = await this.s3Client.send(headCommand);
+      const serverETag = headResponse.ETag?.replace(/"/g, "");
+
+      if (clientETag && serverETag && clientETag === serverETag) {
+        return null;
+      }
+
+      const getCommand = new GetObjectCommand({
+        Bucket: this.bucketName,
+        Key: s3Key,
+      });
+
+      const response = await this.s3Client.send(getCommand);
+
+      return {
+        stream: response.Body as ReadableStream,
+        mimeType: response.ContentType || this.getMimeTypeFromPath(imagePath),
+        fileName: path.basename(imagePath),
+        fileSize: response.ContentLength,
+        lastModified: response.LastModified,
+        etag: serverETag,
+      };
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name === "NoSuchKey") {
+        throw new Error(`Image not found: ${documentId}/${imagePath}`);
+      }
+      throw error;
+    }
+  }
+
   private getMimeTypeFromExtension(extension: string): string {
     const mimeTypes: Record<string, string> = {
       ".pdf": "application/pdf",
@@ -93,5 +142,17 @@ export class S3DocumentStorage implements DocumentStorage {
     };
 
     return mimeTypes[extension.toLowerCase()] || "application/octet-stream";
+  }
+
+  private getMimeTypeFromPath(filePath: string): string {
+    const extension = path.extname(filePath).toLowerCase();
+    const imageTypes: Record<string, string> = {
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".png": "image/png",
+      ".gif": "image/gif",
+      ".webp": "image/webp",
+    };
+    return imageTypes[extension] || "application/octet-stream";
   }
 }

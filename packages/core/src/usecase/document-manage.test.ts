@@ -232,6 +232,7 @@ describe("Document.ManagementUseCase", () => {
         outputPath: "/test/output",
         summary: "テスト概要",
         title: "テストタイトル",
+        imageBasePath: "test/images/",
       });
 
       const documents = await documentManagementUseCase.listDocumentsByOwner(userId);

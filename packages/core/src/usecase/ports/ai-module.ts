@@ -21,6 +21,7 @@ export type UserData = {
 export type DocumentData = {
   documentId: string;
   outputPath: string;
+  imageBasePath: string;
 };
 
 /**

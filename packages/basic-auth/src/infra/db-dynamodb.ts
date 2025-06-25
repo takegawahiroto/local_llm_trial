@@ -1,6 +1,6 @@
 import { QueryCommand as DocQueryCommand } from "@aws-sdk/lib-dynamodb";
 import { createLogger, type TransactionAdapter, type TransactionHandle } from "@repo/shared";
-import { defineDynamoDBTableWithSK, type DynamoDBTransaction } from "@repo/shared/infra/dynamodb";
+import { type DynamoDBTransaction, defineDynamoDBTableWithSK } from "@repo/shared/infra/dynamodb";
 import { UserAuthInfo } from "../domain/model.js";
 import type { BasicAuthInfoRepository } from "../domain/repository.js";
 

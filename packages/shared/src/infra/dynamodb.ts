@@ -1,7 +1,7 @@
+import type { CreateTableCommandInput, ScalarAttributeType } from "@aws-sdk/client-dynamodb";
 import type { DynamoDBDocumentClient, TransactWriteCommandInput } from "@aws-sdk/lib-dynamodb";
 import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import type { TransactionalDatabase } from "../transaction.js";
-import { CreateTableCommandInput, ScalarAttributeType } from "@aws-sdk/client-dynamodb";
 
 export type DynamoDBTable = {
   PK: {

@@ -2,7 +2,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 
 import type { UserId } from "../../../domain/user/index.js";
-import type { DocumentStorage } from "../../../usecase/ports/index.js";
+import type { DocumentStorage, ImageStreamResult } from "../../../usecase/ports/index.js";
 
 export class LocalDocumentStorage implements DocumentStorage {
   private baseDir: string;
@@ -85,6 +85,57 @@ export class LocalDocumentStorage implements DocumentStorage {
         console.warn(`Failed to delete metadata file: ${metadataPath}`, error);
       }
     }
+  }
+
+  async getImageStream(
+    documentId: string,
+    imagePath: string,
+    clientETag?: string,
+  ): Promise<ImageStreamResult | null> {
+    const fullImagePath = path.join(this.baseDir, "documents", documentId, "images", imagePath);
+
+    try {
+      const stats = await fs.stat(fullImagePath);
+      const etag = `${stats.mtime.getTime()}-${stats.size}`;
+
+      if (clientETag && clientETag === etag) {
+        return null;
+      }
+
+      const fileBuffer = await fs.readFile(fullImagePath);
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array(fileBuffer));
+          controller.close();
+        },
+      });
+
+      return {
+        stream,
+        mimeType: this.getMimeTypeFromPath(imagePath),
+        fileName: path.basename(imagePath),
+        fileSize: stats.size,
+        lastModified: stats.mtime,
+        etag,
+      };
+    } catch (error: unknown) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+        throw new Error(`Image not found: ${documentId}/${imagePath}`);
+      }
+      throw error;
+    }
+  }
+
+  private getMimeTypeFromPath(filePath: string): string {
+    const extension = path.extname(filePath).toLowerCase();
+    const imageTypes: Record<string, string> = {
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".png": "image/png",
+      ".gif": "image/gif",
+      ".webp": "image/webp",
+    };
+    return imageTypes[extension] || "application/octet-stream";
   }
 
   // テスト用ヘルパーメソッド

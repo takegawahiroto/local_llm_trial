@@ -1,9 +1,9 @@
+import type { TransactionManager } from "@repo/shared";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
+import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
 import { ChatMessageModel, ChatSessionId } from "../../../domain/chat/index.js";
 import { UserId } from "../../../domain/user/index.js";
 import { createTestDynamoDBClient, setupTestDynamoDBTables } from "./dynamodb-test-setup.js";
-import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
-import { TransactionManager } from "@repo/shared";
 
 describe("DynamoDB.ChatMessage", () => {
   let repositories: Awaited<ReturnType<typeof createRepositories>>;

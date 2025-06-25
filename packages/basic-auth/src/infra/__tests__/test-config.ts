@@ -117,11 +117,11 @@ export async function createTable(
       const gsiKeySchema: NonNullable<
         CreateTableCommandInput["GlobalSecondaryIndexes"]
       >[0]["KeySchema"] = [
-          {
-            AttributeName: gsiConfig.pkName,
-            KeyType: "HASH",
-          },
-        ];
+        {
+          AttributeName: gsiConfig.pkName,
+          KeyType: "HASH",
+        },
+      ];
 
       if (gsiConfig.skName) {
         gsiKeySchema.push({

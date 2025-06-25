@@ -37,7 +37,13 @@ export const DocumentId = {
  */
 export type DocumentAnalysisResult =
   | { status: "PENDING" | "PROCESSING" }
-  | { status: "COMPLETED"; outputPath: string; summary: string; title: string }
+  | {
+      status: "COMPLETED";
+      outputPath: string;
+      summary: string;
+      title: string;
+      imageBasePath: string;
+    }
   | { status: "FAILED"; errorMessage: string; retryCount?: number };
 
 /**
@@ -74,6 +80,7 @@ const documentModelSchema = z
           outputPath: z.string().min(1),
           summary: z.string().min(1),
           title: z.string().min(1),
+          imageBasePath: z.string().min(1),
         }),
         z.object({
           status: z.literal("FAILED"),

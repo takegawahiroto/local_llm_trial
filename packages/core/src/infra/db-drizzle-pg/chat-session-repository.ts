@@ -18,7 +18,7 @@ type ChatSessionRow = InferSelectModel<typeof chatSessions>;
  * Drizzle implementation of ChatSessionRepository
  */
 export class DrizzleChatSessionRepository implements ChatSessionRepository {
-  constructor(private readonly transactionAdapter: TransactionAdapter<DrizzlePgTransaction>) { }
+  constructor(private readonly transactionAdapter: TransactionAdapter<DrizzlePgTransaction>) {}
 
   async save(tx: Tx, session: ChatSessionModel): Promise<void> {
     try {

@@ -1,11 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { createTestDynamoDBClient, setupTestDynamoDBTables } from "@repo/core/test-utils";
 import { hc } from "hono/client";
-import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { App } from "../app.js";
 import { createDependencies } from "../di.js";
-import { createTestDynamoDBClient, setupTestDynamoDBTables } from "@repo/core/test-utils";
 
 describe("API Integration Tests", () => {
   let serverProcess: ChildProcess;

@@ -7,6 +7,7 @@ import {
   type DocumentRepository,
 } from "../domain/document/index.js";
 import { UserId } from "../domain/user/index.js";
+import type { DocumentStorage, ImageStreamResult } from "./ports/document-storage.js";
 
 /**
  * ドキュメント詳細情報（DTO）
@@ -19,13 +20,16 @@ export type DocumentDetail = Omit<DocumentModel, never>;
 export class DocumentManagementUseCase {
   private readonly transactionManager: TransactionManager;
   private readonly documentRepo: DocumentRepository;
+  private readonly documentStorage: DocumentStorage;
 
   constructor(deps: {
     transactionManager: TransactionManager;
     documentRepository: DocumentRepository;
+    documentStorage: DocumentStorage;
   }) {
     this.transactionManager = deps.transactionManager;
     this.documentRepo = deps.documentRepository;
+    this.documentStorage = deps.documentStorage;
   }
 
   async getDocumentById(documentId: string, requestUserId: string): Promise<DocumentDetail | null> {
@@ -85,6 +89,25 @@ export class DocumentManagementUseCase {
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to delete document", { cause: error });
+    }
+  }
+
+  async getDocumentImage(
+    documentId: string,
+    imagePath: string,
+    userId: string,
+    clientETag?: string,
+  ): Promise<ImageStreamResult | null> {
+    try {
+      const document = await this.getDocumentById(documentId, userId);
+      if (!document) {
+        throw new DocumentNotFoundError(`Document not found: ${documentId}`);
+      }
+
+      return await this.documentStorage.getImageStream(documentId, imagePath, clientETag);
+    } catch (error) {
+      throwIfCustomError(error);
+      throw new Error("Failed to get document image", { cause: error });
     }
   }
 }

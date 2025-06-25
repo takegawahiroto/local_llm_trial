@@ -107,6 +107,7 @@ export function createUserProfileUseCase(deps: {
 export function createDocumentManagementUseCase(deps: {
   transactionManager: TransactionManager;
   documentRepository: DocumentRepository;
+  documentStorage: DocumentStorage;
 }) {
   return new DocumentManagementUseCase(deps);
 }
@@ -184,6 +185,7 @@ export async function createAllUseCases(deps: {
     documentManagementUseCase: createDocumentManagementUseCase({
       transactionManager: deps.transactionManager,
       documentRepository: deps.repositories.documentRepository,
+      documentStorage: deps.ports.documentStorage,
     }),
     documentUploadUseCase: createDocumentUploadUseCase({
       transactionManager: deps.transactionManager,

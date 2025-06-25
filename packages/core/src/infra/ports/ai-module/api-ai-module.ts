@@ -67,6 +67,8 @@ export class APIAIModulePort implements AIModulePort {
         user_name: userContext.userName,
         user_department: userContext.userDepartment,
         document_output_path: documentContext.outputPath,
+        image_base_path: documentContext.imageBasePath,
+        image_api_base_url: `/api/documents/${documentContext.documentId}/images/`,
       },
     });
 
