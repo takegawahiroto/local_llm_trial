@@ -4,6 +4,69 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@aws-sdk/client-batch':
+      specifier: ^3.825.0
+      version: 3.830.0
+    '@aws-sdk/client-dynamodb':
+      specifier: ^3.825.0
+      version: 3.830.0
+    '@aws-sdk/client-s3':
+      specifier: ^3.825.0
+      version: 3.832.0
+    '@aws-sdk/credential-provider-env':
+      specifier: ^3.835.0
+      version: 3.835.0
+    '@aws-sdk/credential-provider-node':
+      specifier: ^3.835.0
+      version: 3.835.0
+    '@aws-sdk/credential-providers':
+      specifier: ^3.835.0
+      version: 3.835.0
+    '@aws-sdk/lib-dynamodb':
+      specifier: ^3.825.0
+      version: 3.830.0
+    '@types/node':
+      specifier: ^22.15.23
+      version: 22.15.32
+    '@types/react':
+      specifier: ^18.3.3
+      version: 18.3.23
+    '@types/react-dom':
+      specifier: ^18.3.0
+      version: 18.3.7
+    drizzle-kit:
+      specifier: ^0.31.1
+      version: 0.31.1
+    drizzle-orm:
+      specifier: ^0.43.0
+      version: 0.43.1
+    hono:
+      specifier: ^4.7.11
+      version: 4.8.0
+    lru-cache:
+      specifier: ^11.1.0
+      version: 11.1.0
+    openapi-fetch:
+      specifier: ^0.14.0
+      version: 0.14.0
+    react:
+      specifier: ^18.3.1
+      version: 18.3.1
+    react-dom:
+      specifier: ^18.3.1
+      version: 18.3.1
+    typescript:
+      specifier: ^5.8.3
+      version: 5.8.3
+    vitest:
+      specifier: ~3.2.0
+      version: 3.2.4
+    zod:
+      specifier: ^3.25.67
+      version: 3.25.67
+
 importers:
 
   .:
@@ -12,7 +75,7 @@ importers:
         specifier: ~2.0.4
         version: 2.0.4
       '@types/node':
-        specifier: ~22.15.23
+        specifier: 'catalog:'
         version: 22.15.32
       pino-pretty:
         specifier: ~13.0.0
@@ -21,25 +84,25 @@ importers:
         specifier: ~2.5.4
         version: 2.5.4
       vitest:
-        specifier: ~3.2.0
+        specifier: 'catalog:'
         version: 3.2.4(@types/debug@4.1.12)(@types/node@22.15.32)(@vitest/ui@3.2.4)
 
   apps/api:
     dependencies:
       '@aws-sdk/client-dynamodb':
-        specifier: ^3.825.0
+        specifier: 'catalog:'
         version: 3.830.0
       '@aws-sdk/credential-provider-env':
-        specifier: ^3.835.0
+        specifier: 'catalog:'
         version: 3.835.0
       '@aws-sdk/credential-provider-node':
-        specifier: ^3.835.0
+        specifier: 'catalog:'
         version: 3.835.0
       '@aws-sdk/credential-providers':
-        specifier: ^3.835.0
+        specifier: 'catalog:'
         version: 3.835.0
       '@aws-sdk/lib-dynamodb':
-        specifier: ^3.825.0
+        specifier: 'catalog:'
         version: 3.830.0(@aws-sdk/client-dynamodb@3.830.0)
       '@hono/node-server':
         specifier: ^1.14.4
@@ -66,20 +129,20 @@ importers:
         specifier: ^12.0.2
         version: 12.0.2
       hono:
-        specifier: ^4.7.11
+        specifier: 'catalog:'
         version: 4.8.0
       source-map-support:
         specifier: ^0.5.21
         version: 0.5.21
       zod:
-        specifier: ^3.25.28
+        specifier: 'catalog:'
         version: 3.25.67
     devDependencies:
       '@electric-sql/pglite':
         specifier: ^0.3.2
         version: 0.3.3
       '@types/node':
-        specifier: ^22.0.0
+        specifier: 'catalog:'
         version: 22.15.32
       '@types/pg':
         specifier: ^8.15.4
@@ -91,10 +154,10 @@ importers:
         specifier: ^8.5.0
         version: 8.5.0(jiti@1.21.7)(postcss@8.5.6)(tsx@4.20.3)(typescript@5.8.3)(yaml@2.8.0)
       typescript:
-        specifier: ^5.8.3
+        specifier: 'catalog:'
         version: 5.8.3
       vitest:
-        specifier: ~3.2.0
+        specifier: 'catalog:'
         version: 3.2.4(@types/debug@4.1.12)(@types/node@22.15.32)(@vitest/ui@3.2.4)
 
   apps/front:
@@ -157,10 +220,10 @@ importers:
         specifier: ^4.10.38
         version: 4.10.38
       react:
-        specifier: ^18.3.1
+        specifier: 'catalog:'
         version: 18.3.1
       react-dom:
-        specifier: ^18.3.1
+        specifier: 'catalog:'
         version: 18.3.1(react@18.3.1)
       react-dropzone:
         specifier: ^14.3.5
@@ -187,7 +250,7 @@ importers:
         specifier: ^1.0.7
         version: 1.0.7(tailwindcss@3.4.17)
       zod:
-        specifier: ^3.23.8
+        specifier: 'catalog:'
         version: 3.25.67
     devDependencies:
       '@tailwindcss/typography':
@@ -197,10 +260,10 @@ importers:
         specifier: ^0.0.4
         version: 0.0.4
       '@types/react':
-        specifier: ^18.3.3
+        specifier: 'catalog:'
         version: 18.3.23
       '@types/react-dom':
-        specifier: ^18.3.0
+        specifier: 'catalog:'
         version: 18.3.7(@types/react@18.3.23)
       '@types/react-dropzone':
         specifier: ^5.1.0
@@ -236,7 +299,7 @@ importers:
         specifier: ^4.16.2
         version: 4.20.3
       typescript:
-        specifier: ^5.2.2
+        specifier: 'catalog:'
         version: 5.8.3
       vite:
         specifier: ^5.3.1
@@ -257,14 +320,14 @@ importers:
         specifier: ^11.1.0
         version: 11.1.0
       zod:
-        specifier: ^3.25.67
+        specifier: 'catalog:'
         version: 3.25.67
     devDependencies:
       '@aws-sdk/client-dynamodb':
-        specifier: ^3.825.0
+        specifier: 'catalog:'
         version: 3.830.0
       '@aws-sdk/lib-dynamodb':
-        specifier: ^3.825.0
+        specifier: 'catalog:'
         version: 3.830.0(@aws-sdk/client-dynamodb@3.830.0)
       '@aws-sdk/util-dynamodb':
         specifier: ^3.825.0
@@ -273,37 +336,37 @@ importers:
         specifier: ^0.3.2
         version: 0.3.3
       '@types/node':
-        specifier: ^22.15.23
+        specifier: 'catalog:'
         version: 22.15.32
       drizzle-kit:
-        specifier: ^0.31.1
+        specifier: 'catalog:'
         version: 0.31.1
       drizzle-orm:
-        specifier: ^0.43.0
+        specifier: 'catalog:'
         version: 0.43.1(@electric-sql/pglite@0.3.3)(@types/pg@8.15.4)(pg@8.16.1)
       hono:
-        specifier: ^4.0.0
+        specifier: 'catalog:'
         version: 4.8.0
       typescript:
-        specifier: ^5.8.3
+        specifier: 'catalog:'
         version: 5.8.3
       vitest:
-        specifier: ^3.2.4
+        specifier: 'catalog:'
         version: 3.2.4(@types/debug@4.1.12)(@types/node@22.15.32)(@vitest/ui@3.2.4)
 
   packages/core:
     dependencies:
       '@aws-sdk/client-batch':
-        specifier: ^3.825.0
+        specifier: 'catalog:'
         version: 3.830.0
       '@aws-sdk/client-dynamodb':
-        specifier: ^3.825.0
+        specifier: 'catalog:'
         version: 3.830.0
       '@aws-sdk/client-s3':
-        specifier: ^3.825.0
+        specifier: 'catalog:'
         version: 3.832.0
       '@aws-sdk/lib-dynamodb':
-        specifier: ^3.825.0
+        specifier: 'catalog:'
         version: 3.830.0(@aws-sdk/client-dynamodb@3.830.0)
       '@repo/basic-auth':
         specifier: workspace:^
@@ -324,32 +387,32 @@ importers:
         specifier: ^5.5.1
         version: 5.5.1(zod@3.25.67)
       openapi-fetch:
-        specifier: ^0.14.0
+        specifier: 'catalog:'
         version: 0.14.0
       pdfjs-dist:
         specifier: ^5.3.31
         version: 5.3.31
       zod:
-        specifier: ^3.25.28
+        specifier: 'catalog:'
         version: 3.25.67
     devDependencies:
       '@types/pdfkit':
         specifier: ^0.14.0
         version: 0.14.0
       drizzle-kit:
-        specifier: ^0.31.1
+        specifier: 'catalog:'
         version: 0.31.1
       drizzle-orm:
-        specifier: ^0.43.0
+        specifier: 'catalog:'
         version: 0.43.1(@electric-sql/pglite@0.3.3)(@types/pg@8.15.4)(pg@8.16.1)
       pdfkit:
         specifier: ^0.17.1
         version: 0.17.1
       typescript:
-        specifier: ^5.8.3
+        specifier: 'catalog:'
         version: 5.8.3
       vitest:
-        specifier: ~3.2.0
+        specifier: 'catalog:'
         version: 3.2.4(@types/debug@4.1.12)(@types/node@22.15.32)(@vitest/ui@3.2.4)
 
   packages/shared:
@@ -364,23 +427,23 @@ importers:
         specifier: ^0.43.0
         version: 0.43.1(@electric-sql/pglite@0.3.3)(@types/pg@8.15.4)(pg@8.16.1)
       lru-cache:
-        specifier: ^11.1.0
+        specifier: 'catalog:'
         version: 11.1.0
       winston:
         specifier: ^3.17.0
         version: 3.17.0
     devDependencies:
       '@types/node':
-        specifier: ^22.15.23
+        specifier: 'catalog:'
         version: 22.15.32
       pino:
         specifier: ^9.7.0
         version: 9.7.0
       typescript:
-        specifier: ^5.8.3
+        specifier: 'catalog:'
         version: 5.8.3
       vitest:
-        specifier: ~3.2.0
+        specifier: 'catalog:'
         version: 3.2.4(@types/debug@4.1.12)(@types/node@22.15.32)(@vitest/ui@3.2.4)
 
   python/api:
@@ -4683,24 +4746,24 @@ snapshots:
       '@smithy/hash-node': 4.0.4
       '@smithy/invalid-dependency': 4.0.4
       '@smithy/middleware-content-length': 4.0.4
-      '@smithy/middleware-endpoint': 4.1.11
-      '@smithy/middleware-retry': 4.1.12
+      '@smithy/middleware-endpoint': 4.1.12
+      '@smithy/middleware-retry': 4.1.13
       '@smithy/middleware-serde': 4.0.8
       '@smithy/middleware-stack': 4.0.4
       '@smithy/node-config-provider': 4.1.3
       '@smithy/node-http-handler': 4.0.6
       '@smithy/protocol-http': 5.1.2
-      '@smithy/smithy-client': 4.4.3
+      '@smithy/smithy-client': 4.4.4
       '@smithy/types': 4.3.1
       '@smithy/url-parser': 4.0.4
       '@smithy/util-base64': 4.0.0
       '@smithy/util-body-length-browser': 4.0.0
       '@smithy/util-body-length-node': 4.0.0
-      '@smithy/util-defaults-mode-browser': 4.0.19
-      '@smithy/util-defaults-mode-node': 4.0.19
+      '@smithy/util-defaults-mode-browser': 4.0.20
+      '@smithy/util-defaults-mode-node': 4.0.20
       '@smithy/util-endpoints': 3.0.6
       '@smithy/util-middleware': 4.0.4
-      '@smithy/util-retry': 4.0.5
+      '@smithy/util-retry': 4.0.6
       '@smithy/util-utf8': 4.0.0
       '@types/uuid': 9.0.8
       tslib: 2.8.1
@@ -4836,24 +4899,24 @@ snapshots:
       '@smithy/invalid-dependency': 4.0.4
       '@smithy/md5-js': 4.0.4
       '@smithy/middleware-content-length': 4.0.4
-      '@smithy/middleware-endpoint': 4.1.11
-      '@smithy/middleware-retry': 4.1.12
+      '@smithy/middleware-endpoint': 4.1.12
+      '@smithy/middleware-retry': 4.1.13
       '@smithy/middleware-serde': 4.0.8
       '@smithy/middleware-stack': 4.0.4
       '@smithy/node-config-provider': 4.1.3
       '@smithy/node-http-handler': 4.0.6
       '@smithy/protocol-http': 5.1.2
-      '@smithy/smithy-client': 4.4.3
+      '@smithy/smithy-client': 4.4.4
       '@smithy/types': 4.3.1
       '@smithy/url-parser': 4.0.4
       '@smithy/util-base64': 4.0.0
       '@smithy/util-body-length-browser': 4.0.0
       '@smithy/util-body-length-node': 4.0.0
-      '@smithy/util-defaults-mode-browser': 4.0.19
-      '@smithy/util-defaults-mode-node': 4.0.19
+      '@smithy/util-defaults-mode-browser': 4.0.20
+      '@smithy/util-defaults-mode-node': 4.0.20
       '@smithy/util-endpoints': 3.0.6
       '@smithy/util-middleware': 4.0.4
-      '@smithy/util-retry': 4.0.5
+      '@smithy/util-retry': 4.0.6
       '@smithy/util-stream': 4.2.2
       '@smithy/util-utf8': 4.0.0
       '@smithy/util-waiter': 4.0.5
@@ -4883,8 +4946,8 @@ snapshots:
       '@smithy/hash-node': 4.0.4
       '@smithy/invalid-dependency': 4.0.4
       '@smithy/middleware-content-length': 4.0.4
-      '@smithy/middleware-endpoint': 4.1.11
-      '@smithy/middleware-retry': 4.1.12
+      '@smithy/middleware-endpoint': 4.1.12
+      '@smithy/middleware-retry': 4.1.13
       '@smithy/middleware-serde': 4.0.8
       '@smithy/middleware-stack': 4.0.4
       '@smithy/node-config-provider': 4.1.3
@@ -4896,11 +4959,11 @@ snapshots:
       '@smithy/util-base64': 4.0.0
       '@smithy/util-body-length-browser': 4.0.0
       '@smithy/util-body-length-node': 4.0.0
-      '@smithy/util-defaults-mode-browser': 4.0.19
-      '@smithy/util-defaults-mode-node': 4.0.19
+      '@smithy/util-defaults-mode-browser': 4.0.20
+      '@smithy/util-defaults-mode-node': 4.0.20
       '@smithy/util-endpoints': 3.0.6
       '@smithy/util-middleware': 4.0.4
-      '@smithy/util-retry': 4.0.5
+      '@smithy/util-retry': 4.0.6
       '@smithy/util-utf8': 4.0.0
       tslib: 2.8.1
     transitivePeerDependencies:
@@ -5019,7 +5082,7 @@ snapshots:
       '@smithy/node-http-handler': 4.0.6
       '@smithy/property-provider': 4.0.4
       '@smithy/protocol-http': 5.1.2
-      '@smithy/smithy-client': 4.4.3
+      '@smithy/smithy-client': 4.4.4
       '@smithy/types': 4.3.1
       '@smithy/util-stream': 4.2.2
       tslib: 2.8.1
@@ -5289,7 +5352,7 @@ snapshots:
       '@smithy/node-config-provider': 4.1.3
       '@smithy/protocol-http': 5.1.2
       '@smithy/signature-v4': 5.1.2
-      '@smithy/smithy-client': 4.4.3
+      '@smithy/smithy-client': 4.4.4
       '@smithy/types': 4.3.1
       '@smithy/util-config-provider': 4.0.0
       '@smithy/util-middleware': 4.0.4
@@ -5343,8 +5406,8 @@ snapshots:
       '@smithy/hash-node': 4.0.4
       '@smithy/invalid-dependency': 4.0.4
       '@smithy/middleware-content-length': 4.0.4
-      '@smithy/middleware-endpoint': 4.1.11
-      '@smithy/middleware-retry': 4.1.12
+      '@smithy/middleware-endpoint': 4.1.12
+      '@smithy/middleware-retry': 4.1.13
       '@smithy/middleware-serde': 4.0.8
       '@smithy/middleware-stack': 4.0.4
       '@smithy/node-config-provider': 4.1.3
@@ -5356,11 +5419,11 @@ snapshots:
       '@smithy/util-base64': 4.0.0
       '@smithy/util-body-length-browser': 4.0.0
       '@smithy/util-body-length-node': 4.0.0
-      '@smithy/util-defaults-mode-browser': 4.0.19
-      '@smithy/util-defaults-mode-node': 4.0.19
+      '@smithy/util-defaults-mode-browser': 4.0.20
+      '@smithy/util-defaults-mode-node': 4.0.20
       '@smithy/util-endpoints': 3.0.6
       '@smithy/util-middleware': 4.0.4
-      '@smithy/util-retry': 4.0.5
+      '@smithy/util-retry': 4.0.6
       '@smithy/util-utf8': 4.0.0
       tslib: 2.8.1
     transitivePeerDependencies:

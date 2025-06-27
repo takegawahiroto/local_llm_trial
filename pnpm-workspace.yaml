@@ -3,3 +3,38 @@ packages:
   - packages/*
   - python/api
 autoInstallPeers: true
+
+catalog:
+  # Core tools
+  typescript: ^5.8.3
+  vitest: ~3.2.0
+  "@types/node": ^22.15.23
+  zod: ^3.25.67
+  
+  # AWS SDK
+  "@aws-sdk/client-dynamodb": ^3.825.0
+  "@aws-sdk/lib-dynamodb": ^3.825.0
+  "@aws-sdk/client-s3": ^3.825.0
+  "@aws-sdk/client-batch": ^3.825.0
+  "@aws-sdk/credential-provider-env": ^3.835.0
+  "@aws-sdk/credential-provider-node": ^3.835.0
+  "@aws-sdk/credential-providers": ^3.835.0
+  
+  # Web frameworks
+  hono: ^4.7.11
+  
+  # Database
+  drizzle-orm: ^0.43.0
+  drizzle-kit: ^0.31.1
+  
+  # API tools
+  openapi-fetch: ^0.14.0
+  
+  # Utilities
+  lru-cache: ^11.1.0
+  
+  # React ecosystem
+  react: ^18.3.1
+  react-dom: ^18.3.1
+  "@types/react": ^18.3.3
+  "@types/react-dom": ^18.3.0

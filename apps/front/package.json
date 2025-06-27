@@ -28,8 +28,8 @@
     "next-themes": "^0.3.0",
     "openapi-fetch": "^0.13.0",
     "pdfjs-dist": "^4.10.38",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "react-dropzone": "^14.3.5",
     "react-markdown": "^9.0.1",
     "react-router-dom": "^7.5.0",
@@ -38,13 +38,13 @@
     "sonner": "^1.5.0",
     "tailwind-merge": "^2.4.0",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^3.23.8"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.13",
     "@types/dom-speech-recognition": "^0.0.4",
-    "@types/react": "^18.3.3",
-    "@types/react-dom": "^18.3.0",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@types/react-dropzone": "^5.1.0",
     "@typescript-eslint/eslint-plugin": "^7.13.1",
     "@typescript-eslint/parser": "^7.13.1",
@@ -56,7 +56,7 @@
     "rollup-plugin-visualizer": "^5.12.0",
     "tailwindcss": "^3.4.4",
     "tsx": "^4.16.2",
-    "typescript": "^5.2.2",
+    "typescript": "catalog:",
     "vite": "^5.3.1",
     "vite-tsconfig-paths": "^4.3.2"
   }

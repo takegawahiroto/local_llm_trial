@@ -4,11 +4,11 @@
   "packageManager": "pnpm@10.11.0",
   "type": "module",
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.825.0",
-    "@aws-sdk/credential-provider-env": "^3.835.0",
-    "@aws-sdk/credential-provider-node": "^3.835.0",
-    "@aws-sdk/credential-providers": "^3.835.0",
-    "@aws-sdk/lib-dynamodb": "^3.825.0",
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/credential-provider-env": "catalog:",
+    "@aws-sdk/credential-provider-node": "catalog:",
+    "@aws-sdk/credential-providers": "catalog:",
+    "@aws-sdk/lib-dynamodb": "catalog:",
     "@hono/node-server": "^1.14.4",
     "@hono/zod-validator": "^0.7.0",
     "@repo/basic-auth": "workspace:^",
@@ -17,18 +17,18 @@
     "@repo/shared": "workspace:^",
     "dotenv": "^16.5.0",
     "dotenv-expand": "^12.0.2",
-    "hono": "^4.7.11",
+    "hono": "catalog:",
     "source-map-support": "^0.5.21",
-    "zod": "^3.25.28"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.2",
-    "@types/node": "^22.0.0",
+    "@types/node": "catalog:",
     "@types/pg": "^8.15.4",
     "concurrently": "^9.2.0",
     "tsup": "^8.5.0",
-    "typescript": "^5.8.3",
-    "vitest": "~3.2.0"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "scripts": {
     "test": "vitest run",
@@ -36,6 +36,7 @@
     "dev": "concurrently 'pnpm dev:server' 'pnpm dev:build'",
     "dev:server": "node --watch dist/main.js",
     "dev:build": "tsup-node --watch",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "setup-localstack": "bash ../../scripts/ensure-localstack.sh && node scripts/setup-localstack-resources.js"
   }
 }

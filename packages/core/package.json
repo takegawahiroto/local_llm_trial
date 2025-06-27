@@ -24,23 +24,23 @@
     "@repo/basic-auth": "workspace:^",
     "@repo/python-api": "workspace:^",
     "@repo/shared": "workspace:^",
-    "@aws-sdk/client-batch": "^3.825.0",
-    "@aws-sdk/client-dynamodb": "^3.825.0",
-    "@aws-sdk/client-s3": "^3.825.0",
-    "@aws-sdk/lib-dynamodb": "^3.825.0",
+    "@aws-sdk/client-batch": "catalog:",
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/client-s3": "catalog:",
+    "@aws-sdk/lib-dynamodb": "catalog:",
     "argon2": "^0.43.0",
     "file-type": "^21.0.0",
     "openai": "^5.5.1",
-    "openapi-fetch": "^0.14.0",
+    "openapi-fetch": "catalog:",
     "pdfjs-dist": "^5.3.31",
-    "zod": "^3.25.28"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/pdfkit": "^0.14.0",
-    "drizzle-kit": "^0.31.1",
-    "drizzle-orm": "^0.43.0",
+    "drizzle-kit": "catalog:",
+    "drizzle-orm": "catalog:",
     "pdfkit": "^0.17.1",
-    "typescript": "^5.8.3",
-    "vitest": "~3.2.0"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

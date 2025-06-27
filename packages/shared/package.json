@@ -24,14 +24,14 @@
     "check-types": "tsc --noEmit --skipLibCheck"
   },
   "dependencies": {
-    "lru-cache": "^11.1.0",
+    "lru-cache": "catalog:",
     "winston": "^3.17.0"
   },
   "devDependencies": {
-    "@types/node": "^22.15.23",
+    "@types/node": "catalog:",
     "pino": "^9.7.0",
-    "typescript": "^5.8.3",
-    "vitest": "~3.2.0"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "peerDependencies": {
     "@aws-sdk/client-dynamodb": "^3.0.0",
