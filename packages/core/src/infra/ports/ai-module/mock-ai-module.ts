@@ -96,6 +96,14 @@ export class MockAIChatModule implements AIModulePort {
     return this.chatPrepared;
   }
 
+  async checkDialoguePlannerChatReady(
+    _userData: UserData,
+    _sessionId: string,
+    _documentContext: DocumentData,
+  ): Promise<boolean> {
+    return this.chatPrepared;
+  }
+
   async selectPage(
     _sessionId: string,
     _userData: UserData,

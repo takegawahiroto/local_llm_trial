@@ -90,6 +90,15 @@ export interface AIModulePort {
   ) => Promise<boolean>;
 
   /**
+   * dialogue_plannerのis_chat_ready()を直接確認
+   */
+  checkDialoguePlannerChatReady: (
+    userData: UserData,
+    sessionId: string,
+    documentContext: DocumentData,
+  ) => Promise<boolean>;
+
+  /**
    * 対話セッションの対象ページを選択
    */
   selectPage: (

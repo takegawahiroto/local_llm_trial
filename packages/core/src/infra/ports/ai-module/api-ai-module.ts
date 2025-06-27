@@ -103,6 +103,28 @@ export class APIAIModulePort implements AIModulePort {
     return this.callPrepareChatSession(userContext, sessionId, documentContext, false);
   }
 
+  async checkDialoguePlannerChatReady(
+    userContext: UserData,
+    sessionId: string,
+    _documentContext: DocumentData,
+  ): Promise<boolean> {
+    const { data, error } = await this.client.GET("/select_page/{session_id}/is-chat-ready", {
+      params: {
+        path: { session_id: sessionId },
+      },
+      body: {
+        user_id: userContext.userId,
+        user_name: userContext.userName,
+        user_department: userContext.userDepartment,
+      },
+    });
+
+    if (error) {
+      throw new Error(`Failed to check dialogue planner chat ready: ${JSON.stringify(error)}`);
+    }
+    return data.is_chat_ready;
+  }
+
   private async callPrepareChatSession(
     userContext: UserData,
     sessionId: string,

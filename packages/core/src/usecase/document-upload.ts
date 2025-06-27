@@ -82,17 +82,13 @@ export class DocumentUploadUseCase {
         mimeType: fileInfo.mimeType as "application/pdf",
       });
 
-      // 4. DB保存
+      // 4. 解析キュー投入
+      await this.analysisQueue.enqueue(document.id, document.filePath);
+
+      // 5. DB保存
       await this.transactionManager.executeInTx(async (tx) => {
         await this.documentRepo.save(tx, document);
       });
-
-      // 5. 解析キュー投入（非同期、失敗時は警告のみ）
-      try {
-        await this.analysisQueue.enqueue(document.id, document.filePath);
-      } catch (queueError) {
-        console.warn(`Failed to enqueue document analysis: ${document.id}`, queueError);
-      }
 
       return document.id;
     } catch (error) {

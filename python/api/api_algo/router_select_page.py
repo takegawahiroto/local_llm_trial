@@ -119,3 +119,29 @@ def _run_update_dialogue_plan(
         session_data_service=session_data_service,
         start_page=start_page,
     )
+
+
+class ChatReadyRequest(BaseModel):
+    user_id: str
+    user_name: str
+    user_department: str
+
+
+class ChatReadyResponse(BaseModel):
+    is_chat_ready: bool
+
+
+@select_page_router.get("/{session_id}/is-chat-ready")
+async def is_chat_ready(session_id: str, req: ChatReadyRequest) -> ChatReadyResponse:
+    """
+    Endpoint to check if chat is ready for a session using dialogue_planner.
+    """
+    session_data_service = create_session_data_service(
+        session_id=session_id,
+        user_name=req.user_name,
+        user_department=req.user_department,
+    )
+    
+    is_ready = dialogue_planner.is_chat_ready(session_data_service)
+    
+    return ChatReadyResponse(is_chat_ready=is_ready)

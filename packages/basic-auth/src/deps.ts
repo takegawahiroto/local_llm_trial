@@ -6,7 +6,7 @@ import { BasicAuthUseCase, type PasswordHasher } from "./usecase/index.js";
 export async function createBasicAuthInfoRepositories() {
   return {
     fixed: async (creds: UserAuthInfo[]): Promise<BasicAuthInfoRepository> => {
-      const { FixedBasicAuthInfoRepository } = await import("./infra/db-fixed.js");
+      const { FixedBasicAuthInfoRepository } = await import("./infra/db-mock.js");
       return new FixedBasicAuthInfoRepository(creds);
     },
     drizzlePg: async (

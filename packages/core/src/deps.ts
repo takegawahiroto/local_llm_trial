@@ -1,13 +1,13 @@
-import type { BasicAuthInfoRepository, BasicAuthUseCase } from "@repo/basic-auth";
+import type { BasicAuthUseCase } from "@repo/basic-auth";
+import { createBasicAuthUseCase } from "@repo/basic-auth";
+import { argon2PasswordHasher } from "@repo/basic-auth/infra/password-hasher-argon2";
+import { minimum8CharsPasswordPolicy } from "@repo/basic-auth/infra/password-policy-min8chars";
 import {
   AsyncLocalStorageTransactionManager,
   type TransactionAdapter,
   type TransactionManager,
 } from "@repo/shared";
 import type { DynamoDBTransaction } from "@repo/shared/infra/dynamodb";
-
-import { createBasicAuthUseCase, FixedBasicAuthInfoRepository } from "@repo/basic-auth";
-
 import type { ChatMessageRepository, ChatSessionRepository } from "./domain/chat/repository.js";
 import type { DocumentRepository } from "./domain/document/repository.js";
 import type { UserRepository } from "./domain/user/repository.js";
@@ -25,8 +25,6 @@ import type {
   DocumentStorage,
   TextCorrectionPort,
 } from "./usecase/ports/index.js";
-import { argon2PasswordHasher } from "@repo/basic-auth/infra/password-hasher-argon2";
-import { minimum8CharsPasswordPolicy } from "@repo/basic-auth/infra/password-policy-min8chars";
 
 // Transaction Management
 export async function createDynamoDBTransactionManager(
@@ -171,28 +169,11 @@ export async function createAllUseCases(deps: {
     documentStorage: DocumentStorage;
     textCorrectionPort: TextCorrectionPort;
   };
-  basicAuthType?:
-    | { type: "db" }
-    | { type: "fixed"; users: { username: string; password: string }[] };
   basicAuthConfig: ConstructorParameters<typeof BasicAuthUseCase>[0]["config"];
 }) {
   const passwordHasher = argon2PasswordHasher;
   const passwordPolicy = minimum8CharsPasswordPolicy;
-  let basicAuthRepo: BasicAuthInfoRepository = deps.repositories.basicAuthInfoRepository;
-  if (deps.basicAuthType?.type === "fixed") {
-    const authInfo = [];
-    for (const user of deps.basicAuthType.users) {
-      const { hashedPassword, salt } = await passwordHasher.hashPassword(user.password);
-      authInfo.push({
-        userId: user.username,
-        username: user.username,
-        hashedPassword,
-        salt,
-      });
-    }
-    const fixedRepo = new FixedBasicAuthInfoRepository(authInfo);
-    basicAuthRepo = fixedRepo;
-  }
+  const basicAuthRepo = deps.repositories.basicAuthInfoRepository;
   const basicAuthUseCase = await createBasicAuthUseCase({
     transactionManager: deps.transactionManager,
     basicAuthInfoRepository: basicAuthRepo,

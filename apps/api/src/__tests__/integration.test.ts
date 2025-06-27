@@ -49,6 +49,7 @@ describe("API Integration Tests", () => {
         NODE_ENV: "development",
         PORT: port.toString(),
         LOG_LEVEL: "debug",
+        LOG_FORMAT: "dev",
         DYNAMODB_TABLE_NAMES: JSON.stringify(tableNames),
         AWS_ACCESS_KEY_ID: "test",
         AWS_SECRET_ACCESS_KEY: "test",
@@ -226,14 +227,12 @@ describe("API Integration Tests", () => {
         }),
       });
 
-      // Expect success or service error (depending on AI service availability)
-      expect([200, 500]).toContain(response.status);
+      expect(response.status).toBe(200);
     });
 
     it("should validate chat session endpoints with authentication", async () => {
-      const sessionId = "test-session-id";
-
       // Test chat message endpoint
+      const sessionId = "to-be-replaced";
       const chatResponse = await fetch(`${baseUrl}/api/chat/${sessionId}`, {
         method: "POST",
         headers: {
@@ -245,13 +244,11 @@ describe("API Integration Tests", () => {
         }),
       });
 
-      // Should return 404 (session not found) or 200 (success)
-      expect([200, 404, 500]).toContain(chatResponse.status);
+      expect(chatResponse.status).toBe(200);
     });
 
     it("should handle chat preparation endpoints with authentication", async () => {
-      const sessionId = "test-session-id";
-
+      const sessionId = "to-be-replaced";
       const prepareResponse = await fetch(`${baseUrl}/api/chat/${sessionId}/prepare`, {
         method: "POST",
         headers: {
@@ -259,12 +256,39 @@ describe("API Integration Tests", () => {
         },
       });
 
-      // Should return 404 (session not found) or 200 (success)
-      expect([200, 404, 500]).toContain(prepareResponse.status);
+      expect(prepareResponse.status).toBe(200);
+    });
+
+    it("should handle chat ready status check with authentication", async () => {
+      const sessionId = "to-be-replaced";
+
+      const readyResponse = await fetch(`${baseUrl}/api/chat/${sessionId}/ready`, {
+        method: "GET",
+        headers: {
+          Authorization: authHeader,
+        },
+      });
+
+      expect(readyResponse.status).toBe(200);
+    });
+
+    it("should handle dialogue planner chat ready status check with authentication", async () => {
+      const sessionId = "to-be-replaced";
+
+      const dialoguePlannerReadyResponse = await fetch(
+        `${baseUrl}/api/chat/${sessionId}/dialogue-planner-ready`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: authHeader,
+          },
+        },
+      );
+      expect(dialoguePlannerReadyResponse.status).toBe(200);
     });
 
     it("should validate page selection input with authentication", async () => {
-      const sessionId = "test-session-id";
+      const sessionId = "to-be-replaced";
 
       const response = await fetch(`${baseUrl}/api/chat/${sessionId}/select-page`, {
         method: "POST",
@@ -278,6 +302,72 @@ describe("API Integration Tests", () => {
       });
 
       expect(response.status).toBe(400);
+    });
+
+    it("should require authentication for chat open endpoint", async () => {
+      const response = await fetch(`${baseUrl}/api/chat/open`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          documentId: "test-document-id",
+        }),
+      });
+
+      expect(response.status).toBe(401);
+    });
+
+    it("should validate document ID for chat open endpoint", async () => {
+      const response = await fetch(`${baseUrl}/api/chat/open`, {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          // Missing documentId
+        }),
+      });
+
+      expect(response.status).toBe(400);
+    });
+
+    it("should validate empty document ID for chat open endpoint", async () => {
+      const response = await fetch(`${baseUrl}/api/chat/open`, {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          documentId: "", // Empty documentId
+        }),
+      });
+
+      expect(response.status).toBe(400);
+    });
+
+    it("should return session ID for valid document ID with authentication", async () => {
+      const response = await fetch(`${baseUrl}/api/chat/open`, {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          documentId: "test-document-id",
+        }),
+      });
+
+      // Note: This might return 404 if document doesn't exist, but we're testing the endpoint structure
+      expect([200, 404, 500].includes(response.status)).toBe(true);
+
+      if (response.status === 200) {
+        const data = await response.json();
+        expect(data).toHaveProperty("sessionId");
+        expect(typeof data.sessionId).toBe("string");
+      }
     });
   });
 

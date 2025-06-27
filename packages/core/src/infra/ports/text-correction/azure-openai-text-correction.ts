@@ -1,9 +1,15 @@
 import crypto from "node:crypto";
 
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  GetObjectCommand,
+  ListBucketsCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { createLogger } from "@repo/shared";
 import { AzureOpenAI } from "openai";
 import { z } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
 import type { TextCorrectionPort } from "../../../usecase/ports/index.js";
 
 const logger = createLogger("AzureOpenAIMessageCorrection");
@@ -45,9 +51,12 @@ export class AzureOpenAIMessageCorrection implements TextCorrectionPort {
     this.bucket = config.bucketName;
     this.cachePrefix = config.cachePrefix || "transcription_words_cache/";
 
+    logger.info(
+      `Azure OpenAI client initialized with model: ${this.deploymentName}, bucket: ${this.bucket}, cache prefix: ${this.cachePrefix}. S3 endpoint: ${config.s3EndpointUrl || "default"}`,
+    );
     this.s3Client = new S3Client({
       endpoint: config.s3EndpointUrl,
-      region: "auto",
+      forcePathStyle: config.s3EndpointUrl ? true : undefined,
     });
   }
 
@@ -102,10 +111,9 @@ export class AzureOpenAIMessageCorrection implements TextCorrectionPort {
           ContentType: "application/json",
         }),
       );
-
-      logger.debug(`Cache saved for key ${cacheKey}`);
+      logger.debug(`Cache saved for key ${cacheKey} at s3://${this.bucket}/${s3Key}`);
     } catch (error) {
-      logger.warn(`Failed to save cache for key ${cacheKey}: ${error}`);
+      logger.warn(`Failed to save cache for key ${cacheKey}`, { error });
     }
   }
 
@@ -179,7 +187,7 @@ export class AzureOpenAIMessageCorrection implements TextCorrectionPort {
 
 # 応答形式
 修正した文章のみを以下のjson_schemaに従って返却してください。
-${JSON.stringify(TranscriptionCorrectionResultSchema)}
+${JSON.stringify(zodToJsonSchema(TranscriptionCorrectionResultSchema))}
 `;
 
       if (context.lastMessages && context.lastMessages.length > 0) {
@@ -254,7 +262,7 @@ ${words}
 2.  **出力フォーマット:**
     * 抽出結果を以下のschemaを持つJSONとして返却してください。
     * 抽出結果以外の説明などは不要です
-    ${JSON.stringify(ExtractedWordListSchema)}
+    ${JSON.stringify(zodToJsonSchema(ExtractedWordListSchema))}
 
 ## 出力例（医療分野に応じた例）
 **入力例:** 「患者は高血圧症と診断され、降圧薬としてACE阻害薬が処方された。」

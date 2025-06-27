@@ -118,6 +118,32 @@ export class ChatSessionUseCase {
     }
   }
 
+  async getOrCreateChatSession(input: CreateChatSessionInput): Promise<string> {
+    try {
+      const userId = UserId.fromString(input.userId);
+      const documentId = DocumentId.fromString(input.documentId);
+
+      // 既存のセッションを検索
+      const existingSessions = await this.transactionManager.executeInTx(async (tx) => {
+        return await this.chatSessionRepository.findByUserIdAndDocumentId(tx, userId, documentId);
+      });
+
+      // 既存のセッションがある場合は最新のものを返す（作成日時でソート）
+      if (existingSessions.length > 0) {
+        const latestSession = existingSessions.reduce((latest, current) =>
+          current.createdAt > latest.createdAt ? current : latest,
+        );
+        return latestSession.id;
+      }
+
+      // 既存のセッションがない場合は新規作成
+      return await this.createChatSession(input);
+    } catch (error) {
+      throwIfCustomError(error);
+      throw new Error("Failed to get or create chat session", { cause: error });
+    }
+  }
+
   async deleteChatSession(sessionId: string, requesterId: string): Promise<void> {
     try {
       const sessionIdObj = ChatSessionId.fromString(sessionId);

@@ -25,7 +25,13 @@ export type LogObject = {
   name: string;
   message: string;
   context?: Record<string, unknown>;
-  error?: unknown;
+  error?:
+    | unknown
+    | {
+        name: string;
+        message: string;
+        stack?: string;
+      };
 };
 
 export interface Logger {
@@ -116,12 +122,21 @@ const enableCapture = (() => {
 import winston from "winston";
 
 const logObj = (name: string, message: string, opts?: LogOptions) => {
-  return {
+  const obj: Record<string, unknown> = {
     name,
     message,
     context: opts?.context || {},
-    error: opts?.error,
   };
+  if (opts?.error instanceof Error) {
+    obj.error = {
+      name: opts.error.name,
+      message: opts.error.message,
+      stack: opts.error.stack,
+    };
+  } else if (opts?.error !== undefined) {
+    obj.error = opts.error; // 文字列やその他の型もそのまま格納
+  }
+  return obj as LogObject;
 };
 
 const captures = new Map<string, LogObject[]>();
@@ -137,8 +152,20 @@ export const createLogger = (name: string): Logger => {
       return winston.format.combine(
         winston.format.colorize(),
         winston.format.timestamp({ format: "HH:mm:ss" }),
-        winston.format.printf(({ timestamp, level, message }) => {
-          return `[${timestamp}] ${level}: ${message}`;
+        winston.format.printf((x) => {
+          let base = `[${x.timestamp}] ${x.level}: ${x.message}`;
+          if (x.context && Object.keys(x.context).length > 0) {
+            for (const [key, value] of Object.entries(x.context)) {
+              base = `${base}\n${key}: ${JSON.stringify(value)}`;
+            }
+          }
+          if ((x.error as any)?.name) {
+            const err = x.error as { name: string; message: string; stack?: string };
+            base = `${base}\nError: ${err.stack || "No stack trace available"}`;
+          } else if (x.error) {
+            base = `${base}\nError: ${JSON.stringify(x.error)}`;
+          }
+          return base;
         }),
       );
     })();

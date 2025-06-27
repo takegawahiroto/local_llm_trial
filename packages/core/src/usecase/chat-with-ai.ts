@@ -161,7 +161,7 @@ export class ChatWithAIUseCase {
         const aiMessage = ChatMessageModel.createAIMessage({
           sessionId: session.id,
           userId: session.userId,
-          content: aiResponseContent.content + "\n" + aiResponseContent.displayContent,
+          content: `${aiResponseContent.content}\n${aiResponseContent.displayContent}`,
         });
         await this.chatMessageRepository.save(tx, aiMessage);
 
@@ -317,6 +317,36 @@ export class ChatWithAIUseCase {
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to check chat preparation status", { cause: error });
+    }
+  }
+
+  async checkDialoguePlannerChatReady(input: {
+    sessionId: string;
+    userId: string;
+  }): Promise<boolean> {
+    try {
+      // dialogue_plannerのis_chat_ready()を直接呼び出すための新しいエンドポイントを使用
+      const { session, userData, documentData } = await this.transactionManager.executeInTx(
+        async (tx) => {
+          const session = await this.getValidSession(tx, input);
+          const userData = await this.getUserData(tx, session.userId);
+          const documentData = await this.getDocumentData(tx, session.documentId, session.userId);
+          return {
+            session,
+            userData,
+            documentData,
+          };
+        },
+      );
+
+      return await this.aiChatPort.checkDialoguePlannerChatReady(
+        userData,
+        session.id,
+        documentData,
+      );
+    } catch (error) {
+      throwIfCustomError(error);
+      throw new Error("Failed to check dialogue planner chat ready status", { cause: error });
     }
   }
 

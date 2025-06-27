@@ -144,7 +144,9 @@ describe("Chat", () => {
 
       const aiResponse = await aiChatUseCase.sendMessage(messageInput);
 
-      expect(aiResponse).toBe("Mock AI response");
+      expect(aiResponse.content).toBe("Mock AI response");
+      expect(aiResponse.displayContent).toBe("Mock AI display response");
+      expect(aiResponse.chatFinished).toBe(false);
 
       // メッセージが保存されていることを確認
       const messages = await aiChatUseCase.getMessagesBySessionId({ sessionId, userId });
@@ -152,7 +154,7 @@ describe("Chat", () => {
       expect(messages[0].sender).toBe("HUMAN");
       expect(messages[0].content).toBe("こんにちは");
       expect(messages[1].sender).toBe("AI");
-      expect(messages[1].content).toBe("Mock AI response");
+      expect(messages[1].content).toBe("Mock AI response\nMock AI display response");
     });
 
     test("存在しない対話セッションにメッセージ送信するとエラーになる", async () => {
@@ -313,11 +315,11 @@ describe("Chat", () => {
       expect(messages[0].sender).toBe("HUMAN");
       expect(messages[0].content).toBe("最初のメッセージ");
       expect(messages[1].sender).toBe("AI");
-      expect(messages[1].content).toBe("Mock AI response");
+      expect(messages[1].content).toBe("Mock AI response\nMock AI display response");
       expect(messages[2].sender).toBe("HUMAN");
       expect(messages[2].content).toBe("2番目のメッセージ");
       expect(messages[3].sender).toBe("AI");
-      expect(messages[3].content).toBe("Mock AI response");
+      expect(messages[3].content).toBe("Mock AI response\nMock AI display response");
     });
 
     test("getChatSummary でチャット概要を取得できる", async () => {
@@ -383,6 +385,33 @@ describe("Chat", () => {
     test("空のsessionIdでcheckChatPreparationStatusするとエラーになる", async () => {
       await expect(
         aiChatUseCase.checkChatPreparationStatus({ sessionId: "", userId: "test-user-id" }),
+      ).rejects.toThrow(ChatValidationError);
+    });
+
+    test("checkDialoguePlannerChatReady でdialogue plannerの準備状況を確認できる", async () => {
+      const { userId, sessionId } = await setupFullTestContext(
+        "dialogue planner準備確認テストユーザー",
+      );
+
+      mockAIChatPort.setChatPrepared(false);
+
+      let isReady = await aiChatUseCase.checkDialoguePlannerChatReady({
+        sessionId,
+        userId,
+      });
+      expect(isReady).toBe(false);
+
+      mockAIChatPort.setChatPrepared(true);
+      isReady = await aiChatUseCase.checkDialoguePlannerChatReady({
+        sessionId,
+        userId,
+      });
+      expect(isReady).toBe(true);
+    });
+
+    test("空のsessionIdでcheckDialoguePlannerChatReadyするとエラーになる", async () => {
+      await expect(
+        aiChatUseCase.checkDialoguePlannerChatReady({ sessionId: "", userId: "test-user-id" }),
       ).rejects.toThrow(ChatValidationError);
     });
 

@@ -1,9 +1,5 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import dotenv from "dotenv";
-import dotenvExpand from "dotenv-expand";
-import { z } from "zod";
-
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
   createCredentialChain,
@@ -22,9 +18,13 @@ import {
   createRepositories,
   createTextCorrectionPorts,
 } from "@repo/core";
+import dotenv from "dotenv";
+import dotenvExpand from "dotenv-expand";
+import { z } from "zod";
 
 // 開発環境でのみ環境変数ファイルを読み込み
-if (process.env.NODE_ENV !== "production") {
+console.log(process.env.NODE_ENV);
+if (process.env.NODE_ENV === "development") {
   const base = join(import.meta.dirname, "..");
   const envPaths = [join(base, ".env.local"), join(base, ".env.development")];
 
@@ -106,21 +106,6 @@ const dynamodbTableNames = () =>
       return dynamodbTableNameSchema.parse(JSON.parse(value));
     });
 
-const basicAuthConfig = z.union([
-  z.literal("db").transform(() => ({ type: "db" as const })),
-  z
-    .array(
-      z.object({
-        username: z.string().min(1),
-        password: z.string().min(1),
-      }),
-    )
-    .transform((users) => ({
-      type: "fixed" as const,
-      users,
-    })),
-]);
-
 export const envSchema = z
   .object({
     AZURE_SPEECH_API_KEY: z.string().min(1),
@@ -130,10 +115,6 @@ export const envSchema = z
     AZURE_OPENAI_ENDPOINT: z.string().url(),
     AZURE_OPENAI_API_VERSION: z.string().optional().default("2024-04-01-preview"),
     AZURE_OPENAI_TEXT_CORRECTION_MODEL: z.string().min(1),
-
-    BASIC_AUTH: z.string().transform((value) => {
-      return basicAuthConfig.parse(JSON.parse(value));
-    }),
 
     S3_ENDPOINT_URL: z.string().optional(),
 
@@ -234,7 +215,6 @@ export const createDependencies = async ({
       textCorrectionPort,
     },
     basicAuthConfig: { enableCache: true },
-    basicAuthType: env.BASIC_AUTH,
   });
 
   return useCases;

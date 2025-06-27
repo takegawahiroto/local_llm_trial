@@ -8,6 +8,7 @@ import {
   basicAuthUserIdKey,
 } from "@repo/basic-auth/hono";
 import {
+  type ChatSessionUseCase,
   type ChatWithAIUseCase,
   type DocumentManagementUseCase,
   type DocumentUploadUseCase,
@@ -18,7 +19,8 @@ import { createLogger } from "@repo/shared";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
-
+import { HTTPException } from "hono/http-exception";
+import { logger as loggerMiddleware } from "hono/logger";
 import { z } from "zod";
 
 const logger = createLogger("api");
@@ -33,6 +35,7 @@ export type App = Awaited<ReturnType<typeof createApp>>;
 export const createApp = async (
   useCases: {
     chatWithAIUseCase: ChatWithAIUseCase;
+    chatSessionUseCase: ChatSessionUseCase;
     documentManagementUseCase: DocumentManagementUseCase;
     documentUploadUseCase: DocumentUploadUseCase;
     basicAuthUseCase: BasicAuthUseCase;
@@ -47,10 +50,12 @@ export const createApp = async (
   const documentManagementUseCase = useCases.documentManagementUseCase;
   const documentUploadUseCase = useCases.documentUploadUseCase;
   const basicAuthUseCase = useCases.basicAuthUseCase;
+  const chatSessionUseCase = useCases.chatSessionUseCase;
 
   return (
     app
       // middlewares
+      .use(loggerMiddleware())
       .use("/api/*", cors())
       .use(
         "/api/*",
@@ -106,6 +111,22 @@ export const createApp = async (
         },
       )
       .post(
+        "/api/chat/open",
+        zValidator(
+          "json",
+          z.object({
+            documentId: z.string().min(1, "Document ID is required"),
+          }),
+        ),
+        async (c) => {
+          const sessionId = await chatSessionUseCase.getOrCreateChatSession({
+            userId: c.get(basicAuthUserIdKey),
+            documentId: c.req.valid("json").documentId,
+          });
+          return c.json({ sessionId });
+        },
+      )
+      .post(
         "/api/chat/:session_id",
         zValidator(
           "json",
@@ -139,6 +160,13 @@ export const createApp = async (
       })
       .get("/api/chat/:session_id/ready", async (c) => {
         const isReady = await aiChatUseCase.checkChatPreparationStatus({
+          sessionId: c.req.param("session_id"),
+          userId: c.get(basicAuthUserIdKey),
+        });
+        return c.json({ ready: isReady });
+      })
+      .get("/api/chat/:session_id/dialogue-planner-ready", async (c) => {
+        const isReady = await aiChatUseCase.checkDialoguePlannerChatReady({
           sessionId: c.req.param("session_id"),
           userId: c.get(basicAuthUserIdKey),
         });
@@ -300,6 +328,17 @@ export const createApp = async (
       // Knowhow routes
       .get("/api/knowhows", async (c) => {
         return c.json([]);
+      })
+
+      .onError((err, c) => {
+        if (err instanceof HTTPException) {
+          return err.getResponse();
+        }
+        logger.error("Unhandled error in API", {
+          error: err,
+          context: { path: c.req.path, method: c.req.method },
+        });
+        return c.json({ error: "Internal server error" }, 500);
       })
   );
 };

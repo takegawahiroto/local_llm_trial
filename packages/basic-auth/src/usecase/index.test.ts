@@ -1,6 +1,6 @@
 import { NoopTransactionManager } from "@repo/shared";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { FixedBasicAuthInfoRepository } from "../infra/db-fixed.js";
+import { FixedBasicAuthInfoRepository } from "../infra/db-mock.js";
 import { argon2PasswordHasher } from "../infra/password-hasher-argon2.js";
 import { minimum8CharsPasswordPolicy } from "../infra/password-policy-min8chars.js";
 import { BasicAuthUseCase, type BasicAuthUseCaseDeps } from "./index.js";

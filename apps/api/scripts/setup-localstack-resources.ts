@@ -4,6 +4,8 @@ import { DynamoDBClient, CreateTableCommand, DescribeTableCommand, CreateTableCo
 import { S3Client, CreateBucketCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
 import { DynamoDBTable } from "@repo/shared/infra/dynamodb";
 
+process.env["NODE_ENV"] = process.env.NODE_ENV || "development";
+
 // Import configuration from config.ts
 const { env } = await import("../src/config.js");
 

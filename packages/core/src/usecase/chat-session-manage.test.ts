@@ -305,5 +305,115 @@ describe("Chat.SessionUseCase", () => {
         ChatSessionPermissionDeniedError,
       );
     });
+
+    test("getOrCreateChatSession で既存のセッションがない場合は新規作成される", async () => {
+      // 準備
+      const userId = await userUseCase.createUser({
+        name: "新規セッションテストユーザー",
+        roles: ["expert"],
+      });
+
+      const uploadInput: UploadDocumentInput = {
+        ownerId: userId,
+        tempLocalFilePath: testFilePath,
+      };
+
+      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+      // 対話セッション取得または作成
+      const input = {
+        userId,
+        documentId,
+      };
+
+      const sessionId = await chatSessionUseCase.getOrCreateChatSession(input);
+
+      expect(sessionId).toBeDefined();
+      expect(typeof sessionId).toBe("string");
+      expect(sessionId.length).toBeGreaterThan(0);
+
+      // セッションが作成されていることを確認
+      const sessions = await chatSessionUseCase.getChatSessions(userId, documentId);
+      expect(sessions).toHaveLength(1);
+      expect(sessions[0].id).toBe(sessionId);
+    });
+
+    test("getOrCreateChatSession で既存のセッションがある場合は最新のものが返される", async () => {
+      // 準備
+      const userId = await userUseCase.createUser({
+        name: "既存セッションテストユーザー",
+        roles: ["expert"],
+      });
+
+      const uploadInput: UploadDocumentInput = {
+        ownerId: userId,
+        tempLocalFilePath: testFilePath,
+      };
+
+      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+      const input = {
+        userId,
+        documentId,
+      };
+
+      // 最初のセッション作成
+      const firstSessionId = await chatSessionUseCase.createChatSession(input);
+
+      // 少し待って2番目のセッション作成
+      await new Promise(resolve => setTimeout(resolve, 10));
+      const secondSessionId = await chatSessionUseCase.createChatSession(input);
+
+      // getOrCreateChatSession で最新のセッションが返されることを確認
+      const retrievedSessionId = await chatSessionUseCase.getOrCreateChatSession(input);
+
+      expect(retrievedSessionId).toBe(secondSessionId);
+      expect(retrievedSessionId).not.toBe(firstSessionId);
+
+      // 2つのセッションが存在することを確認
+      const sessions = await chatSessionUseCase.getChatSessions(userId, documentId);
+      expect(sessions).toHaveLength(2);
+    });
+
+    test("getOrCreateChatSession で存在しないユーザーの場合はエラーになる", async () => {
+      // 準備
+      const userId = await userUseCase.createUser({
+        name: "テストユーザー",
+        roles: ["expert"],
+      });
+
+      const uploadInput: UploadDocumentInput = {
+        ownerId: userId,
+        tempLocalFilePath: testFilePath,
+      };
+
+      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+      // 存在しないユーザーIDで対話セッション取得または作成
+      const input = {
+        userId: "non-existent-user-id",
+        documentId,
+      };
+
+      await expect(chatSessionUseCase.getOrCreateChatSession(input)).rejects.toThrow(UserNotFoundError);
+    });
+
+    test("getOrCreateChatSession で存在しないドキュメントの場合はエラーになる", async () => {
+      // 準備
+      const userId = await userUseCase.createUser({
+        name: "テストユーザー",
+        roles: ["expert"],
+      });
+
+      // 存在しないドキュメントIDで対話セッション取得または作成
+      const input = {
+        userId,
+        documentId: "non-existent-document-id",
+      };
+
+      await expect(chatSessionUseCase.getOrCreateChatSession(input)).rejects.toThrow(
+        DocumentNotFoundError,
+      );
+    });
   });
 });
