@@ -1,7 +1,4 @@
-import createClient from "openapi-fetch";
-import type { paths } from "./api-schema.js";
+import { hc } from "hono/client";
+import type { App } from "@repo/api/types";
 
-export const apiClient = createClient<paths>({
-  baseUrl: window.location.origin,
-  fetch: (input, init = {}) => fetch(input, { ...init, credentials: "same-origin" }),
-});
+export const apiClient = hc<App>(window.location.origin)

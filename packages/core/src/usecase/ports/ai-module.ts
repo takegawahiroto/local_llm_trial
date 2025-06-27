@@ -32,6 +32,12 @@ export type SelectablePageInfo = {
   pagePreview: string; // ページ画像URL
 };
 
+export type ChatMessage = {
+  content: string;
+  displayContent: string;
+  chatFinished: boolean;
+};
+
 /**
  * 対話処理ポート
  * 人間のメッセージとAIの応答、対話時に表示するドキュメント取得を担当
@@ -45,7 +51,7 @@ export interface AIModulePort {
     sessionId: string,
     humanMessage: string,
     isReloaded: boolean,
-  ) => Promise<string>;
+  ) => Promise<ChatMessage>;
 
   /**
    * 対話セッション時に表示するドキュメント内容を取得

@@ -1,5 +1,6 @@
 import type {
   AIModulePort,
+  ChatMessage,
   DocumentData,
   PageContentInfo,
   SelectablePageInfo,
@@ -49,11 +50,15 @@ export class MockAIChatModule implements AIModulePort {
     _sessionId: string,
     _humanMessage: string,
     _isReloaded: boolean,
-  ): Promise<string> {
+  ): Promise<ChatMessage> {
     if (this.shouldFail) {
       throw new Error("AI module failed");
     }
-    return "Mock AI response";
+    return {
+      content: "Mock AI response",
+      displayContent: "Mock AI display response",
+      chatFinished: false,
+    };
   }
 
   async getPageContent(

@@ -3,8 +3,7 @@ import "source-map-support/register.js";
 import { serve } from "@hono/node-server";
 import { createLogger } from "@repo/shared";
 import { createApp } from "./app.js";
-import { env } from "./config.js";
-import { createDependencies } from "./di.js";
+import { env, createDependencies } from "./config.js";
 
 const logger = createLogger("main");
 

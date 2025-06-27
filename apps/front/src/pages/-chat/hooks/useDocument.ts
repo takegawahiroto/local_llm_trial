@@ -15,23 +15,24 @@ export const useDocument = (docId: string, isChatReady: boolean, isCommon: boole
     if (!docId || !userInfo?.id || !sessionId || !isChatReady) return;
 
     const fetchDoc = async () => {
-      const doc = await apiClient.GET("/api/documents/{document_id}", {
-        headers: {
-          "X-User-Id": userInfo.id,
-          "X-Session-Id": sessionId,
-          "X-Is-Common-Doc": isCommon.toString(),
-        },
-        params: {
-          path: {
-            document_id: docId,
-          },
+      const doc = await apiClient.api.documents[":document_id"].$get({
+        param: {
+          document_id: docId,
         },
       });
-      if (doc.error) {
+
+      if (!doc.ok) {
         setError("Failed to fetch document");
         return;
       }
-      setDoc(doc.data);
+      const data = await doc.json();
+      if (!data || !data.analysisResult || data.analysisResult.status !== "COMPLETED") {
+        setError("Document analysis result not found");
+        return;
+      }
+      setDoc({
+        title: data.analysisResult.title,
+      });
     };
 
     fetchDoc();

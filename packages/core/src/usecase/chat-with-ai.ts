@@ -116,7 +116,11 @@ export class ChatWithAIUseCase {
     userId: string;
     humanMessage: string;
     isFirstMessage?: boolean; // 初回メッセージかどうか
-  }): Promise<string> {
+  }): Promise<{
+    content: string;
+    displayContent: string;
+    chatFinished: boolean;
+  }> {
     try {
       const messageContent = MessageContent.fromString(input.humanMessage);
 
@@ -157,7 +161,7 @@ export class ChatWithAIUseCase {
         const aiMessage = ChatMessageModel.createAIMessage({
           sessionId: session.id,
           userId: session.userId,
-          content: aiResponseContent,
+          content: aiResponseContent.content + "\n" + aiResponseContent.displayContent,
         });
         await this.chatMessageRepository.save(tx, aiMessage);
 
@@ -165,8 +169,7 @@ export class ChatWithAIUseCase {
         const updatedSession = ChatSessionModel.updateLastUpdatedAt(session);
         await this.chatSessionRepository.save(tx, updatedSession);
       });
-      const aiResponse = aiResponseContent;
-      return aiResponse;
+      return aiResponseContent;
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to send message", { cause: error });

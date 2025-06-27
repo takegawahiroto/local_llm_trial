@@ -16,10 +16,13 @@ from knowledge_transfer.services.session import SessionDataService, UserInfo
 from .settings import Settings, dummy_settings
 
 # OpenAPI出力等に使うダミー設定
-if os.getenv("DANGEROUSLY_USE_DUMMY_ENV", "0") == "1":
+environment = os.getenv("ENVIRONMENT", "production")
+if environment == "dummy":
     settings = dummy_settings()
+elif environment == "dev":
+    settings = Settings(_env_file=(".env.development", ".env.local"))
 else:
-    settings = Settings()  # type: ignore
+    settings = Settings()
 
 openai_adapter = LLMServiceAdapter(
     client=AzureOpenAI(
@@ -91,19 +94,19 @@ def create_session_data_service(
 def load_document_upload_result(path: str) -> DocumentUploadResult:
     """
     S3 URI/ローカルパス両対応のDocumentUploadResult読み込み
-    
+
     Args:
         path: ローカルファイルパス または S3 URI (s3://bucket/key)
-    
+
     Returns:
         DocumentUploadResult: 読み込み結果
-    
+
     Raises:
         ValueError: 無効なS3 URI
         FileNotFoundError: ファイル/オブジェクトが存在しない
         boto3.exceptions.*: S3アクセスエラー
     """
-    if path.startswith('s3://'):
+    if path.startswith("s3://"):
         return _load_from_s3(path)
     else:
         return DocumentUploadResult.from_json_file(path)
@@ -112,47 +115,50 @@ def load_document_upload_result(path: str) -> DocumentUploadResult:
 def _load_from_s3(s3_uri: str) -> DocumentUploadResult:
     """
     S3からJSONファイルを読み込みDocumentUploadResultを作成
-    
+
     Args:
         s3_uri: S3 URI (s3://bucket/key)
-    
+
     Returns:
         DocumentUploadResult: 読み込み結果
     """
     # S3 URI解析
     parsed = urlparse(s3_uri)
-    if parsed.scheme != 's3':
+    if parsed.scheme != "s3":
         raise ValueError(f"Invalid S3 URI: {s3_uri}")
-    
+
     bucket = parsed.netloc
-    key = parsed.path.lstrip('/')
-    
+    key = parsed.path.lstrip("/")
+
     if not bucket or not key:
         raise ValueError(f"Invalid S3 URI format: {s3_uri}")
-    
+
     # S3クライアント作成（設定統一）
     s3_client = boto3.client(
-        's3',
+        "s3",
         endpoint_url=settings.S3_ENDPOINT_URL,
-        region_name=getattr(settings, 'AWS_REGION', 'ap-northeast-1')
+        region_name=getattr(settings, "AWS_REGION", "ap-northeast-1"),
     )
-    
+
     # S3からファイル取得
     try:
         response = s3_client.get_object(Bucket=bucket, Key=key)
-        json_content = response['Body'].read()
-        
+        json_content = response["Body"].read()
+
         # JSONパース
         try:
-            data = json.loads(json_content.decode('utf-8'))
+            data = json.loads(json_content.decode("utf-8"))
         except json.JSONDecodeError as e:
             raise ValueError(f"Invalid JSON in S3 object {s3_uri}: {e}")
-        
+
         # DocumentUploadResult作成
         return DocumentUploadResult(**data)
-        
+
     except Exception as e:
         # S3関連のエラーをチェック
-        if hasattr(e, 'response') and e.response.get('Error', {}).get('Code') == 'NoSuchKey':
+        if (
+            hasattr(e, "response")
+            and e.response.get("Error", {}).get("Code") == "NoSuchKey"
+        ):
             raise FileNotFoundError(f"S3 object not found: {s3_uri}")
         raise

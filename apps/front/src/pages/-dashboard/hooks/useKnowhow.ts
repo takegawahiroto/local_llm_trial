@@ -12,13 +12,12 @@ export function useKnowhows() {
       setIsLoading(true);
       setError("");
       try {
-        const res = await apiClient.GET("/api/knowhows", {});
-        if (res.error) {
+        const res = await apiClient.api.knowhows.$get({});
+        if (!res.ok) {
           console.error((res as any).error);
           return;
         }
-        const docsObj = Object.assign({}, ...res.data);
-        setDocuments(docsObj);
+        setDocuments({});
       } catch (err) {
         console.error("Error fetching documents:", err);
         setError((err as Error).message);

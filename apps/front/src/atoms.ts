@@ -9,27 +9,25 @@ import { apiClient } from "./api-client.js";
 
 /// documents
 const documentsAtom = atom(async () => {
-  const response = await apiClient.GET("/api/documents");
-  if (response.error) {
+  const response = await apiClient.api.documents.$get();
+  if (!response.ok) {
     console.error((response as any).error);
     throw new Error("Failed to fetch documents");
   }
 
-  return response.data;
+  const data = await response.json();
+  if (!data) {
+    console.error("No documents found");
+    throw new Error("No documents found");
+  }
+  return data.documents;
 });
 
 export const useDocuments = ({ searchQuery }: { searchQuery?: string }) => {
   const documents = useAtomValue(documentsAtom);
-  const query = searchQuery?.trim();
-  const filtered = documents.filter(
-    (doc) =>
-      doc.title.toLowerCase().includes(query?.toLowerCase() || "") ||
-      doc.content_summary.toLowerCase().includes(query?.toLowerCase() || ""),
-  );
 
   return {
-    documents: filtered,
-    hasSearched: !!query,
+    documents,
   };
 };
 
@@ -49,14 +47,13 @@ export const useUserDocuments = ({
   const fetchDocuments = useCallback(async () => {
     if (!userId) return;
     try {
-      const res = await apiClient.GET("/api/documents", {
-        headers: { "X-User-Id": userId },
-      });
-      if (res.error) {
+      const res = await apiClient.api.documents.$get();
+      if (!res.ok) {
         console.error((res as any).error);
         return;
       }
-      setDocuments(res.data);
+      const data = await res.json();
+      setDocuments(data.documents);
     } catch (err) {
       console.error("Error fetching documents:", err);
     } finally {
@@ -71,18 +68,10 @@ export const useUserDocuments = ({
     return () => clearInterval(interval);
   }, [fetchDocuments]);
 
-  const query = searchQuery.trim();
-  const filtered = documents.filter(
-    (doc) =>
-      doc.title.toLowerCase().includes(query.toLowerCase()) ||
-      doc.content_summary.toLowerCase().includes(query.toLowerCase()),
-  );
-
   return {
-    documents: filtered,
+    documents,
     setDocuments,
     isLoading,
-    hasSearched: !!query,
   };
 };
 

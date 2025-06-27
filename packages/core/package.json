@@ -18,6 +18,10 @@
     "./test-utils": {
       "types": "./src/test-utils.ts",
       "default": "./dist/test-utils.js"
+    },
+    "./schema": {
+      "types": "./src/schema.ts",
+      "default": "./dist/schema.js"
     }
   },
   "dependencies": {

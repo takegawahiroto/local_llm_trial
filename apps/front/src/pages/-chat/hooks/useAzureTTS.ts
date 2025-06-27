@@ -29,14 +29,15 @@ const useAzureTTS = () => {
       }
       const sdk = await import("microsoft-cognitiveservices-speech-sdk");
 
-      const token = await apiClient.GET("/api/speach-token");
-      if (token.error || !token.data) {
+      const token = await apiClient.api["speach-token"].$get({});
+      if (!token.ok) {
         setError(`Failed to get speech token: ${token}`);
         return;
       }
+      const data = await token.json();
       const speechConfig = sdk.SpeechConfig.fromAuthorizationToken(
-        token.data.token,
-        token.data.region,
+        data.token,
+        data.region,
       );
       speechConfig.speechSynthesisVoiceName = voiceName;
       speechConfig.speechSynthesisLanguage = "ja-JP";

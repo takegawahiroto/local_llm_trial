@@ -97,7 +97,7 @@ export const createApp = async (
           }),
         ),
         async (c) => {
-          const correctedText = aiChatUseCase.correctText({
+          const correctedText = await aiChatUseCase.correctText({
             message: c.req.valid("json").message,
             context: c.req.valid("json").context,
             userId: c.get(basicAuthUserIdKey),
@@ -203,10 +203,7 @@ export const createApp = async (
         if (!document) {
           return c.json({ error: "Document not found" }, 404);
         }
-        if (!document.analysisResult) {
-          return c.json({ error: "Document analysis result not found" }, 404);
-        }
-        return c.json({ ...document.analysisResult });
+        return c.json(document);
       })
       .get("/api/documents/:document_id/images/*", async (c) => {
         const documentId = c.req.param("document_id");
@@ -301,8 +298,8 @@ export const createApp = async (
       })
 
       // Knowhow routes
-      .get("/api/knowhows", async (_c) => {
-        throw new Error("Not implemented");
+      .get("/api/knowhows", async (c) => {
+        return c.json([]);
       })
   );
 };

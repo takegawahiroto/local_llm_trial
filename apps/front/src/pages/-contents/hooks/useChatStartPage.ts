@@ -17,20 +17,16 @@ export const useChatStartPage = (docId: string, isCommon: boolean) => {
 
     setIsLoading(true);
     try {
-      const res = await apiClient.POST("/api/chat/start-page", {
-        headers: {
-          "X-User-Id": userInfo.id,
-          "X-Is-Common-Doc": isCommon.toString(),
-        },
-        body: {
+      const res = await apiClient.api.chat[":session_id"]["select-page"].$post({
+        param: {
           session_id: sessionId,
-          document_id: docId,
-          start_page: startPage,
         },
-        parseAs: "json",
+        json: {
+          page_number: startPage,
+        },
       });
 
-      if (res.response.ok) {
+      if (res.ok) {
         onSessionInitializedWithReplanning();
         navigate({ path: "/" });
       } else {

@@ -15,8 +15,6 @@ export const basicAuthInfoTable = defineDynamoDBTableWithSK({
     { AttributeName: "PK", AttributeType: "S" }, // String type for username
     { AttributeName: "SK", AttributeType: "S" }, // String type for fixed value "USER"
   ],
-  LocalSecondaryIndexes: [],
-  GlobalSecondaryIndexes: [],
 });
 
 /**

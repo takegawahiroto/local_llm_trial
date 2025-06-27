@@ -47,39 +47,27 @@ export const useChat = (
       const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
       try {
-        const res = await apiClient.POST("/api/chat", {
-          headers: {
-            "X-User-Id": userInfo?.id,
-            "X-Is-Common-Doc": isCommon.toString(),
-          },
-          body: {
-            session_id: session_id,
-            document_id: document_id,
+        const res = await apiClient.api.chat[":session_id"].$post({
+          param: { session_id },
+          json: {
             message: newUserMessage,
-            user_name: userInfo?.name,
-            user_department: userInfo?.department,
-            is_initial_message: newUserMessage === "",
           },
-          parseAs: "json",
-          signal: controller.signal,
-        });
-        if (res.error) {
-          console.error("Error in chat API response:", res.error);
+        }, { init: { signal: controller.signal } });
+        if (!res.ok) {
+          console.error("Error in chat API response:", await res.json());
           throw new Error("Chat API error");
         }
 
-        const { messages } = res.data;
-        const lastMessage = messages[messages.length - 1];
+        const { message } = await res.json();
         const messageId = randomId();
         setScrollToAnchor(messageId);
         setChatMessages((prev) => [
           ...prev,
           {
             id: messageId,
-            role: "assistant",
-            content: lastMessage.content,
-            display_content: lastMessage.display_content,
-            chat_finished: lastMessage.chat_finished,
+            content: message.content,
+            display_content: message.displayContent,
+            chat_finished: message.chatFinished,
           } satisfies ChatMessageWithId,
         ]);
       } catch (err) {

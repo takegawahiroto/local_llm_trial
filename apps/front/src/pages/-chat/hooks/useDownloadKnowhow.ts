@@ -7,24 +7,19 @@ export const useDownloadKnowhow = (isCommon: boolean) => {
 
   const downloadKnowhow = useCallback(
     async (docId: string, sessionId: string) => {
-      const res = await apiClient.GET("/api/chat/download/{document_id}/{session_id}", {
-        headers: {
-          "X-User-Id": userInfo?.id,
-          "X-Is-Common-Doc": isCommon.toString(),
-        },
-        params: {
-          path: {
+      const res = await apiClient.api.chat[":session_id"].download.$get(
+        {
+          param: {
             session_id: sessionId,
-            document_id: docId,
           },
         },
-        parseAs: "blob",
-      });
-      if (res.error) {
-        throw new Error(`Failed to download knowhow: ${res.error}`);
+      );
+      if (!res.ok) {
+        throw new Error(`Failed to download knowhow: ${await res.text()}`);
       }
 
-      const url = window.URL.createObjectURL(res.data);
+      const data = await res.blob();
+      const url = window.URL.createObjectURL(data);
       const a = document.createElement("a");
       a.href = url;
       a.download = `knowhow_${docId}_${sessionId}.csv`;

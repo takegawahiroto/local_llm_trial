@@ -15,33 +15,31 @@ export const useUploadDocument = () => {
       setError("");
 
       if (!userInfo) {
-        setError("User information not found");
         setIsUploading(false);
+        setError("User information not found");
         return null;
       }
 
       const formData = new FormData();
-      formData.append("document_id", crypto.randomUUID());
       formData.append("title", title);
       formData.append("file", file);
 
       try {
-        const res = await apiClient.POST("/api/documents/upload", {
-          headers: { "X-User-Id": userInfo.id },
-          body: formData as any,
-          parseAs: "json",
+        const res = await apiClient.api.documents.upload.$post({}, {
+          init: {
+            body: formData,
+          }
         });
-        if (res.error) {
-          setError(`Upload failed: ${res.error}`);
+        if (!res.ok) {
+          setError(`Upload failed: ${await res.text()}`);
           return null;
         }
-        const { id, title, status } = res.data;
+        const { id } = await res.json();
 
         const newDoc: DocumentSummary = {
           id,
           title: title,
           content_summary: "",
-          status: status,
         };
         return newDoc;
       } catch (err) {

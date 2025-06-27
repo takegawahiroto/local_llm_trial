@@ -3,7 +3,7 @@ import { apiClient } from "@/api-client";
 import type { DocumentContentDetail } from "@/types";
 import { fetchUserInfo } from "@/utils/localStorageUtils";
 
-export const useDocumentContent = (docId: string, isCommon: boolean) => {
+export const useDocumentContent = (docId: string, sessionId: string, isCommon: boolean) => {
   const [doc, setDoc] = useState<DocumentContentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -12,22 +12,17 @@ export const useDocumentContent = (docId: string, isCommon: boolean) => {
   useEffect(() => {
     if (!docId || !userInfo?.id) return;
     const fetchDoc = async () => {
-      const doc = await apiClient.GET("/api/documents/{document_id}/contents", {
-        headers: {
-          "X-User-Id": userInfo.id,
-          "X-Is-Common-Doc": isCommon.toString(),
-        },
-        params: {
-          path: {
-            document_id: docId,
-          },
-        },
+      const doc = await apiClient.api.chat[":session_id"]["selectable-pages"].$get({
+        param: {
+          session_id: sessionId,
+        }
       });
-      if (doc.error) {
+      if (!doc.ok) {
         setError("Failed to fetch document");
         return;
       }
-      setDoc(doc.data);
+      const data = await doc.json();
+      setDoc(data);
     };
 
     fetchDoc();

@@ -5,7 +5,7 @@ import { createTestDynamoDBClient, setupTestDynamoDBTables } from "@repo/core/te
 import { hc } from "hono/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { App } from "../app.js";
-import { createDependencies } from "../di.js";
+import { createDependencies } from "../config.js";
 
 describe("API Integration Tests", () => {
   let serverProcess: ChildProcess;

@@ -20,12 +20,9 @@ export const useDeleteDocument = () => {
       }
 
       try {
-        await apiClient.DELETE("/api/documents/{document_id}", {
-          headers: { "X-User-Id": userInfo.id },
-          params: {
-            path: {
-              document_id: docId,
-            },
+        await apiClient.api.documents[":document_id"].$delete({
+          param: {
+            document_id: docId,
           },
         });
         return true;

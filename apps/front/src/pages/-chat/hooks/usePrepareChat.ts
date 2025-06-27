@@ -18,29 +18,37 @@ export const usePrepareChat = (docId: string, isCommon: boolean) => {
     const maxTime = 6 * 60 * 1000;
     let remainingTime = maxTime;
 
+    const start = async () => {
+      console.log("preparing chat ...", sessionId, isSessionInitialized, docId);
+      const res = await apiClient.api.chat[":session_id"].prepare.$post({
+        param: { session_id: sessionId },
+      });
+
+      if (!isMounted) return;
+
+      if (res.ok) {
+        onSessionInitialized();
+        setTimeout(poll, 100);
+      } else {
+        setTimeout(start, 5000);
+      }
+    }
+
     const poll = async () => {
       try {
-        console.log("Checking chat readiness...", sessionId, isSessionInitialized, docId);
-        const res = await apiClient.POST("/api/chat/prepare", {
-          headers: {
-            "X-User-Id": userInfo.id,
-            "X-Is-Common-Doc": isCommon.toString(),
-          },
-          body: {
-            session_id: sessionId,
-            document_id: docId,
-            is_initial_session: isInitialRef.current,
-          },
-          parseAs: "json",
+        console.log("Checking chat ready...", sessionId, isSessionInitialized, docId);
+        const res = await apiClient.api.chat[":session_id"].ready.$get({
+          param: { session_id: sessionId },
         });
 
-        if (res.response.ok) {
+        if (res.ok) {
           onSessionInitialized();
         }
 
         if (!isMounted) return;
 
-        if (res.data?.ready) {
+        const data = await res.json();
+        if (data.ready) {
           setIsChatReady(true);
         } else {
           if (isInitialRef.current === true) {

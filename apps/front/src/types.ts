@@ -1,13 +1,15 @@
-import type { paths } from "./api-schema.js";
+import { App } from "@repo/api/types";
 
-export type ChatMessage =
-  paths["/api/chat"]["post"]["responses"]["200"]["content"]["application/json"]["messages"][0];
+export type ChatMessage = {
+  content: string;
+  chat_finished: boolean;
+  display_content: string;
+}
 
-export type DocumentDetail =
-  paths["/api/documents/{document_id}"]["get"]["responses"]["200"]["content"]["application/json"];
+export type DocumentDetail = {
+  title: string
+}
 
-export type DocumentSummary =
-  paths["/api/documents"]["get"]["responses"]["200"]["content"]["application/json"][0];
+export type DocumentSummary = {}
 
-export type DocumentContentDetail =
-  paths["/api/documents/{document_id}/contents"]["get"]["responses"]["200"]["content"]["application/json"];
+export type DocumentContentDetail = {}

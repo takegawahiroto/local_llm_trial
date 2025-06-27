@@ -2,6 +2,7 @@ import type { paths } from "@repo/python-api/api_schema";
 import createClient from "openapi-fetch";
 import type {
   AIModulePort,
+  ChatMessage,
   DocumentData,
   PageContentInfo,
   SelectablePageInfo,
@@ -30,7 +31,7 @@ export class APIAIModulePort implements AIModulePort {
     sessionId: string,
     humanMessage: string,
     isReloaded: boolean,
-  ): Promise<string> {
+  ): Promise<ChatMessage> {
     const { data, error } = await this.client.POST("/chat/{session_id}/completion", {
       params: {
         path: { session_id: sessionId },
@@ -50,7 +51,11 @@ export class APIAIModulePort implements AIModulePort {
 
     // 最後のassistantメッセージのcontentを返す
     const assistantMessage = data.messages.find((m) => m.role === "assistant");
-    return assistantMessage?.content || "";
+    return {
+      content: assistantMessage?.content || "",
+      displayContent: assistantMessage?.display_text || "",
+      chatFinished: assistantMessage?.chat_finished || false,
+    };
   }
 
   async getPageContent(

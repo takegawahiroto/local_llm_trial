@@ -42,14 +42,14 @@ const useAzureSpeechToText = ({ language, dict = [] }: { language: string; dict?
       intermediateText: "",
     });
 
-    const tokenRes = await apiClient.GET("/api/speach-token");
-    if (tokenRes.error || !tokenRes.data) {
+    const tokenRes = await apiClient.api["speach-token"].$get();
+    if (!tokenRes.ok) {
       throw new Error(`Failed to get speech token: ${tokenRes}`);
     }
-    //const speechConfig = speechSdk.SpeechConfig.fromEndpoint(new URL(`${API_BASE_URL ?? window.location.origin}/api/stt-ws-proxy`), "dummy");
+    const data = await tokenRes.json();
     const speechConfig = speechSdk.SpeechConfig.fromAuthorizationToken(
-      tokenRes.data.token,
-      tokenRes.data.region,
+      data.token,
+      data.region,
     );
     speechConfig.speechRecognitionLanguage = language;
 
@@ -98,6 +98,21 @@ const useAzureSpeechToText = ({ language, dict = [] }: { language: string; dict?
     return recognizer;
   }, [language, dict]);
 
+  const stopRecognition = useCallback(async () => {
+    console.log("stopRecognition");
+    await new Promise<void>((resolve, reject) => {
+      setSttState({ finalText: "", intermediateText: "", state: "stopped" });
+      setRecognizer(null);
+      if (recognizer) {
+        recognizer.stopContinuousRecognitionAsync(() => {
+          recognizer.close();
+          resolve();
+        }, reject);
+      } else {
+        resolve();
+      }
+    });
+  }, [recognizer]);
   const startRecognition = useCallback(async () => {
     console.log("startRecognition");
     if (recognizer) {
@@ -128,22 +143,6 @@ const useAzureSpeechToText = ({ language, dict = [] }: { language: string; dict?
       throw e;
     }
   }, [createRecognizer, recognizer, stopRecognition]);
-
-  const stopRecognition = useCallback(async () => {
-    console.log("stopRecognition");
-    await new Promise<void>((resolve, reject) => {
-      setSttState({ finalText: "", intermediateText: "", state: "stopped" });
-      setRecognizer(null);
-      if (recognizer) {
-        recognizer.stopContinuousRecognitionAsync(() => {
-          recognizer.close();
-          resolve();
-        }, reject);
-      } else {
-        resolve();
-      }
-    });
-  }, [recognizer]);
 
   const clear = useCallback(() => {
     console.log("clear");

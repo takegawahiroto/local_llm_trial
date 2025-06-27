@@ -29,17 +29,14 @@ export async function createBasicAuthInfoRepositories() {
 export async function createBasicAuthUseCase(deps: {
   transactionManager: TransactionManager;
   basicAuthInfoRepository: BasicAuthInfoRepository;
+  passwordPolicy: PasswordPolicy;
+  passwordHasher: PasswordHasher;
   config?: ConstructorParameters<typeof BasicAuthUseCase>[0]["config"];
-  passwordPolicy?: PasswordPolicy;
-  passwordHasher?: PasswordHasher;
 }): Promise<BasicAuthUseCase> {
-  const { argon2PasswordHasher } = await import("./infra/password-hasher-argon2.js");
-  const { minimum8CharsPasswordPolicy } = await import("./infra/password-policy-min8chars.js");
-
   return new BasicAuthUseCase({
     basicAuthInfoRepo: deps.basicAuthInfoRepository,
-    passwordPolicy: deps.passwordPolicy ?? minimum8CharsPasswordPolicy,
-    passwordHasher: deps.passwordHasher ?? argon2PasswordHasher,
+    passwordPolicy: deps.passwordPolicy,
+    passwordHasher: deps.passwordHasher,
     transactionManager: deps.transactionManager,
     config: deps.config,
   });
@@ -63,8 +60,8 @@ export async function createBasicAuthDependencies(config: {
         tableName?: string;
       };
   basicAuthConfig?: ConstructorParameters<typeof BasicAuthUseCase>[0]["config"];
-  passwordPolicy?: PasswordPolicy;
-  passwordHasher?: PasswordHasher;
+  passwordPolicy: PasswordPolicy;
+  passwordHasher: PasswordHasher;
 }) {
   const repositories = await createBasicAuthInfoRepositories();
 

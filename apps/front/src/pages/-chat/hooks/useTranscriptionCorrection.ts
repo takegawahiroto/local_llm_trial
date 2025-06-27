@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { ChatMessage } from "@/types";
+import { apiClient } from "@/api-client";
 
 interface UseTranscriptionCorrectionProps {
   chatHistory?: ChatMessage[];
@@ -29,15 +30,14 @@ export function useTranscriptionCorrection({
         const recentChatHistory = chatHistory.slice(-5);
 
         // FastAPIエンドポイントを呼び出して修正を行う
-        const response = await fetch("/api/correct-transcription", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text,
-            chatHistory: recentChatHistory,
-            documentTitle,
-            documentContent,
-          }),
+        const response = await apiClient.api.chat["correct-transcription"].$post({
+          json: {
+            message: text,
+            context: {
+              documentContent: documentContent || "",
+              lastMessages: recentChatHistory.map((msg) => msg.content),
+            },
+          },
         });
 
         if (!response.ok) throw new Error("Failed to correct transcription");

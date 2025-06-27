@@ -3,8 +3,8 @@
   "version": "0.0.0",
   "scripts": {
     "postinstall": "uv sync --all-groups",
-    "build": "DANGEROUSLY_USE_DUMMY_ENV=1 python $(pnpm -w exec pwd)/scripts/fastapi-to-ts.py --pyproj . --app api_algo.app.app --output ./dist/api_schema.d.ts",
-    "dev": "uv run uvicorn api_algo.app.app:app --reload --host 0.0.0.0 --port 8000",
+    "build": "export ENVIRONMENT=dummy && python $(pnpm -w exec pwd)/scripts/fastapi-to-ts.py --pyproj . --app api_algo.app.app --output ./dist/api_schema.d.ts",
+    "dev": "export ENVIRONMENT=dev && uv run uvicorn api_algo.app:app --reload --host 0.0.0.0 --port 8000",
     "lint": "uv run ruff check",
     "test": "uv run pytest tests/integration/ -v"
   },
