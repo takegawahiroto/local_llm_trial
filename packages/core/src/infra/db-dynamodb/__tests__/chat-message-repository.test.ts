@@ -1,26 +1,23 @@
 import type { TransactionManager } from "@repo/shared";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
-import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
-import { ChatMessageModel, ChatSessionId } from "../../../domain/chat/index.js";
+import {
+  ChatMessageModel,
+  type ChatMessageRepository,
+  ChatSessionId,
+} from "../../../domain/chat/index.js";
 import { UserId } from "../../../domain/user/index.js";
-import { createTestDynamoDBClient, setupTestDynamoDBTables } from "./dynamodb-test-setup.js";
+import { setupDynamoDBTestContainer } from "./dynamodb-test-setup.js";
 
 describe("DynamoDB.ChatMessage", () => {
-  let repositories: Awaited<ReturnType<typeof createRepositories>>;
-  let chatMessageRepo: Awaited<ReturnType<typeof createRepositories>>["chatMessageRepository"];
+  let chatMessageRepo: ChatMessageRepository;
   let txManager: TransactionManager;
 
   beforeEach(async () => {
-    const docClient = await createTestDynamoDBClient();
-    const { tableNames, deleteTables } = await setupTestDynamoDBTables(docClient);
+    const { container, deps, deleteTables } = await setupDynamoDBTestContainer();
     onTestFinished(deleteTables);
 
-    const { transactionAdapter, transactionManager } =
-      await createDynamoDBTransactionManager(docClient);
-    txManager = transactionManager;
-
-    repositories = await createRepositories(transactionAdapter, tableNames);
-    chatMessageRepo = repositories.chatMessageRepository;
+    txManager = await container.resolve(deps.transactionManager);
+    chatMessageRepo = await container.resolve(deps.chatMessageRepository);
   });
 
   afterEach(() => {
@@ -45,7 +42,7 @@ describe("DynamoDB.ChatMessage", () => {
 
       // 保存されたメッセージをセッション検索で確認
       const sessionMessages = await txManager.executeInTx(async (tx) => {
-        return await repositories.chatMessageRepository.findBySessionId(tx, message.sessionId);
+        return await chatMessageRepo.findBySessionId(tx, message.sessionId);
       });
       const savedMessage = sessionMessages.find((m) => m.id === message.id);
       expect(savedMessage).toEqual(message);

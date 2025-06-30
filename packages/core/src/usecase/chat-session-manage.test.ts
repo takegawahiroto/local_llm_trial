@@ -1,13 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import {
-  createChatSessionUseCase,
-  createDocumentAnalysisQueuePorts,
-  createDocumentMetadataExtractorPorts,
-  createDocumentStoragePorts,
-  createDocumentUploadUseCase,
-  createUserProfileUseCase,
-} from "../deps.js";
-import {
   ChatSessionNotFoundError,
   ChatSessionPermissionDeniedError,
 } from "../domain/chat/index.js";
@@ -15,7 +7,7 @@ import { DocumentNotFoundError } from "../domain/document/index.js";
 import { UserNotFoundError } from "../domain/user/index.js";
 import type { ChatSessionUseCase } from "./chat-session-manage.js";
 import type { DocumentUploadUseCase, UploadDocumentInput } from "./document-upload.js";
-import { createTempDir, createTestFile, setupDb } from "./test-shared.js";
+import { createTestFile, setupDbAndContainer } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("Chat.SessionUseCase", () => {
@@ -25,40 +17,12 @@ describe("Chat.SessionUseCase", () => {
   let testFilePath: string;
 
   beforeEach(async () => {
-    const tempDir = createTempDir();
-    const { transactionManager, repositories } = await setupDb();
-
-    // Create ports
-    const documentStoragePorts = await createDocumentStoragePorts();
-    const documentMetadataExtractorPorts = await createDocumentMetadataExtractorPorts();
-    const documentAnalysisQueuePorts = await createDocumentAnalysisQueuePorts();
-
-    const documentStorage = await documentStoragePorts.local(tempDir);
-    const documentMetadataExtractor = await documentMetadataExtractorPorts.pdfjs();
-    const documentAnalysisQueue = await documentAnalysisQueuePorts.mock();
+    const { tokens, container } = await setupDbAndContainer();
 
     // Create use cases
-    userUseCase = createUserProfileUseCase({
-      transactionManager,
-      userRepository: repositories.userRepository,
-    });
-
-    documentUploadUseCase = createDocumentUploadUseCase({
-      transactionManager,
-      documentRepository: repositories.documentRepository,
-      documentStorage,
-      metadataExtractor: documentMetadataExtractor,
-      analysisQueue: documentAnalysisQueue,
-    });
-
-    chatSessionUseCase = createChatSessionUseCase({
-      transactionManager,
-      chatSessionRepository: repositories.chatSessionRepository,
-      chatMessageRepository: repositories.chatMessageRepository,
-      documentRepository: repositories.documentRepository,
-      userRepository: repositories.userRepository,
-    });
-
+    userUseCase = await container.resolve(tokens.userProfileUseCase);
+    documentUploadUseCase = await container.resolve(tokens.documentUploadUseCase);
+    chatSessionUseCase = await container.resolve(tokens.chatSessionUseCase);
     testFilePath = await createTestFile("sample.pdf");
   });
 
@@ -75,6 +39,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "テストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -102,6 +67,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "テストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -143,6 +109,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "テストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -174,6 +141,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "テストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -206,6 +174,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "テストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -258,6 +227,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput: UploadDocumentInput = {
         ownerId: user1Id,
         tempLocalFilePath: testFilePath,
+        title: "ユーザー1のドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -291,6 +261,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput: UploadDocumentInput = {
         ownerId: owner,
         tempLocalFilePath: testFilePath,
+        title: "所有者のドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -316,6 +287,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "新規セッションテストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -348,6 +320,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "既存セッションテストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -361,7 +334,7 @@ describe("Chat.SessionUseCase", () => {
       const firstSessionId = await chatSessionUseCase.createChatSession(input);
 
       // 少し待って2番目のセッション作成
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await new Promise((resolve) => setTimeout(resolve, 10));
       const secondSessionId = await chatSessionUseCase.createChatSession(input);
 
       // getOrCreateChatSession で最新のセッションが返されることを確認
@@ -385,6 +358,7 @@ describe("Chat.SessionUseCase", () => {
       const uploadInput: UploadDocumentInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "テストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -395,7 +369,9 @@ describe("Chat.SessionUseCase", () => {
         documentId,
       };
 
-      await expect(chatSessionUseCase.getOrCreateChatSession(input)).rejects.toThrow(UserNotFoundError);
+      await expect(chatSessionUseCase.getOrCreateChatSession(input)).rejects.toThrow(
+        UserNotFoundError,
+      );
     });
 
     test("getOrCreateChatSession で存在しないドキュメントの場合はエラーになる", async () => {

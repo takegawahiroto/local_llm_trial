@@ -1,27 +1,33 @@
 import { createWriteStream, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname } from "node:path";
+import { DIContainer } from "@repo/shared";
 import PDFDocument from "pdfkit";
 import { onTestFinished } from "vitest";
-import { createDynamoDBTransactionManager, createRepositories } from "../deps.js";
+
+import { testConfig } from "../config.js";
+import { registerCoreDependencies } from "../deps.js";
+import { LocalDocumentStorage } from "../infra/ports/document-storage/local-document-storage.js";
 import { createTestDynamoDBClient, setupTestDynamoDBTables } from "../test-utils.js";
 
 /**
  * テスト用のDynamoDBデータベースを初期化し、テーブルを作成
  */
-export const setupDb = async () => {
+export const setupDbAndContainer = async () => {
+  const container = new DIContainer();
   const docClient = await createTestDynamoDBClient();
-  const { tableNames, deleteTables } = await setupTestDynamoDBTables(docClient);
+  const config = await testConfig();
+
+  const { deleteTables } = await setupTestDynamoDBTables(docClient, config.dynamoDBTableNames);
   onTestFinished(deleteTables);
 
-  // トランザクションマネージャーを作成
-  const { transactionManager, transactionAdapter } =
-    await createDynamoDBTransactionManager(docClient);
+  const tokens = registerCoreDependencies(container, config);
+  container.overrideValue(tokens.documentStorage, new LocalDocumentStorage(createTempDir()));
 
-  // リポジトリを作成
-  const repositories = await createRepositories(transactionAdapter, tableNames);
-
-  return { transactionManager, repositories };
+  return {
+    tokens: { ...tokens },
+    container,
+  };
 };
 
 /**
@@ -44,13 +50,19 @@ export const createTempDir = () => {
  * @param filename - 作成するファイル名
  * @param content - ファイルに書き込む内容。省略時はPDFヘッダーを含むダミーPDFを作成
  */
-export const createTestFile = async (filename: string, content?: string) => {
+export const createTestFile = async (
+  filename: string,
+  content?: string,
+  enableAutoRemove?: boolean,
+) => {
   const tempDir = mkdtempSync(`${tmpdir()}/test-file`);
-  onTestFinished(() => {
-    try {
-      rmSync(tempDir, { recursive: true, force: true });
-    } catch {}
-  });
+  if (enableAutoRemove !== false) {
+    onTestFinished(() => {
+      try {
+        rmSync(tempDir, { recursive: true, force: true });
+      } catch {}
+    });
+  }
   const filePath = `${tempDir}/${filename}`;
 
   mkdirSync(dirname(filePath), { recursive: true });

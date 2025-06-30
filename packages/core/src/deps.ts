@@ -1,16 +1,26 @@
-import type { BasicAuthUseCase } from "@repo/basic-auth";
-import { createBasicAuthUseCase } from "@repo/basic-auth";
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { fromEnv } from "@aws-sdk/credential-provider-env";
+import {
+  createCredentialChain,
+  fromIni,
+  fromInstanceMetadata,
+} from "@aws-sdk/credential-providers";
+import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { registerBasicAuthDependencies } from "@repo/basic-auth";
 import { argon2PasswordHasher } from "@repo/basic-auth/infra/password-hasher-argon2";
 import { minimum8CharsPasswordPolicy } from "@repo/basic-auth/infra/password-policy-min8chars";
+import type { DependencyToken, DIContainer } from "@repo/shared";
 import {
   AsyncLocalStorageTransactionManager,
   type TransactionAdapter,
   type TransactionManager,
 } from "@repo/shared";
-import type { DynamoDBTransaction } from "@repo/shared/infra/dynamodb";
-import type { ChatMessageRepository, ChatSessionRepository } from "./domain/chat/repository.js";
-import type { DocumentRepository } from "./domain/document/repository.js";
-import type { UserRepository } from "./domain/user/repository.js";
+import { type DynamoDBTransaction, TransactionalDynamoDB } from "@repo/shared/infra/dynamodb";
+import { z } from "zod";
+import { DynamoDBChatMessageRepository } from "./infra/db-dynamodb/chat-message-repository.js";
+import { DynamoDBChatSessionRepository } from "./infra/db-dynamodb/chat-session-repository.js";
+import { DynamoDBDocumentRepository } from "./infra/db-dynamodb/document-repository.js";
+import { DynamoDBUserRepository } from "./infra/db-dynamodb/user-repository.js";
 import {
   ChatSessionUseCase,
   ChatWithAIUseCase,
@@ -26,291 +36,323 @@ import type {
   TextCorrectionPort,
 } from "./usecase/ports/index.js";
 
-// Transaction Management
-export async function createDynamoDBTransactionManager(
-  client: import("@aws-sdk/lib-dynamodb").DynamoDBDocumentClient,
-): Promise<{
-  transactionManager: TransactionManager;
-  transactionAdapter: TransactionAdapter<DynamoDBTransaction>;
-}> {
-  const { TransactionalDynamoDB } = await import("@repo/shared/infra/dynamodb");
-  const marker = Symbol("DynamoDBTransactionManager");
+export const coreConfigSchema = z.object({
+  s3EndpointUrl: z.string().optional(),
+  dynamoDBEndpointUrl: z.string().optional(),
 
-  const transactionManager = new AsyncLocalStorageTransactionManager<DynamoDBTransaction>(
-    new TransactionalDynamoDB(client),
-    marker,
+  dynamoDBTableNames: z.object({
+    chatSession: z.string(),
+    chatMessage: z.string(),
+    document: z.string(),
+    user: z.string(),
+    basicAuthInfo: z.string(),
+  }),
+  aiModule: z.union([
+    z.object({ type: z.literal("api"), baseUrl: z.string() }),
+    z.object({ type: z.literal("mock") }),
+  ]),
+  documentAnalysisQueue: z.union([
+    z.object({
+      type: z.literal("aws-batch"),
+      jobDefinition: z.string(),
+      jobQueue: z.string(),
+    }),
+    z.object({ type: z.literal("mock") }),
+    z.object({
+      type: z.literal("local"),
+      cwd: z.string(),
+      command: z.string().optional(),
+      bedrockRegion: z.string(),
+      bedrockModelId: z.string(),
+    }),
+  ]),
+  documentMetadataExtractor: z.object({ type: z.literal("pdfjs") }).optional(),
+  documentStorage: z.union([
+    z.object({ type: z.literal("s3"), bucketName: z.string(), prefix: z.string() }),
+    z.object({ type: z.literal("local"), baseDir: z.string() }),
+  ]),
+  textCorrection: z.union([
+    z.object({
+      type: z.literal("azure-openai"),
+      azureOpenAIEndpoint: z.string().url(),
+      azureOpenAIModel: z.string().min(1),
+      azureOpenAIApiKey: z.string().min(1),
+      azureOpenAIApiVersion: z.string().min(1),
+      cacheBucketName: z.string().min(1),
+      cachePrefix: z.string().optional().default("text-correction-cache/"),
+    }),
+    z.object({ type: z.literal("mock") }),
+  ]),
+});
+
+export const registerCoreDependencies = (
+  container: DIContainer,
+  config: z.infer<typeof coreConfigSchema>,
+) => {
+  // 一旦バックエンドでしか使わないので、共通で設定
+  const awsCreds = createCredentialChain(fromEnv(), fromIni(), fromInstanceMetadata());
+  const ddb = DynamoDBDocumentClient.from(
+    new DynamoDBClient({
+      credentials: awsCreds,
+      endpoint: config.dynamoDBEndpointUrl,
+    }),
+  );
+  const dynamodbDocClient = container.registerValue(ddb);
+
+  const txManager = new AsyncLocalStorageTransactionManager<DynamoDBTransaction>(
+    new TransactionalDynamoDB(ddb),
   );
 
-  return {
-    transactionManager,
-    transactionAdapter: transactionManager,
-  };
-}
-
-// Repository Factory Functions
-export async function createRepositories(
-  transactionAdapter: TransactionAdapter<DynamoDBTransaction>,
-  tableNames: {
-    chatSession: string;
-    chatMessage: string;
-    document: string;
-    user: string;
-    basicAuthInfo: string;
-  },
-): Promise<{
-  chatSessionRepository: ChatSessionRepository;
-  chatMessageRepository: ChatMessageRepository;
-  documentRepository: DocumentRepository;
-  userRepository: UserRepository;
-  basicAuthInfoRepository: Awaited<
-    ReturnType<
-      Awaited<
-        ReturnType<typeof import("@repo/basic-auth")["createBasicAuthInfoRepositories"]>
-      >["dynamoDB"]
-    >
-  >;
-}> {
-  const dynamodb = await import("./infra/db-dynamodb/index.js");
-
-  const basicAuthRepos = await import("@repo/basic-auth").then((m) =>
-    m.createBasicAuthInfoRepositories(),
-  );
-  const basicAuthInfoRepository = await basicAuthRepos.dynamoDB(
-    transactionAdapter,
-    tableNames.basicAuthInfo,
+  const transactionManager = container.registerValue(txManager as TransactionManager);
+  const transactionAdapter = container.registerValue(
+    txManager as TransactionAdapter<DynamoDBTransaction>,
   );
 
-  return {
-    chatSessionRepository: new dynamodb.DynamoDBChatSessionRepository(
-      transactionAdapter,
-      tableNames.chatSession,
-    ),
-    chatMessageRepository: new dynamodb.DynamoDBChatMessageRepository(
-      transactionAdapter,
-      tableNames.chatMessage,
-    ),
-    documentRepository: new dynamodb.DynamoDBDocumentRepository(
-      transactionAdapter,
-      tableNames.document,
-    ),
-    userRepository: new dynamodb.DynamoDBUserRepository(transactionAdapter, tableNames.user),
-    basicAuthInfoRepository,
+  const userRepository = container.register({
+    key: "UserRepository",
+    dependencies: { transactionAdapter },
+    factory: async (deps) => {
+      return new DynamoDBUserRepository(deps.transactionAdapter, config.dynamoDBTableNames.user);
+    },
+  });
+  const documentRepository = container.register({
+    key: "DocumentRepository",
+    dependencies: { transactionAdapter },
+    factory: async (deps) => {
+      return new DynamoDBDocumentRepository(
+        deps.transactionAdapter,
+        config.dynamoDBTableNames.document,
+      );
+    },
+  });
+  const chatSessionRepository = container.register({
+    key: "ChatSessionRepository",
+    dependencies: { transactionAdapter },
+    factory: async (deps) => {
+      return new DynamoDBChatSessionRepository(
+        deps.transactionAdapter,
+        config.dynamoDBTableNames.chatSession,
+      );
+    },
+  });
+  const chatMessageRepository = container.register({
+    key: "ChatMessageRepository",
+    dependencies: { transactionAdapter },
+    factory: async (deps) => {
+      return new DynamoDBChatMessageRepository(
+        deps.transactionAdapter,
+        config.dynamoDBTableNames.chatMessage,
+      );
+    },
+  });
+
+  const registerPort = <U>() => {
+    // biome-ignore lint/suspicious/noExplicitAny: 型推論のためany
+    return <T extends new (...args: any[]) => any>(
+      clz: () => Promise<T>,
+      params: ConstructorParameters<T>,
+    ): DependencyToken<U> =>
+      container.register({
+        key: clz.name,
+        dependencies: {},
+        factory: async () => {
+          return new (await clz())(...params);
+        },
+      });
   };
-}
 
-// UseCase Factory Functions - Individual
-export function createUserProfileUseCase(deps: {
-  transactionManager: TransactionManager;
-  userRepository: UserRepository;
-}) {
-  return new UserProfileUseCase(deps);
-}
+  const aiModulePort = (() => {
+    if (config.aiModule.type === "api") {
+      return registerPort<AIModulePort>()(
+        () => import("./infra/ports/ai-module/api-ai-module.js").then((m) => m.APIAIModulePort),
+        [{ baseUrl: config.aiModule.baseUrl }],
+      );
+    } else if (config.aiModule.type === "mock") {
+      return registerPort<AIModulePort>()(
+        () => import("./infra/ports/ai-module/mock-ai-module.js").then((m) => m.MockAIChatModule),
+        [],
+      );
+    }
+    throw new Error(`Unsupported AI module type: ${config.aiModule}`);
+  })();
 
-export function createDocumentManagementUseCase(deps: {
-  transactionManager: TransactionManager;
-  documentRepository: DocumentRepository;
-  documentStorage: DocumentStorage;
-}) {
-  return new DocumentManagementUseCase(deps);
-}
+  const documentAnalysisQueue = (() => {
+    if (config.documentAnalysisQueue.type === "aws-batch") {
+      return registerPort<DocumentAnalysisQueue>()(
+        () =>
+          import("./infra/ports/document-analyzer/aws-batch-document-analyzer.js").then(
+            (m) => m.AwsBatchDocumentAnalysisQueue,
+          ),
+        [{ ...config.documentAnalysisQueue, credentials: awsCreds }],
+      );
+    } else if (config.documentAnalysisQueue.type === "mock") {
+      return registerPort<DocumentAnalysisQueue>()(
+        () =>
+          import("./infra/ports/document-analyzer/mock-document-analyzer.js").then(
+            (m) => m.MockDocumentAnalysisQueue,
+          ),
+        [],
+      );
+    } else if (config.documentAnalysisQueue.type === "local") {
+      return registerPort<DocumentAnalysisQueue>()(
+        () =>
+          import("./infra/ports/document-analyzer/local-document-analyzer.js").then(
+            (m) => m.LocalDocumentAnalysisQueue,
+          ),
+        [{ ...config.documentAnalysisQueue }],
+      );
+    }
+    throw new Error(`Unsupported document analysis queue type: ${config.documentAnalysisQueue}`);
+  })();
 
-export function createDocumentUploadUseCase(deps: {
-  transactionManager: TransactionManager;
-  documentRepository: DocumentRepository;
-  documentStorage: DocumentStorage;
-  metadataExtractor: DocumentMetadataExtractor;
-  analysisQueue: DocumentAnalysisQueue;
-}) {
-  return new DocumentUploadUseCase(deps);
-}
+  const documentMetadataExtractor = registerPort<DocumentMetadataExtractor>()(
+    () =>
+      import("./infra/ports/document-metadata/pdfjs-document-metadata.js").then(
+        (m) => m.PdfjsMetadataExtractorProcessorImpl,
+      ),
+    [],
+  );
 
-export function createChatSessionUseCase(deps: {
-  transactionManager: TransactionManager;
-  chatSessionRepository: ChatSessionRepository;
-  chatMessageRepository: ChatMessageRepository;
-  documentRepository: DocumentRepository;
-  userRepository: UserRepository;
-}) {
-  return new ChatSessionUseCase(deps);
-}
+  const documentStorage = (() => {
+    if (config.documentStorage.type === "s3") {
+      return registerPort<DocumentStorage>()(
+        () =>
+          import("./infra/ports/document-storage/s3-document-storage.js").then(
+            (m) => m.S3DocumentStorage,
+          ),
+        [{ ...config.documentStorage, endpointUrl: config.s3EndpointUrl, credentials: awsCreds }],
+      );
+    } else if (config.documentStorage.type === "local") {
+      return registerPort<DocumentStorage>()(
+        () =>
+          import("./infra/ports/document-storage/local-document-storage.js").then(
+            (m) => m.LocalDocumentStorage,
+          ),
+        [config.documentStorage.baseDir],
+      );
+    }
+    throw new Error(`Unsupported document storage type: ${config.documentStorage}`);
+  })();
 
-export function createChatWithAIUseCase(deps: {
-  transactionManager: TransactionManager;
-  chatSessionRepository: ChatSessionRepository;
-  chatMessageRepository: ChatMessageRepository;
-  documentRepository: DocumentRepository;
-  userRepository: UserRepository;
-  aiModulePort: AIModulePort;
-  textCorrectionPort: TextCorrectionPort;
-}) {
-  return new ChatWithAIUseCase(deps);
-}
+  const textCorrection = (() => {
+    if (config.textCorrection.type === "mock") {
+      return registerPort<TextCorrectionPort>()(
+        () =>
+          import("./infra/ports/text-correction/mock-text-correction.js").then(
+            (m) => m.MockTextCorrectionPort,
+          ),
+        [],
+      );
+    } else if (config.textCorrection.type === "azure-openai") {
+      return registerPort<TextCorrectionPort>()(
+        () =>
+          import("./infra/ports/text-correction/azure-openai-text-correction.js").then(
+            (m) => m.AzureOpenAIMessageCorrection,
+          ),
+        [
+          {
+            azureOpenAIApiKey: config.textCorrection.azureOpenAIApiKey,
+            azureOpenAIEndpoint: config.textCorrection.azureOpenAIEndpoint,
+            azureOpenAIModel: config.textCorrection.azureOpenAIModel,
+            azureOpenAIApiVersion: config.textCorrection.azureOpenAIApiVersion,
+            bucketName: config.textCorrection.cacheBucketName,
+            cachePrefix: config.textCorrection.cachePrefix,
+            s3EndpointUrl: config.s3EndpointUrl,
+            awsCredentials: awsCreds,
+          },
+        ],
+      );
+    }
+    throw new Error(`Unsupported text correction type: ${config.textCorrection}`);
+  })();
 
-// UseCase Factory Functions - All at once
-export async function createAllUseCases(deps: {
-  transactionManager: TransactionManager;
-  repositories: {
-    chatSessionRepository: ChatSessionRepository;
-    chatMessageRepository: ChatMessageRepository;
-    documentRepository: DocumentRepository;
-    userRepository: UserRepository;
-    basicAuthInfoRepository: Awaited<
-      ReturnType<
-        Awaited<
-          ReturnType<typeof import("@repo/basic-auth")["createBasicAuthInfoRepositories"]>
-        >["dynamoDB"]
-      >
-    >;
-  };
-  ports: {
-    aiModulePort: AIModulePort;
-    documentAnalysisQueue: DocumentAnalysisQueue;
-    documentMetadataExtractor: DocumentMetadataExtractor;
-    documentStorage: DocumentStorage;
-    textCorrectionPort: TextCorrectionPort;
-  };
-  basicAuthConfig: ConstructorParameters<typeof BasicAuthUseCase>[0]["config"];
-}) {
-  const passwordHasher = argon2PasswordHasher;
-  const passwordPolicy = minimum8CharsPasswordPolicy;
-  const basicAuthRepo = deps.repositories.basicAuthInfoRepository;
-  const basicAuthUseCase = await createBasicAuthUseCase({
-    transactionManager: deps.transactionManager,
-    basicAuthInfoRepository: basicAuthRepo,
-    passwordPolicy,
-    passwordHasher,
-    config: deps.basicAuthConfig,
+  const userProfileUseCase = container.register({
+    key: "UserProfileUseCase",
+    dependencies: {
+      transactionManager,
+      userRepository: userRepository,
+    },
+    factory: async (deps) => new UserProfileUseCase(deps),
+  });
+  const documentManagementUseCase = container.register({
+    key: "DocumentManagementUseCase",
+    dependencies: {
+      transactionManager,
+      documentRepository: documentRepository,
+      documentStorage: documentStorage,
+    },
+    factory: async (deps) => new DocumentManagementUseCase(deps),
+  });
+  const documentUploadUseCase = container.register({
+    key: "DocumentUploadUseCase",
+    dependencies: {
+      transactionManager,
+      documentRepository: documentRepository,
+      documentStorage: documentStorage,
+      metadataExtractor: documentMetadataExtractor,
+      analysisQueue: documentAnalysisQueue,
+    },
+    factory: async (deps) => new DocumentUploadUseCase(deps),
+  });
+
+  const chatSessionUseCase = container.register({
+    key: "ChatSessionUseCase",
+    dependencies: {
+      transactionManager,
+      chatSessionRepository: chatSessionRepository,
+      chatMessageRepository: chatMessageRepository,
+      documentRepository: documentRepository,
+      userRepository: userRepository,
+    },
+    factory: async (deps) => new ChatSessionUseCase(deps),
+  });
+
+  const chatWithAIUseCase = container.register({
+    key: "ChatWithAIUseCase",
+    dependencies: {
+      transactionManager,
+      chatSessionRepository: chatSessionRepository,
+      chatMessageRepository: chatMessageRepository,
+      documentRepository: documentRepository,
+      userRepository: userRepository,
+      aiModulePort: aiModulePort,
+      textCorrectionPort: textCorrection,
+    },
+    factory: async (deps) => new ChatWithAIUseCase(deps),
+  });
+
+  const basicAuthDeps = registerBasicAuthDependencies(container, {
+    passwordHasher: container.registerValue(argon2PasswordHasher),
+    passwordPolicy: container.registerValue(minimum8CharsPasswordPolicy),
+    repository: {
+      type: "dynamoDB",
+      adapter: transactionAdapter,
+      tableName: config.dynamoDBTableNames.basicAuthInfo,
+    },
+    transactionManager: transactionManager,
   });
 
   return {
-    userProfileUseCase: createUserProfileUseCase({
-      transactionManager: deps.transactionManager,
-      userRepository: deps.repositories.userRepository,
-    }),
-    documentManagementUseCase: createDocumentManagementUseCase({
-      transactionManager: deps.transactionManager,
-      documentRepository: deps.repositories.documentRepository,
-      documentStorage: deps.ports.documentStorage,
-    }),
-    documentUploadUseCase: createDocumentUploadUseCase({
-      transactionManager: deps.transactionManager,
-      documentRepository: deps.repositories.documentRepository,
-      documentStorage: deps.ports.documentStorage,
-      metadataExtractor: deps.ports.documentMetadataExtractor,
-      analysisQueue: deps.ports.documentAnalysisQueue,
-    }),
-    chatSessionUseCase: createChatSessionUseCase({
-      transactionManager: deps.transactionManager,
-      chatSessionRepository: deps.repositories.chatSessionRepository,
-      chatMessageRepository: deps.repositories.chatMessageRepository,
-      documentRepository: deps.repositories.documentRepository,
-      userRepository: deps.repositories.userRepository,
-    }),
-    chatWithAIUseCase: createChatWithAIUseCase({
-      transactionManager: deps.transactionManager,
-      chatSessionRepository: deps.repositories.chatSessionRepository,
-      chatMessageRepository: deps.repositories.chatMessageRepository,
-      documentRepository: deps.repositories.documentRepository,
-      userRepository: deps.repositories.userRepository,
-      aiModulePort: deps.ports.aiModulePort,
-      textCorrectionPort: deps.ports.textCorrectionPort,
-    }),
-    basicAuthUseCase,
-  };
-}
+    dynamodbDocClient,
 
-// Port Factory Functions (async with dynamic imports)
-export async function createAIModulePorts() {
-  return {
-    api: async (
-      config: ConstructorParameters<
-        typeof import("./infra/ports/ai-module/api-ai-module.ts").APIAIModulePort
-      >[0],
-    ): Promise<AIModulePort> => {
-      const { APIAIModulePort } = await import("./infra/ports/ai-module/api-ai-module.js");
-      return new APIAIModulePort(config);
-    },
-    mock: async (): Promise<AIModulePort> => {
-      const { MockAIChatModule } = await import("./infra/ports/ai-module/mock-ai-module.js");
-      return new MockAIChatModule();
-    },
-  };
-}
+    transactionManager,
+    transactionAdapter,
+    userProfileUseCase,
+    documentManagementUseCase,
+    documentUploadUseCase,
+    chatSessionUseCase,
+    chatWithAIUseCase,
+    userRepository,
+    documentRepository,
+    chatSessionRepository,
+    chatMessageRepository,
 
-export async function createDocumentAnalysisQueuePorts() {
-  return {
-    mock: async (): Promise<DocumentAnalysisQueue> => {
-      const { MockDocumentAnalysisQueue } = await import(
-        "./infra/ports/document-analyzer/mock-document-analyzer.js"
-      );
-      return new MockDocumentAnalysisQueue();
-    },
-    awsBatch: async (
-      config: ConstructorParameters<
-        typeof import("./infra/ports/document-analyzer/aws-batch-document-analyzer.ts").AwsBatchDocumentAnalysisQueue
-      >[0],
-    ): Promise<DocumentAnalysisQueue> => {
-      const { AwsBatchDocumentAnalysisQueue } = await import(
-        "./infra/ports/document-analyzer/aws-batch-document-analyzer.js"
-      );
-      return new AwsBatchDocumentAnalysisQueue(config);
-    },
-  };
-}
+    aiModulePort,
+    documentAnalysisQueue,
+    documentMetadataExtractor,
+    documentStorage,
+    textCorrectionPort: textCorrection,
 
-export async function createDocumentMetadataExtractorPorts() {
-  return {
-    pdfjs: async (): Promise<DocumentMetadataExtractor> => {
-      const { PdfjsMetadataExtractorProcessorImpl } = await import(
-        "./infra/ports/document-metadata/pdfjs-document-metadata.js"
-      );
-      return new PdfjsMetadataExtractorProcessorImpl();
-    },
+    ...basicAuthDeps,
   };
-}
-
-export async function createDocumentStoragePorts() {
-  return {
-    local: async (
-      config: ConstructorParameters<
-        typeof import("./infra/ports/document-storage/local-document-storage.ts").LocalDocumentStorage
-      >[0],
-    ): Promise<DocumentStorage> => {
-      const { LocalDocumentStorage } = await import(
-        "./infra/ports/document-storage/local-document-storage.js"
-      );
-      return new LocalDocumentStorage(config);
-    },
-    s3: async (
-      config: ConstructorParameters<
-        typeof import("./infra/ports/document-storage/s3-document-storage.ts").S3DocumentStorage
-      >[0],
-    ): Promise<DocumentStorage> => {
-      const { S3DocumentStorage } = await import(
-        "./infra/ports/document-storage/s3-document-storage.js"
-      );
-      return new S3DocumentStorage(config);
-    },
-  };
-}
-
-export async function createTextCorrectionPorts() {
-  return {
-    azureOpenAI: async (
-      config: ConstructorParameters<
-        typeof import("./infra/ports/text-correction/azure-openai-text-correction.ts").AzureOpenAIMessageCorrection
-      >[0],
-    ): Promise<TextCorrectionPort> => {
-      const { AzureOpenAIMessageCorrection } = await import(
-        "./infra/ports/text-correction/azure-openai-text-correction.js"
-      );
-      return new AzureOpenAIMessageCorrection(config);
-    },
-    mock: async (): Promise<TextCorrectionPort> => {
-      const { MockTextCorrectionPort } = await import(
-        "./infra/ports/text-correction/mock-text-correction.js"
-      );
-      return new MockTextCorrectionPort();
-    },
-  };
-}
+};

@@ -18,6 +18,7 @@ import type {
  */
 export type UploadDocumentInput = {
   ownerId: string;
+  title: string;
   tempLocalFilePath: string;
 };
 
@@ -80,10 +81,11 @@ export class DocumentUploadUseCase {
         filePath: filePath,
         fileSize: fileInfo.fileSize,
         mimeType: fileInfo.mimeType as "application/pdf",
+        analysisResult: { status: "PENDING" },
       });
 
       // 4. 解析キュー投入
-      await this.analysisQueue.enqueue(document.id, document.filePath);
+      await this.analysisQueue.enqueue(document.id, document.filePath, input.title);
 
       // 5. DB保存
       await this.transactionManager.executeInTx(async (tx) => {

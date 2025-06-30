@@ -1,3 +1,4 @@
+import type { AwsSdkSigV4AuthInputConfig } from "@aws-sdk/core";
 import type { DocumentId } from "../../../domain/document/index.js";
 import type { DocumentAnalysisQueue } from "../../../usecase/ports/index.js";
 
@@ -5,6 +6,7 @@ export interface AwsBatchConfig {
   jobQueue: string;
   jobDefinition: string;
   region?: string;
+  credentials: AwsSdkSigV4AuthInputConfig["credentials"];
 }
 
 /**
@@ -17,12 +19,13 @@ export class AwsBatchDocumentAnalysisQueue implements DocumentAnalysisQueue {
     this.config = config;
   }
 
-  async enqueue(documentId: DocumentId, filePath: string): Promise<void> {
+  async enqueue(documentId: DocumentId, filePath: string, title: string): Promise<void> {
     // AWS Batch client would be initialized here
     // For now, we'll just log the operation
     console.log(`Enqueueing document analysis job for ${documentId} at ${filePath}`);
     console.log(`Using job queue: ${this.config.jobQueue}`);
     console.log(`Using job definition: ${this.config.jobDefinition}`);
+    console.log(`Document title: ${title}`);
 
     // In a real implementation, this would:
     // 1. Submit a job to AWS Batch

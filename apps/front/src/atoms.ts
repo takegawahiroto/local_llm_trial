@@ -8,38 +8,9 @@ import type { DocumentSummary } from "@/types";
 import { apiClient } from "./api-client.js";
 
 /// documents
-const documentsAtom = atom(async () => {
-  const response = await apiClient.api.documents.$get();
-  if (!response.ok) {
-    console.error((response as any).error);
-    throw new Error("Failed to fetch documents");
-  }
-
-  const data = await response.json();
-  if (!data) {
-    console.error("No documents found");
-    throw new Error("No documents found");
-  }
-  return data.documents;
-});
-
-export const useDocuments = ({ searchQuery }: { searchQuery?: string }) => {
-  const documents = useAtomValue(documentsAtom);
-
-  return {
-    documents,
-  };
-};
-
 const documentsAtomFamily = atomFamily(() => atom<DocumentSummary[]>([]));
 
-export const useUserDocuments = ({
-  userId,
-  searchQuery = "",
-}: {
-  userId: string;
-  searchQuery?: string;
-}) => {
+export const useUserDocuments = ({ userId }: { userId: string; }) => {
   const [documents, setDocuments] = useAtom(documentsAtomFamily(userId));
   // ポーリングの度にローディングすると画面がチカチカするので初回取得時のみローディングを表示する
   const [isLoading, setIsLoading] = useState(true);
@@ -53,7 +24,29 @@ export const useUserDocuments = ({
         return;
       }
       const data = await res.json();
-      setDocuments(data.documents);
+      setDocuments(data.documents.map(d => {
+        if (d.analysisResult?.status === "COMPLETED") {
+          return {
+            id: d.id,
+            title: d.analysisResult.title,
+            summary: d.analysisResult.summary,
+            status: "ready",
+          };
+        } else if (d.analysisResult?.status === "FAILED") {
+          return {
+            id: d.id,
+            title: d.filename,
+            summary: "",
+            status: "error",
+          };
+        }
+        return {
+          id: d.id,
+          title: d.filename,
+          summary: "",
+          status: "processing",
+        };
+      }));
     } catch (err) {
       console.error("Error fetching documents:", err);
     } finally {

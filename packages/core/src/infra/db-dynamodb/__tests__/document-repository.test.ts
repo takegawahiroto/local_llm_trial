@@ -1,26 +1,23 @@
 import type { TransactionManager } from "@repo/shared";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
-import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
-import { DocumentId, DocumentModel } from "../../../domain/document/index.js";
+import {
+  DocumentId,
+  DocumentModel,
+  type DocumentRepository,
+} from "../../../domain/document/index.js";
 import { UserId } from "../../../domain/user/index.js";
-import { createTestDynamoDBClient, setupTestDynamoDBTables } from "./dynamodb-test-setup.js";
+import { setupDynamoDBTestContainer } from "./dynamodb-test-setup.js";
 
 describe("DynamoDB.Document", () => {
-  let repositories: Awaited<ReturnType<typeof createRepositories>>;
-  let documentRepo: Awaited<ReturnType<typeof createRepositories>>["documentRepository"];
+  let documentRepo: DocumentRepository;
   let txManager: TransactionManager;
 
   beforeEach(async () => {
-    const docClient = await createTestDynamoDBClient();
-    const { tableNames, deleteTables } = await setupTestDynamoDBTables(docClient);
+    const { container, deps, deleteTables } = await setupDynamoDBTestContainer();
     onTestFinished(deleteTables);
 
-    const { transactionAdapter, transactionManager } =
-      await createDynamoDBTransactionManager(docClient);
-    txManager = transactionManager;
-
-    repositories = await createRepositories(transactionAdapter, tableNames);
-    documentRepo = repositories.documentRepository;
+    txManager = await container.resolve(deps.transactionManager);
+    documentRepo = await container.resolve(deps.documentRepository);
   });
 
   afterEach(() => {

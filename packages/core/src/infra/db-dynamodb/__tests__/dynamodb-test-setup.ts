@@ -1,7 +1,10 @@
 import { type CreateTableCommandInput, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { basicAuthInfoTable } from "@repo/basic-auth/infra/db-dynamodb";
+import { DIContainer } from "@repo/shared";
 import type { DynamoDBTable } from "@repo/shared/infra/dynamodb";
+import { testConfig } from "../../../config.js";
+import { registerCoreDependencies } from "../../../deps.js";
 import * as schema from "../schema.js";
 
 /**
@@ -36,11 +39,8 @@ export async function createTestDynamoDBClient(): Promise<DynamoDBDocumentClient
  */
 export async function setupTestDynamoDBTables(
   client: DynamoDBDocumentClient,
-  tableNames?: TableNames,
+  tableNames: TableNames,
 ) {
-  if (!tableNames) {
-    tableNames = generateTableNames();
-  }
   try {
     await createTable(client, tableNames.user, schema.UserTable);
     await createTable(client, tableNames.document, schema.DocumentTable);
@@ -103,15 +103,23 @@ async function createTable(
 }
 
 /**
- * テーブル名を生成
+ * DynamoDB用のテスト環境をセットアップし、DIコンテナを返す
  */
-function generateTableNames(): TableNames {
-  const suffix = Math.random().toString(36).substring(2, 8);
+export async function setupDynamoDBTestContainer() {
+  const docClient = await createTestDynamoDBClient();
+
+  const container = new DIContainer();
+  const config = await testConfig();
+  const deps = registerCoreDependencies(container, config);
+  const { tableNames: finalTableNames, deleteTables } = await setupTestDynamoDBTables(
+    docClient,
+    config.dynamoDBTableNames,
+  );
+
   return {
-    user: `users-${suffix}`,
-    document: `documents-${suffix}`,
-    chatSession: `chat-sessions-${suffix}`,
-    chatMessage: `chat-messages-${suffix}`,
-    basicAuthInfo: `basic-auth-info-${suffix}`,
+    container,
+    deps,
+    tableNames: finalTableNames,
+    deleteTables,
   };
 }

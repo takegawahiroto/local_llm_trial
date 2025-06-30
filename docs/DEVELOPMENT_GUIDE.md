@@ -6,8 +6,7 @@
 
 ### 主要な利用ツール
 1. **mise**: ランタイム管理（Node.js, Python, pnpm, uvを自動インストール）
-2. **pnpm**: Node.jsパッケージマネージャ, workspace機能を利用
-3. **Turborepo**: プロジェクト全体のビルド・タスクランナー
+2. **Turborepo**: プロジェクト全体のビルド・タスクランナー(ワークスペース管理・パッケージマネージャーはpnpmを使用)
 
 ### セットアップ手順
 ```bash
@@ -17,11 +16,15 @@ pnpm install
 ```
 
 ### 開発コマンド
+pnpmをスクリプト実行に利用せず、依存関係が適切に実行されるturboコマンドを使用すること
 ```bash
 turbo dev         # 開発サーバー起動
 turbo build       # typescriptビルドやコード生成
 turbo test        # テスト実行
 turbo check       # lint・format・型チェック
+
+# 特定パッケージのみ実行する場合, --filter <package-name> を使用
+turbo build --filter @repo/core
 ```
 
 ### ディレクトリ構造

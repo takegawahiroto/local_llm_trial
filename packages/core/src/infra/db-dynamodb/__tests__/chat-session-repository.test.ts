@@ -1,27 +1,24 @@
 import type { TransactionManager } from "@repo/shared";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
-import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
-import { ChatSessionId, ChatSessionModel } from "../../../domain/chat/index.js";
+import {
+  ChatSessionId,
+  ChatSessionModel,
+  type ChatSessionRepository,
+} from "../../../domain/chat/index.js";
 import { DocumentId } from "../../../domain/document/index.js";
 import { UserId } from "../../../domain/user/index.js";
-import { createTestDynamoDBClient, setupTestDynamoDBTables } from "./dynamodb-test-setup.js";
+import { setupDynamoDBTestContainer } from "./dynamodb-test-setup.js";
 
 describe("DynamoDB.ChatSession", () => {
-  let repositories: Awaited<ReturnType<typeof createRepositories>>;
-  let chatSessionRepo: Awaited<ReturnType<typeof createRepositories>>["chatSessionRepository"];
+  let chatSessionRepo: ChatSessionRepository;
   let txManager: TransactionManager;
 
   beforeEach(async () => {
-    const docClient = await createTestDynamoDBClient();
-    const { tableNames, deleteTables } = await setupTestDynamoDBTables(docClient);
+    const { container, deps, deleteTables } = await setupDynamoDBTestContainer();
     onTestFinished(deleteTables);
 
-    const { transactionAdapter, transactionManager } =
-      await createDynamoDBTransactionManager(docClient);
-    txManager = transactionManager;
-
-    repositories = await createRepositories(transactionAdapter, tableNames);
-    chatSessionRepo = repositories.chatSessionRepository;
+    txManager = await container.resolve(deps.transactionManager);
+    chatSessionRepo = await container.resolve(deps.chatSessionRepository);
   });
 
   afterEach(() => {

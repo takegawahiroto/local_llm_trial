@@ -1,6 +1,9 @@
+import { createLogger } from "@repo/shared";
 import type { DocumentId } from "../../../domain/document/index.js";
 import type { DocumentUploadUseCase } from "../../../usecase/document-upload.js";
 import type { DocumentAnalysisQueue } from "../../../usecase/ports/index.js";
+
+const logger = createLogger("MockDocumentAnalysisQueue");
 
 /**
  * Mock implementation of DocumentAnalysisQueue for testing
@@ -11,7 +14,7 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
   private shouldFail = false;
   private processingDelay = 0;
 
-  async enqueue(documentId: DocumentId, filePath: string): Promise<void> {
+  async enqueue(documentId: DocumentId, filePath: string, title: string): Promise<void> {
     this.enqueuedJobs.push({ documentId, filePath });
 
     // 自動的に解析結果を更新する場合
@@ -19,6 +22,7 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
       setTimeout(async () => {
         try {
           if (this.shouldFail) {
+            logger.debug(`Mock analysis will fail for document: ${documentId}`);
             await this.documentUploadUseCase?.updateAnalysisResult({
               documentId: documentId as string,
               status: "FAILED",
@@ -27,6 +31,7 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
             });
           } else {
             // 処理中ステータスに更新
+            logger.debug(`Mock analysis started for document: ${documentId}`);
             await this.documentUploadUseCase?.updateAnalysisResult({
               documentId: documentId as string,
               status: "PROCESSING",
@@ -34,12 +39,13 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
 
             // 少し待ってから完了ステータスに更新
             setTimeout(async () => {
+              logger.debug(`Mock analysis completed for document: ${documentId}`);
               await this.documentUploadUseCase?.updateAnalysisResult({
                 documentId: documentId as string,
                 status: "COMPLETED",
                 outputPath: `/mock/analysis/${documentId}`,
                 summary: "Mock analysis completed successfully",
-                title: "Mock Document Analysis",
+                title: title,
                 imageBasePath: `mock/images/${documentId}/`,
               });
             }, this.processingDelay);
@@ -47,7 +53,7 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
         } catch (error) {
           console.error("Mock analysis update failed:", error);
         }
-      }, 10); // 10ms後に開始
+      }, 300); // Simulate some delay before processing
     }
   }
 

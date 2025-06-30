@@ -39,7 +39,8 @@ export const useUploadDocument = () => {
         const newDoc: DocumentSummary = {
           id,
           title: title,
-          content_summary: "",
+          summary: "",
+          status: "processing",
         };
         return newDoc;
       } catch (err) {

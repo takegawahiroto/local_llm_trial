@@ -10,9 +10,6 @@
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "catalog:",
-    "@aws-sdk/credential-provider-env": "catalog:",
-    "@aws-sdk/credential-provider-node": "catalog:",
-    "@aws-sdk/credential-providers": "catalog:",
     "@aws-sdk/lib-dynamodb": "catalog:",
     "@hono/node-server": "^1.14.4",
     "@hono/zod-validator": "^0.7.0",
@@ -39,12 +36,13 @@
     "vitest": "catalog:"
   },
   "scripts": {
-    "test": "cross-env NODE_ENV=development vitest run",
+    "test": "pnpm setup-localstack && cross-env NODE_ENV=development vitest run",
     "build": "tsup-node --clean",
     "dev": "pnpm setup-localstack && concurrently 'pnpm dev:server' 'pnpm dev:build'",
     "dev:server": "cross-env NODE_ENV=development node --watch dist/main.js",
     "dev:build": "tsup-node --watch",
     "check-types": "tsc --noEmit",
-    "setup-localstack": "bash ../../scripts/ensure-localstack.sh && tsx scripts/setup-localstack-resources.js"
+    "setup-localstack": "bash ../../scripts/ensure-localstack.sh && tsx scripts/setup-localstack-resources.js",
+    "lint": "eslint . --ext .ts,.tsx"
   }
 }

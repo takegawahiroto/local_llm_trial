@@ -1,14 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import {
-  createChatSessionUseCase,
-  createChatWithAIUseCase,
-  createDocumentAnalysisQueuePorts,
-  createDocumentMetadataExtractorPorts,
-  createDocumentStoragePorts,
-  createDocumentUploadUseCase,
-  createUserProfileUseCase,
-} from "../deps.js";
-import {
   ChatSessionNotFoundError,
   ChatSessionPermissionDeniedError,
   ChatValidationError,
@@ -19,7 +10,7 @@ import { MockTextCorrectionPort } from "../infra/ports/text-correction/mock-text
 import type { ChatSessionUseCase } from "./chat-session-manage.js";
 import type { ChatWithAIUseCase } from "./chat-with-ai.js";
 import type { DocumentUploadUseCase } from "./document-upload.js";
-import { createTempDir, createTestFile, setupDb } from "./test-shared.js";
+import { createTestFile, setupDbAndContainer } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("Chat", () => {
@@ -28,6 +19,7 @@ describe("Chat", () => {
   let chatSessionUseCase: ChatSessionUseCase;
   let aiChatUseCase: ChatWithAIUseCase;
   let testFilePath: string;
+
   let mockAIChatPort: MockAIChatModule;
   let mockTextCorrectionPort: MockTextCorrectionPort;
 
@@ -45,6 +37,7 @@ describe("Chat", () => {
     const uploadInput = {
       ownerId: userId,
       tempLocalFilePath: testFilePath,
+      title: "テストドキュメント",
     };
 
     const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -81,52 +74,18 @@ describe("Chat", () => {
   };
 
   beforeEach(async () => {
+    const { tokens, container } = await setupDbAndContainer();
+
     mockAIChatPort = new MockAIChatModule();
     mockTextCorrectionPort = new MockTextCorrectionPort();
-
-    const tempDir = createTempDir();
-    const { transactionManager, repositories } = await setupDb();
-
-    // Create ports
-    const documentStoragePorts = await createDocumentStoragePorts();
-    const documentMetadataExtractorPorts = await createDocumentMetadataExtractorPorts();
-    const documentAnalysisQueuePorts = await createDocumentAnalysisQueuePorts();
-
-    const documentStorage = await documentStoragePorts.local(tempDir);
-    const documentMetadataExtractor = await documentMetadataExtractorPorts.pdfjs();
-    const documentAnalysisQueue = await documentAnalysisQueuePorts.mock();
+    container.overrideValue(tokens.aiModulePort, mockAIChatPort);
+    container.overrideValue(tokens.textCorrectionPort, mockTextCorrectionPort);
 
     // Create use cases
-    userUseCase = createUserProfileUseCase({
-      transactionManager,
-      userRepository: repositories.userRepository,
-    });
-
-    documentUploadUseCase = createDocumentUploadUseCase({
-      transactionManager,
-      documentRepository: repositories.documentRepository,
-      documentStorage,
-      metadataExtractor: documentMetadataExtractor,
-      analysisQueue: documentAnalysisQueue,
-    });
-
-    chatSessionUseCase = createChatSessionUseCase({
-      transactionManager,
-      chatSessionRepository: repositories.chatSessionRepository,
-      chatMessageRepository: repositories.chatMessageRepository,
-      documentRepository: repositories.documentRepository,
-      userRepository: repositories.userRepository,
-    });
-
-    aiChatUseCase = createChatWithAIUseCase({
-      transactionManager,
-      chatSessionRepository: repositories.chatSessionRepository,
-      chatMessageRepository: repositories.chatMessageRepository,
-      documentRepository: repositories.documentRepository,
-      userRepository: repositories.userRepository,
-      aiModulePort: mockAIChatPort,
-      textCorrectionPort: mockTextCorrectionPort,
-    });
+    userUseCase = await container.resolve(tokens.userProfileUseCase);
+    documentUploadUseCase = await container.resolve(tokens.documentUploadUseCase);
+    chatSessionUseCase = await container.resolve(tokens.chatSessionUseCase);
+    aiChatUseCase = await container.resolve(tokens.chatWithAIUseCase);
 
     testFilePath = await createTestFile("sample.pdf");
   });
@@ -492,6 +451,7 @@ describe("Chat", () => {
       const uploadInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "未完了ドキュメント",
       };
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
       const sessionId = await createChatSession(userId, documentId);

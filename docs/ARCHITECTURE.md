@@ -28,7 +28,8 @@ packages/                         # Node.js アプリケーション（モノレ
 │       │   ├── {usecase-name}.ts # ユースケース実装
 │       │   └── ports/            # 外部サービスインターフェース
 │       └── infra/                # インフラ層
-│           ├── db-drizzle-pg/    # PostgreSQL実装
+│           ├── db-drizzle-pg/    # リポジトリのPostgreSQL実装
+│           ├── db-dynamodb/      # リポジトリのDynamoDB実装
 │           └── ports/            # 外部サービス実装（AI連携等）
 └── api/                          # Web API実装
     └── src/                      # Hono.jsベースのREST API

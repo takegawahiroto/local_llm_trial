@@ -157,6 +157,7 @@ export const createApp = async (
           sessionId: c.req.param("session_id"),
           userId: c.get(basicAuthUserIdKey),
         });
+        return c.json({ status: "prepared" });
       })
       .get("/api/chat/:session_id/ready", async (c) => {
         const isReady = await aiChatUseCase.checkChatPreparationStatus({
@@ -305,6 +306,7 @@ export const createApp = async (
           const documentId = await documentUploadUseCase.uploadDocument({
             ownerId: userId,
             tempLocalFilePath: filePath,
+            title,
           });
 
           return c.json({ id: documentId });

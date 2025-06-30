@@ -7,7 +7,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-
+import type { AwsSdkSigV4AuthInputConfig } from "@aws-sdk/core";
 import type { UserId } from "../../../domain/user/index.js";
 import type { DocumentStorage, ImageStreamResult } from "../../../usecase/ports/index.js";
 
@@ -21,10 +21,13 @@ export class S3DocumentStorage implements DocumentStorage {
     prefix: string;
     region?: string;
     endpointUrl?: string;
+    credentials: AwsSdkSigV4AuthInputConfig["credentials"];
   }) {
     this.s3Client = new S3Client({
       region: config.region,
       endpoint: config.endpointUrl,
+      forcePathStyle: config.endpointUrl ? true : undefined,
+      credentials: config.credentials,
     });
     this.bucketName = config.bucketName;
     this.prefix = config.prefix ? `${config.prefix}/` : "";

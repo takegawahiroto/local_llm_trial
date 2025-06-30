@@ -1,16 +1,8 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import {
-  createDocumentAnalysisQueuePorts,
-  createDocumentManagementUseCase,
-  createDocumentMetadataExtractorPorts,
-  createDocumentStoragePorts,
-  createDocumentUploadUseCase,
-  createUserProfileUseCase,
-} from "../deps.js";
 import { DocumentAccessDeniedError } from "../domain/document/index.js";
 import type { DocumentManagementUseCase } from "./document-manage.js";
 import type { DocumentUploadUseCase } from "./document-upload.js";
-import { createTempDir, createTestFile, setupDb } from "./test-shared.js";
+import { createTestFile, setupDbAndContainer } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("Document.ManagementUseCase", () => {
@@ -20,37 +12,12 @@ describe("Document.ManagementUseCase", () => {
   let testFilePath: string;
 
   beforeEach(async () => {
-    const tempDir = createTempDir();
-    const { transactionManager, repositories } = await setupDb();
-
-    // Create ports
-    const documentStoragePorts = await createDocumentStoragePorts();
-    const documentMetadataExtractorPorts = await createDocumentMetadataExtractorPorts();
-    const documentAnalysisQueuePorts = await createDocumentAnalysisQueuePorts();
-
-    const documentStorage = await documentStoragePorts.local(tempDir);
-    const documentMetadataExtractor = await documentMetadataExtractorPorts.pdfjs();
-    const documentAnalysisQueue = await documentAnalysisQueuePorts.mock();
+    const { tokens, container } = await setupDbAndContainer();
 
     // Create use cases
-    userUseCase = createUserProfileUseCase({
-      transactionManager,
-      userRepository: repositories.userRepository,
-    });
-
-    documentUploadUseCase = createDocumentUploadUseCase({
-      transactionManager,
-      documentRepository: repositories.documentRepository,
-      documentStorage,
-      metadataExtractor: documentMetadataExtractor,
-      analysisQueue: documentAnalysisQueue,
-    });
-
-    documentManagementUseCase = createDocumentManagementUseCase({
-      transactionManager,
-      documentRepository: repositories.documentRepository,
-    });
-
+    userUseCase = await container.resolve(tokens.userProfileUseCase);
+    documentUploadUseCase = await container.resolve(tokens.documentUploadUseCase);
+    documentManagementUseCase = await container.resolve(tokens.documentManagementUseCase);
     testFilePath = await createTestFile("sample.pdf");
   });
 
@@ -65,6 +32,7 @@ describe("Document.ManagementUseCase", () => {
       const uploadInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "サンプルドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -99,11 +67,13 @@ describe("Document.ManagementUseCase", () => {
       const uploadInput1 = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "ドキュメント1",
       };
 
       const uploadInput2 = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "ドキュメント2",
       };
 
       await documentUploadUseCase.uploadDocument(uploadInput1);
@@ -126,6 +96,7 @@ describe("Document.ManagementUseCase", () => {
       const uploadInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "削除テストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -162,6 +133,7 @@ describe("Document.ManagementUseCase", () => {
       const uploadInput = {
         ownerId: ownerId,
         tempLocalFilePath: testFilePath,
+        title: "所有者のドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -190,6 +162,7 @@ describe("Document.ManagementUseCase", () => {
       const uploadInput = {
         ownerId: ownerId,
         tempLocalFilePath: testFilePath,
+        title: "所有者のドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
@@ -221,6 +194,7 @@ describe("Document.ManagementUseCase", () => {
       const uploadInput = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "分析結果除外テストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);

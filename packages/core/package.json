@@ -22,13 +22,26 @@
     "./schema": {
       "types": "./src/schema.ts",
       "default": "./dist/schema.js"
+    },
+    "./config": {
+      "types": "./src/config.ts",
+      "default": "./dist/config.js"
+    },
+    "./infra/ports/*": {
+      "types": "./src/infra/ports/*.ts",
+      "default": "./dist/infra/ports/*.js"
     }
   },
   "dependencies": {
     "@aws-sdk/client-batch": "catalog:",
     "@aws-sdk/client-dynamodb": "catalog:",
     "@aws-sdk/client-s3": "catalog:",
+    "@aws-sdk/client-ssm": "catalog:",
+    "@aws-sdk/core": "catalog:",
     "@aws-sdk/lib-dynamodb": "catalog:",
+    "@aws-sdk/credential-provider-env": "catalog:",
+    "@aws-sdk/credential-provider-node": "catalog:",
+    "@aws-sdk/credential-providers": "catalog:",
     "@repo/basic-auth": "workspace:^",
     "@repo/python-api": "workspace:^",
     "@repo/shared": "workspace:^",

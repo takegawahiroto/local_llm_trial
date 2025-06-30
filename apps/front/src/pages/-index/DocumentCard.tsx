@@ -39,7 +39,7 @@ export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps)
   const isSessionInReplanning = useIsSessionInReplanning(doc.id);
 
   // アルゴ側からエラーを判定できる返り値が返ってくるようになったら、useChatReadyPollingを使ってドキュメントの状態を切り替える
-  useChatReadyPolling(doc.id, sessionId, doc.is_common);
+  useChatReadyPolling(doc.id, sessionId, doc.is_common ?? false);
 
   const handleDelete = async (docId: string) => {
     const success = await deleteDocument(docId);
@@ -78,7 +78,7 @@ export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps)
                     navigate({
                       path: "/contents",
                       docId: doc.id,
-                      isCommon: doc.is_common,
+                      isCommon: doc.is_common ?? false,
                     });
                   }}
                 >
@@ -117,7 +117,7 @@ export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps)
               navigate({
                 path: "/chat",
                 docId: doc.id,
-                isCommon: doc.is_common,
+                isCommon: doc.is_common ?? false,
               });
             } else {
               toast("現在このドキュメントはご利用いただけません");
@@ -135,7 +135,7 @@ export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps)
                   資料のアップロードに失敗しました
                 </>
               ) : (
-                `${removeHtmlElements(doc.content_summary).substring(0, 50)}...`
+                `${removeHtmlElements(doc.summary).substring(0, 50)}...`
               )}
             </p>
           </CardContent>

@@ -159,8 +159,8 @@ export const createLogger = (name: string): Logger => {
               base = `${base}\n${key}: ${JSON.stringify(value)}`;
             }
           }
-          if ((x.error as any)?.name) {
-            const err = x.error as { name: string; message: string; stack?: string };
+          const err = x.error as { name: string; message: string; stack?: string };
+          if (err?.name) {
             base = `${base}\nError: ${err.stack || "No stack trace available"}`;
           } else if (x.error) {
             base = `${base}\nError: ${JSON.stringify(x.error)}`;

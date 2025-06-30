@@ -1,79 +1,115 @@
 import { useEffect, useRef, useState } from "react";
 import { apiClient } from "@/api-client";
-import { useDocumentSessionId } from "@/atoms";
-import { fetchUserInfo } from "@/utils/localStorageUtils";
+import { DocumentDetail } from "@/types";
 
 export const usePrepareChat = (docId: string, isCommon: boolean) => {
-  const [isChatReady, setIsChatReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<{
+    error: string | null;
+    sessionId: string | null;
+    document: DocumentDetail | null;
+  }>({
+    error: null,
+    sessionId: null,
+    document: null,
+  });
 
-  const userInfo = fetchUserInfo();
-  const { sessionId, isSessionInitialized, onSessionInitialized } = useDocumentSessionId(docId);
-  const isInitialRef = useRef(!isSessionInitialized);
+  const initializeRequestedRef = useRef<boolean>(false);
 
   useEffect(() => {
-    if (!docId || !userInfo?.id || !sessionId) return;
-
     let isMounted = true;
     const maxTime = 6 * 60 * 1000;
     let remainingTime = maxTime;
 
-    const start = async () => {
-      console.log("preparing chat ...", sessionId, isSessionInitialized, docId);
+    const getSessionId = async (docId: string) => {
+      const res = await apiClient.api.chat["open"].$post({
+        json: {
+          documentId: docId,
+        }
+      });
+      if (!res.ok) {
+        throw new Error("Failed to create chat session");
+      }
+      const data = await res.json();
+      return data.sessionId;
+    }
+    const initSession = async (sessionId: string) => {
+      if (initializeRequestedRef.current) return;
+
+      initializeRequestedRef.current = true;
+
       const res = await apiClient.api.chat[":session_id"].prepare.$post({
         param: { session_id: sessionId },
       });
-
-      if (!isMounted) return;
-
-      if (res.ok) {
-        onSessionInitialized();
-        setTimeout(poll, 100);
-      } else {
-        setTimeout(start, 5000);
+      if (!res.ok) {
+        throw new Error("Failed to initialize chat session");
       }
+      return false;
     }
 
-    const poll = async () => {
-      try {
-        console.log("Checking chat ready...", sessionId, isSessionInitialized, docId);
+    const poll = async (sessionId: string) => {
+      while (remainingTime > 0 && isMounted) {
         const res = await apiClient.api.chat[":session_id"].ready.$get({
           param: { session_id: sessionId },
         });
-
-        if (res.ok) {
-          onSessionInitialized();
-        }
-
-        if (!isMounted) return;
-
         const data = await res.json();
-        if (data.ready) {
-          setIsChatReady(true);
-        } else {
-          if (isInitialRef.current === true) {
-            isInitialRef.current = false;
-          }
-          remainingTime -= 10000;
-          if (remainingTime <= 0) {
-            setError("Chat preparation was not completed in time");
-          } else {
-            setTimeout(poll, 10000);
-          }
-        }
-      } catch (_err) {
-        if (isMounted) {
-          setError("Failed occurred while checking chat readiness");
+        if (data?.ready) {
+          return;
         }
       }
-    };
+    }
 
-    poll();
+    const getDocumentToShow = async (sessionId: string) => {
+      const res = await apiClient.api.chat[":session_id"].document.$get({
+        param: { session_id: sessionId },
+      });
+      if (!res.ok) {
+        throw new Error("Failed to fetch document details");
+      }
+      const data = await res.json();
+      return data;
+    }
+
+    const start = async () => {
+      try {
+        const sessionId = await getSessionId(docId);
+        if (!sessionId) {
+          setState({
+            error: "Failed to create chat session",
+            sessionId: null,
+            document: null,
+          });
+          return;
+        }
+
+        await initSession(sessionId);
+        await poll(sessionId);
+        const doc = await getDocumentToShow(sessionId);
+
+        setState({
+          error: null,
+          sessionId: sessionId,
+          document: {
+            title: doc.title,
+            content_markdown: doc.markdownContent,
+          },
+        });
+        return;
+      }
+      catch (err) {
+        setState({
+          error: "Failed to prepare chat session: " + (err as Error).message,
+          sessionId: null,
+          document: null,
+        });
+        return;
+      }
+    };
+    start();
 
     return () => {
       isMounted = false;
     };
-  }, [docId, userInfo?.id, sessionId, isCommon, isSessionInitialized, onSessionInitialized]);
+  }, [docId]);
 
-  return { isChatReady, error, sessionId };
+  return state;
 };

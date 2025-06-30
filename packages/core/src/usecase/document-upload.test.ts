@@ -1,15 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import {
-  createDocumentAnalysisQueuePorts,
-  createDocumentManagementUseCase,
-  createDocumentMetadataExtractorPorts,
-  createDocumentStoragePorts,
-  createDocumentUploadUseCase,
-  createUserProfileUseCase,
-} from "../deps.js";
 import type { DocumentManagementUseCase } from "./document-manage.js";
 import type { AnalysisResultUpdate, DocumentUploadUseCase } from "./document-upload.js";
-import { createTempDir, createTestFile, setupDb } from "./test-shared.js";
+import { createTestFile, setupDbAndContainer } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("Document.UploadUseCase", () => {
@@ -19,37 +11,12 @@ describe("Document.UploadUseCase", () => {
   let testFilePath: string;
 
   beforeEach(async () => {
-    const tempDir = createTempDir();
-    const { transactionManager, repositories } = await setupDb();
-
-    // Create ports
-    const documentStoragePorts = await createDocumentStoragePorts();
-    const documentMetadataExtractorPorts = await createDocumentMetadataExtractorPorts();
-    const documentAnalysisQueuePorts = await createDocumentAnalysisQueuePorts();
-
-    const documentStorage = await documentStoragePorts.local(tempDir);
-    const documentMetadataExtractor = await documentMetadataExtractorPorts.pdfjs();
-    const documentAnalysisQueue = await documentAnalysisQueuePorts.mock();
+    const { tokens, container } = await setupDbAndContainer();
 
     // Create use cases
-    userUseCase = createUserProfileUseCase({
-      transactionManager,
-      userRepository: repositories.userRepository,
-    });
-
-    documentUploadUseCase = createDocumentUploadUseCase({
-      transactionManager,
-      documentRepository: repositories.documentRepository,
-      documentStorage,
-      metadataExtractor: documentMetadataExtractor,
-      analysisQueue: documentAnalysisQueue,
-    });
-
-    documentManagementUseCase = createDocumentManagementUseCase({
-      transactionManager,
-      documentRepository: repositories.documentRepository,
-    });
-
+    userUseCase = await container.resolve(tokens.userProfileUseCase);
+    documentUploadUseCase = await container.resolve(tokens.documentUploadUseCase);
+    documentManagementUseCase = await container.resolve(tokens.documentManagementUseCase);
     testFilePath = await createTestFile("sample.pdf");
   });
 
@@ -64,6 +31,7 @@ describe("Document.UploadUseCase", () => {
       const input = {
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "テストドキュメント",
       };
 
       const documentId = await documentUploadUseCase.uploadDocument(input);
@@ -82,6 +50,7 @@ describe("Document.UploadUseCase", () => {
       const documentId = await documentUploadUseCase.uploadDocument({
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "解析テストドキュメント",
       });
 
       // 解析中に更新
@@ -122,6 +91,7 @@ describe("Document.UploadUseCase", () => {
       const documentId = await documentUploadUseCase.uploadDocument({
         ownerId: userId,
         tempLocalFilePath: testFilePath,
+        title: "エラー解析テストドキュメント",
       });
 
       // 解析失敗に更新
@@ -157,6 +127,7 @@ describe("Document.UploadUseCase", () => {
       const oversizedInput = {
         ownerId: userId,
         tempLocalFilePath: largeTestFilePath,
+        title: "サイズ超過テストドキュメント",
       };
 
       await expect(documentUploadUseCase.uploadDocument(oversizedInput)).rejects.toThrow(
@@ -177,6 +148,7 @@ describe("Document.UploadUseCase", () => {
       const unsupportedInput = {
         ownerId: userId,
         tempLocalFilePath: textFilePath,
+        title: "サポートされていない形式のドキュメント",
       };
 
       await expect(documentUploadUseCase.uploadDocument(unsupportedInput)).rejects.toThrow(
@@ -191,6 +163,7 @@ describe("Document.UploadUseCase", () => {
         outputPath: "/test/output",
         summary: "テスト概要",
         title: "テストタイトル",
+        imageBasePath: "test/images/doc123/",
       };
 
       await expect(documentUploadUseCase.updateAnalysisResult(failedUpdate)).rejects.toThrow(

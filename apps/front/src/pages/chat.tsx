@@ -6,24 +6,29 @@ import { Button } from "@/components/ui/button";
 import { AIThinkingBox } from "@/pages/-chat/AIThinkingBox";
 import { ChatMessageBox } from "@/pages/-chat/ChatMessageBox";
 import { useChat } from "@/pages/-chat/hooks/useChat";
-import { useDocument } from "@/pages/-chat/hooks/useDocument";
 import { usePrepareChat } from "@/pages/-chat/hooks/usePrepareChat";
 import NetworkNodesConnectionEffect from "../components/NetworkNodeEffect.js";
 import { useDownloadKnowhow } from "./-chat/hooks/useDownloadKnowhow.js";
 import { MessageInputArea } from "./-chat/MessageInputArea.js";
 
 export default function ChatPage() {
-  const { docId, isCommon } = useLocation();
+  const navigate = useNavigate();
+
+  const route = useLocation();
+  if (route.path !== "/chat") {
+    console.warn("Invalid route for ChatPage:", route.path);
+    navigate({ path: "/" });
+    return null;
+  }
+  const { docId, isCommon } = route;
   const [inputText, setInputText] = useState("");
   const [scrollToAnchor, setScrollToAnchor] = useState<string | null>(null);
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true);
   const lastMessageRef = useRef<HTMLDivElement>(null);
 
-  const { isChatReady, error: prepareError, sessionId } = usePrepareChat(docId, isCommon);
-  const { doc, error: docError } = useDocument(docId, isChatReady, isCommon);
-  const navigate = useNavigate();
+  const { error: prepareError, sessionId, document: doc } = usePrepareChat(docId, isCommon);
 
-  const { chatMessages, sendMessageToAI, isAIThinking, error } = useChat(
+  const { chatMessages, sendMessageToAI, isAIThinking, error: chatError } = useChat(
     setScrollToAnchor,
     setInputText,
     isCommon,
@@ -43,12 +48,12 @@ export default function ChatPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: sendMessageToAIの変更ではメッセージ送信しない
   useEffect(() => {
     const id = setTimeout(() => {
-      if (isChatReady && sessionId && chatMessages.length === 0) {
+      if (sessionId && chatMessages.length === 0) {
         sendMessageToAI(sessionId, docId, "");
       }
     }, 300);
     return () => clearTimeout(id);
-  }, [isChatReady, sessionId, chatMessages.length]);
+  }, [sessionId, chatMessages.length]);
 
   // 新しいメッセージが追加されたときのスクロール処理
   useEffect(() => {
@@ -72,7 +77,7 @@ export default function ChatPage() {
       </div>
 
       <div className="flex h-screen overflow-hidden">
-        {!isChatReady ? (
+        {!sessionId ? (
           <div className="flex items-center justify-center w-full h-full">
             <div className="flex flex-col items-center justify-center">
               {prepareError ? (
@@ -95,7 +100,7 @@ export default function ChatPage() {
         ) : (
           <>
             <div className="w-[50%] p-4 z-10 h-full opacity-90">
-              {docError && (
+              {prepareError && (
                 <p className="text-red-500">
                   エラーが発生しました。前の画面に戻るか、ページの再読み込みをして、再度お試しください。
                 </p>
@@ -120,7 +125,7 @@ export default function ChatPage() {
                   </div>
                 ))}
                 {isAIThinking && <AIThinkingBox text="AIが考えています..." />}
-                {error && (
+                {chatError && (
                   <p className="text-red-500">
                     エラーが発生しました。
                     <br />

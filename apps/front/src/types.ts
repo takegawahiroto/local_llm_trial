@@ -8,8 +8,15 @@ export type ChatMessage = {
 
 export type DocumentDetail = {
   title: string
+  content_markdown: string;
 }
 
-export type DocumentSummary = {}
+export type DocumentSummary = {
+  id: string;
+  title: string;
+  summary: string;
+  status: "ready" | "error" | "processing";
+  is_common?: boolean;
+}
 
 export type DocumentContentDetail = {}

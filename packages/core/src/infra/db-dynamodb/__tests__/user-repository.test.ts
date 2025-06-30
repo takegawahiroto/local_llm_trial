@@ -1,25 +1,18 @@
 import type { TransactionManager } from "@repo/shared";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test } from "vitest";
-import { createDynamoDBTransactionManager, createRepositories } from "../../../deps.js";
-import { UserId, UserModel } from "../../../domain/user/index.js";
-import { createTestDynamoDBClient, setupTestDynamoDBTables } from "./dynamodb-test-setup.js";
+import { UserId, UserModel, type UserRepository } from "../../../domain/user/index.js";
+import { setupDynamoDBTestContainer } from "./dynamodb-test-setup.js";
 
 describe("DynamoDB.Infra", () => {
-  let repositories: Awaited<ReturnType<typeof createRepositories>>;
-  let userRepo: Awaited<ReturnType<typeof createRepositories>>["userRepository"];
+  let userRepo: UserRepository;
   let txManager: TransactionManager;
 
   beforeEach(async () => {
-    const docClient = await createTestDynamoDBClient();
-    const { tableNames, deleteTables } = await setupTestDynamoDBTables(docClient);
+    const { container, deps, deleteTables } = await setupDynamoDBTestContainer();
     onTestFinished(deleteTables);
 
-    const { transactionAdapter, transactionManager } =
-      await createDynamoDBTransactionManager(docClient);
-    txManager = transactionManager;
-
-    repositories = await createRepositories(transactionAdapter, tableNames);
-    userRepo = repositories.userRepository;
+    txManager = await container.resolve(deps.transactionManager);
+    userRepo = await container.resolve(deps.userRepository);
   });
 
   afterEach(() => {

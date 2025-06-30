@@ -1,19 +1,14 @@
 import { beforeEach, describe, expect, test } from "vitest";
-
-import { createUserProfileUseCase } from "../deps.js";
-import { setupDb } from "./test-shared.js";
+import { setupDbAndContainer } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("User.UseCase", () => {
   let userUseCase: UserProfileUseCase;
 
   beforeEach(async () => {
-    const { transactionManager, repositories } = await setupDb();
+    const { tokens, container } = await setupDbAndContainer();
 
-    userUseCase = createUserProfileUseCase({
-      transactionManager,
-      userRepository: repositories.userRepository,
-    });
+    userUseCase = await container.resolve(tokens.userProfileUseCase);
   });
 
   describe("UserUseCaseImpl", () => {

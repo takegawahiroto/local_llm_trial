@@ -1,11 +1,7 @@
 import crypto from "node:crypto";
 
-import {
-  GetObjectCommand,
-  ListBucketsCommand,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import type { AwsSdkSigV4AuthInputConfig } from "@aws-sdk/core";
 import { createLogger } from "@repo/shared";
 import { AzureOpenAI } from "openai";
 import { z } from "zod";
@@ -29,6 +25,7 @@ export type AzureOpenAIMessageCorrectionConfig = {
   azureOpenAIApiVersion: string;
   azureOpenAIModel: string;
   bucketName: string;
+  awsCredentials: AwsSdkSigV4AuthInputConfig["credentials"];
   cachePrefix?: string;
   s3EndpointUrl?: string;
 };
