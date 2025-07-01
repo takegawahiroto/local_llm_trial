@@ -34,27 +34,33 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
             logger.debug(`Mock analysis will fail for document: ${documentId}`);
             await this.documentManagementUseCase?.updateAnalysisResult({
               documentId: documentId as string,
-              status: "FAILED",
-              errorMessage: "Mock analysis failed",
-              retryCount: 1,
+              result: {
+                status: "FAILED",
+                errorMessage: "Mock analysis failed",
+              },
             });
           } else {
             // 処理中ステータスに更新
             logger.debug(`Mock analysis started for document: ${documentId}`);
-            await this.documentManagementUseCase?.updateAnalysisResult({
-              documentId: documentId as string,
-              status: "PROCESSING",
-            });
+            // PROCESSING状態には直接設定しない（DocumentAnalysisUpdateInputでは未対応）
+            // await this.documentManagementUseCase?.updateAnalysisResult({
+            //   documentId: documentId as string,
+            //   result: {
+            //     status: "PROCESSING",
+            //   },
+            // });
 
             // 少し待ってから完了ステータスに更新
             setTimeout(async () => {
               logger.debug(`Mock analysis completed for document: ${documentId}`);
               await this.documentManagementUseCase?.updateAnalysisResult({
                 documentId: documentId as string,
-                status: "COMPLETED",
-                outputPath: `/mock/analysis/${documentId}`,
-                summary: "Mock analysis completed successfully",
-                imageBasePath: `mock/images/${documentId}/`,
+                result: {
+                  status: "COMPLETED",
+                  outputPath: `/mock/analysis/${documentId}`,
+                  summary: "Mock analysis completed successfully",
+                  imageBasePath: `mock/images/${documentId}/`,
+                },
               });
             }, this.processingDelay);
           }

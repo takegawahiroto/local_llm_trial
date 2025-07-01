@@ -1,4 +1,5 @@
 import { type TransactionManager, throwIfCustomError } from "@repo/shared";
+import { z } from "zod";
 import {
   type ChatMessageRepository,
   ChatSessionId,
@@ -16,12 +17,17 @@ import {
 import { UserId, UserNotFoundError, type UserRepository } from "../domain/user/index.js";
 
 /**
+ * 対話セッション作成用入力データのzodスキーマ
+ */
+export const CreateChatSessionInputSchema = z.object({
+  userId: z.string().min(1, "User ID is required"),
+  documentId: z.string().min(1, "Document ID is required"),
+});
+
+/**
  * 対話セッション作成用入力データ
  */
-export type CreateChatSessionInput = {
-  userId: string;
-  documentId: string;
-};
+export type CreateChatSessionInput = z.infer<typeof CreateChatSessionInputSchema>;
 
 /**
  * 対話セッション管理ユースケース

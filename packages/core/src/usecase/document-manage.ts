@@ -1,4 +1,5 @@
 import { createLogger, type TransactionManager, throwIfCustomError } from "@repo/shared";
+import { z } from "zod";
 import {
   DocumentAccessDeniedError,
   type DocumentAnalysisResult,
@@ -18,9 +19,33 @@ const logger = createLogger("DocumentManagementUseCase");
 export type DocumentDetail = Omit<DocumentModel, never>;
 
 /**
+ * ドキュメント解析結果更新用入力データのzodスキーマ
+ */
+export const DocumentAnalysisUpdateSchema = z.object({
+  documentId: z.string().min(1, "Document ID is required"),
+  result: z.union([
+    z.object({
+      status: z.literal("COMPLETED"),
+      summary: z.string().min(1, "Summary is required"),
+      outputPath: z.string().min(1, "Output path is required"),
+      imageBasePath: z.string().min(1, "Image base path is required"),
+    }),
+    z.object({
+      status: z.literal("FAILED"),
+      errorMessage: z.string(),
+    }),
+  ]),
+});
+
+/**
+ * ドキュメント解析結果更新用入力データ
+ */
+export type DocumentAnalysisUpdateInput = z.infer<typeof DocumentAnalysisUpdateSchema>;
+
+/**
  * ドキュメント解析結果
  */
-export type DocumentAnalysisUpdate = DocumentAnalysisResult & { documentId: string };
+export type DocumentAnalysisUpdate = z.infer<typeof DocumentAnalysisUpdateSchema>;
 
 /**
  * ドキュメント管理ユースケース実装クラス
@@ -116,7 +141,7 @@ export class DocumentManagementUseCase {
     }
   }
 
-  async updateAnalysisResult(update: DocumentAnalysisUpdate): Promise<void> {
+  async updateAnalysisResult(update: DocumentAnalysisUpdateInput): Promise<void> {
     try {
       const existingDocument = await this.transactionManager.executeInTx(async (tx) => {
         return await this.documentRepo.findById(tx, DocumentId.fromString(update.documentId));
@@ -127,23 +152,19 @@ export class DocumentManagementUseCase {
 
       let analysisResult: DocumentAnalysisResult;
 
-      switch (update.status) {
-        case "PROCESSING":
-          analysisResult = { status: "PROCESSING" };
-          break;
+      switch (update.result.status) {
         case "COMPLETED":
           analysisResult = {
             status: "COMPLETED",
-            outputPath: update.outputPath,
-            summary: update.summary,
-            imageBasePath: update.imageBasePath,
+            outputPath: update.result.outputPath,
+            summary: update.result.summary,
+            imageBasePath: update.result.imageBasePath,
           };
           break;
         case "FAILED":
           analysisResult = {
             status: "FAILED",
-            errorMessage: update.errorMessage,
-            retryCount: update.retryCount,
+            errorMessage: update.result.errorMessage,
           };
           break;
       }
@@ -152,7 +173,7 @@ export class DocumentManagementUseCase {
       logger.debug("Updating analysis result for document:", {
         context: {
           documentId: update.documentId,
-          status: update.status,
+          status: update.result.status,
         },
       });
 

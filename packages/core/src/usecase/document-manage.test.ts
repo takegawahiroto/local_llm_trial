@@ -197,28 +197,22 @@ describe("Document.ManagementUseCase", () => {
         tempLocalFilePath: testFilePath,
         title: "解析テストドキュメント",
       });
-
-      // 解析中に更新
-      const processingUpdate: DocumentAnalysisUpdate = {
-        documentId: documentId,
-        status: "PROCESSING",
-      };
-      await documentManagementUseCase.updateAnalysisResult(processingUpdate);
-
-      let updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
-      expect(updatedDocument?.analysisResult?.status).toBe("PROCESSING");
+      const doc = await documentManagementUseCase.getDocumentById(documentId, userId);
+      expect(doc?.analysisResult?.status).toBe("PENDING");
 
       // 解析完了に更新
       const completedUpdate: DocumentAnalysisUpdate = {
         documentId: documentId,
-        status: "COMPLETED",
-        outputPath: "/storage/analysis/doc123/",
-        summary: "Test document analysis summary",
-        imageBasePath: "test/images/doc123/",
+        result: {
+          status: "COMPLETED",
+          outputPath: "/storage/analysis/doc123/",
+          summary: "Test document analysis summary",
+          imageBasePath: "test/images/doc123/",
+        },
       };
       await documentManagementUseCase.updateAnalysisResult(completedUpdate);
 
-      updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
+      const updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
       expect(updatedDocument?.analysisResult?.status).toBe("COMPLETED");
       if (updatedDocument?.analysisResult?.status === "COMPLETED") {
         expect(updatedDocument?.analysisResult.outputPath).toBe("/storage/analysis/doc123/");
@@ -241,9 +235,10 @@ describe("Document.ManagementUseCase", () => {
       // 解析失敗に更新
       const failedUpdate: DocumentAnalysisUpdate = {
         documentId: documentId,
-        status: "FAILED",
-        errorMessage: "PDF parsing failed due to corrupted file",
-        retryCount: 1,
+        result: {
+          status: "FAILED",
+          errorMessage: "PDF parsing failed due to corrupted file",
+        },
       };
       await documentManagementUseCase.updateAnalysisResult(failedUpdate);
 
@@ -253,7 +248,8 @@ describe("Document.ManagementUseCase", () => {
         expect(updatedDocument?.analysisResult.errorMessage).toBe(
           "PDF parsing failed due to corrupted file",
         );
-        expect(updatedDocument?.analysisResult.retryCount).toBe(1);
+        // retryCountは現在のスキーマでサポートされていない
+        // expect(updatedDocument?.analysisResult.retryCount).toBe(1);
       }
     });
 
@@ -267,9 +263,17 @@ describe("Document.ManagementUseCase", () => {
         imageBasePath: "test/images/doc123/",
       };
 
-      await expect(documentManagementUseCase.updateAnalysisResult(failedUpdate)).rejects.toThrow(
-        "Document not found",
-      );
+      await expect(
+        documentManagementUseCase.updateAnalysisResult({
+          documentId: failedUpdate.documentId,
+          result: {
+            status: "COMPLETED",
+            outputPath: failedUpdate.outputPath,
+            summary: failedUpdate.summary,
+            imageBasePath: failedUpdate.imageBasePath,
+          },
+        }),
+      ).rejects.toThrow("Document not found");
     });
   });
 });

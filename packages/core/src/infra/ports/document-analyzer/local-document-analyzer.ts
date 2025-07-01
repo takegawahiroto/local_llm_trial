@@ -93,19 +93,23 @@ export class LocalDocumentAnalysisQueue implements DocumentAnalysisQueue {
         const metadata = JSON.parse((await metadataContent.Body?.transformToString()) || "{}");
 
         await this.documentManagementUseCase.updateAnalysisResult({
-          status: "COMPLETED",
           documentId: documentId,
-          outputPath: outputPath,
-          summary: metadata.summary,
-          imageBasePath: metadata.image_base_path,
+          result: {
+            status: "COMPLETED",
+            outputPath: outputPath,
+            summary: metadata.summary,
+            imageBasePath: metadata.image_base_path,
+          },
         });
         logger.info(`Successfully processed document with ID: ${documentId}`);
       } catch (error) {
         logger.error(`Failed to process document with ID: ${documentId}`, { error });
         this.documentManagementUseCase.updateAnalysisResult({
-          status: "FAILED",
           documentId: documentId,
-          errorMessage: `Document analysis failed with error: ${String(error)}`,
+          result: {
+            status: "FAILED",
+            errorMessage: `Document analysis failed with error: ${String(error)}`,
+          },
         });
       }
     }, 1000); // Simulate some delay before processing

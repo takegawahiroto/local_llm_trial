@@ -1,4 +1,5 @@
 import { type TransactionManager, throwIfCustomError } from "@repo/shared";
+import { z } from "zod";
 import { DocumentId, DocumentModel, type DocumentRepository } from "../domain/document/index.js";
 import { UserId } from "../domain/user/index.js";
 import type {
@@ -8,13 +9,18 @@ import type {
 } from "./ports/index.js";
 
 /**
+ * ドキュメントアップロード用入力データのzodスキーマ
+ */
+export const UploadDocumentInputSchema = z.object({
+  ownerId: z.string().min(1, "Owner ID is required"),
+  title: z.string().min(1, "Title is required"),
+  tempLocalFilePath: z.string().min(1, "File path is required"),
+});
+
+/**
  * ドキュメントアップロード用入力型
  */
-export type UploadDocumentInput = {
-  ownerId: string;
-  title: string;
-  tempLocalFilePath: string;
-};
+export type UploadDocumentInput = z.infer<typeof UploadDocumentInputSchema>;
 
 /**
  * ドキュメントアップロードユースケース実装クラス

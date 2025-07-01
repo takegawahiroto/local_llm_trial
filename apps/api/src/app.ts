@@ -10,9 +10,14 @@ import {
 import {
   type ChatSessionUseCase,
   type ChatWithAIUseCase,
+  CorrectTextInputSchema,
+  CreateChatSessionInputSchema,
+  DocumentAnalysisUpdateSchema,
   type DocumentManagementUseCase,
   type DocumentUploadUseCase,
   documentMaxSize,
+  SelectPageInputSchema,
+  SendMessageInputSchema,
 } from "@repo/core";
 import { createLogger } from "@repo/shared";
 
@@ -21,7 +26,6 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { logger as loggerMiddleware } from "hono/logger";
-import { z } from "zod";
 
 const logger = createLogger("api");
 
@@ -105,16 +109,7 @@ export const createApp = async (
       // Chat routes
       .post(
         "/api/chat/correct-transcription",
-        zValidator(
-          "json",
-          z.object({
-            message: z.string().min(1, "Message is required"),
-            context: z.object({
-              lastMessages: z.string().array(),
-              documentContent: z.string(),
-            }),
-          }),
-        ),
+        zValidator("json", CorrectTextInputSchema.omit({ userId: true })),
         async (c) => {
           const correctedText = await aiChatUseCase.correctText({
             message: c.req.valid("json").message,
@@ -126,12 +121,7 @@ export const createApp = async (
       )
       .post(
         "/api/chat/open",
-        zValidator(
-          "json",
-          z.object({
-            documentId: z.string().min(1, "Document ID is required"),
-          }),
-        ),
+        zValidator("json", CreateChatSessionInputSchema.omit({ userId: true })),
         async (c) => {
           const sessionId = await chatSessionUseCase.getOrCreateChatSession({
             userId: c.get(basicAuthUserIdKey),
@@ -142,17 +132,13 @@ export const createApp = async (
       )
       .post(
         "/api/chat/:session_id",
-        zValidator(
-          "json",
-          z.object({
-            message: z.string(),
-          }),
-        ),
+        zValidator("json", SendMessageInputSchema.omit({ sessionId: true, userId: true })),
         async (c) => {
           const message = await aiChatUseCase.sendMessage({
             sessionId: c.req.param("session_id"),
             userId: c.get(basicAuthUserIdKey),
-            humanMessage: c.req.valid("json").message,
+            humanMessage: c.req.valid("json").humanMessage,
+            isFirstMessage: c.req.valid("json").isFirstMessage,
           });
           return c.json({ message });
         },
@@ -190,17 +176,12 @@ export const createApp = async (
 
       .post(
         "/api/chat/:session_id/select-page",
-        zValidator(
-          "json",
-          z.object({
-            page_number: z.number().int().min(1),
-          }),
-        ),
+        zValidator("json", SelectPageInputSchema.omit({ sessionId: true, userId: true })),
         async (c) => {
           await aiChatUseCase.selectPage({
             sessionId: c.req.param("session_id"),
             userId: c.get(basicAuthUserIdKey),
-            pageNumber: c.req.valid("json").page_number,
+            pageNumber: c.req.valid("json").pageNumber,
           });
 
           return c.json({ success: true });
@@ -344,44 +325,16 @@ export const createApp = async (
       // internal
       .post(
         "/internal/update-document-status",
-        zValidator(
-          "json",
-          z.object({
-            documentId: z.string().min(1, "Document ID is required"),
-            result: z.union([
-              z.object({
-                status: z.literal("COMPLETED"),
-                summary: z.string().min(1, "Summary is required"),
-                outputPath: z.string().min(1, "Output path is required"),
-                imageBasePath: z.string().min(1, "Image base path is required"),
-              }),
-              z.object({
-                status: z.literal("FaILED"),
-                errorMessage: z.string(),
-              }),
-            ]),
-          }),
-        ),
+        zValidator("json", DocumentAnalysisUpdateSchema),
         async (c) => {
           const { documentId, result } = c.req.valid("json");
           const userId = c.get(basicAuthUserIdKey);
 
           try {
-            if (result.status === "COMPLETED") {
-              await documentManagementUseCase.updateAnalysisResult({
-                documentId,
-                status: "COMPLETED",
-                outputPath: result.outputPath,
-                summary: result.summary,
-                imageBasePath: result.imageBasePath,
-              });
-            } else {
-              await documentManagementUseCase.updateAnalysisResult({
-                documentId,
-                status: "FAILED",
-                errorMessage: result.errorMessage,
-              });
-            }
+            await documentManagementUseCase.updateAnalysisResult({
+              documentId,
+              result,
+            });
             return c.json({ success: true });
           } catch (error) {
             logger.error("Failed to update document status", {

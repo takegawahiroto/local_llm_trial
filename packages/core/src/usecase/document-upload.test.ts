@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type { DocumentManagementUseCase } from "./document-manage.js";
 import type { DocumentUploadUseCase } from "./document-upload.js";
 import { createTestFile, setupDbAndContainer } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";

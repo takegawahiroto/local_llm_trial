@@ -1,4 +1,5 @@
 import { createLogger, type TransactionManager, type Tx, throwIfCustomError } from "@repo/shared";
+import { z } from "zod";
 import {
   ChatMessageModel,
   type ChatMessageRepository,
@@ -24,6 +25,52 @@ import type {
 } from "./ports/index.js";
 
 const logger = createLogger("AIChatUseCase");
+
+/**
+ * テキスト補正用入力データのzodスキーマ
+ */
+export const CorrectTextInputSchema = z.object({
+  userId: z.string().min(1, "User ID is required"),
+  message: z.string().min(1, "Message is required"),
+  context: z.object({
+    lastMessages: z.string().array(),
+    documentContent: z.string(),
+  }),
+});
+
+/**
+ * テキスト補正用入力データ
+ */
+export type CorrectTextInput = z.infer<typeof CorrectTextInputSchema>;
+
+/**
+ * ページ選択用入力データのzodスキーマ
+ */
+export const SelectPageInputSchema = z.object({
+  sessionId: z.string().min(1, "Session ID is required"),
+  userId: z.string().min(1, "User ID is required"),
+  pageNumber: z.number().int().min(1, "Page number must be a positive integer"),
+});
+
+/**
+ * ページ選択用入力データ
+ */
+export type SelectPageInput = z.infer<typeof SelectPageInputSchema>;
+
+/**
+ * チャットメッセージ送信用入力データのzodスキーマ
+ */
+export const SendMessageInputSchema = z.object({
+  sessionId: z.string().min(1, "Session ID is required"),
+  userId: z.string().min(1, "User ID is required"),
+  humanMessage: z.string().min(1, "Message is required"),
+  isFirstMessage: z.boolean().optional(),
+});
+
+/**
+ * チャットメッセージ送信用入力データ
+ */
+export type SendMessageInput = z.infer<typeof SendMessageInputSchema>;
 
 /**
  * 対話メッセージ管理ユースケース実装クラス
@@ -111,12 +158,7 @@ export class ChatWithAIUseCase {
     return session;
   }
 
-  async sendMessage(input: {
-    sessionId: string;
-    userId: string;
-    humanMessage: string;
-    isFirstMessage?: boolean; // 初回メッセージかどうか
-  }): Promise<{
+  async sendMessage(input: SendMessageInput): Promise<{
     content: string;
     displayContent: string;
     chatFinished: boolean;
@@ -176,14 +218,7 @@ export class ChatWithAIUseCase {
     }
   }
 
-  async correctText(input: {
-    userId: string;
-    message: string;
-    context: {
-      lastMessages: string[];
-      documentContent: string;
-    };
-  }): Promise<string> {
+  async correctText(input: CorrectTextInput): Promise<string> {
     try {
       const messageContent = MessageContent.fromString(input.message);
       const correctionContext = CorrectionContext.fromObject(input.context);
@@ -350,11 +385,7 @@ export class ChatWithAIUseCase {
     }
   }
 
-  async selectPage(input: {
-    sessionId: string;
-    userId: string;
-    pageNumber: number;
-  }): Promise<void> {
+  async selectPage(input: SelectPageInput): Promise<void> {
     try {
       const pageNumber = PageNumber.fromNumber(input.pageNumber);
       const { session, userData, documentData } = await this.transactionManager.executeInTx(

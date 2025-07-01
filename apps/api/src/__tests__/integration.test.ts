@@ -72,10 +72,12 @@ describe("API Integration Tests", () => {
       });
       await documentManagementUseCase.updateAnalysisResult({
         documentId: testDocumentId,
-        status: "COMPLETED",
-        imageBasePath: "/images",
-        outputPath: "/output",
-        summary: "Test document analysis summary",
+        result: {
+          status: "COMPLETED",
+          imageBasePath: "/images",
+          outputPath: "/output",
+          summary: "Test document analysis summary",
+        },
       });
 
       const chatSessionUseCase = await container.resolve(deps.chatSessionUseCase);
@@ -189,10 +191,10 @@ describe("API Integration Tests", () => {
     });
 
     it("認証付きでドキュメント未発見エラーを処理する", async () => {
-      const response = await testClient(testApp).api.documents[":id"].$get(
+      const response = await testClient(testApp).api.documents[":document_id"].$get(
         {
           param: {
-            id: "non-existent-id",
+            document_id: "non-existent-id",
           },
         },
         {
@@ -268,13 +270,13 @@ describe("API Integration Tests", () => {
     it("認証付きでチャットセッションエンドポイントを検証する", async () => {
       // Test chat message endpoint
       const testSessionId = sessionId || "test-session-id";
-      const chatResponse = await testClient(testApp).api.chat[":sessionId"].$post(
+      const chatResponse = await testClient(testApp).api.chat[":session_id"].$post(
         {
           param: {
-            sessionId: testSessionId,
+            session_id: testSessionId,
           },
           json: {
-            message: "Hello",
+            humanMessage: "Hello",
           },
         },
         {
@@ -289,10 +291,10 @@ describe("API Integration Tests", () => {
 
     it("認証付きでチャット準備エンドポイントを処理する", async () => {
       const testSessionId = sessionId || "test-session-id";
-      const prepareResponse = await testClient(testApp).api.chat[":sessionId"].prepare.$post(
+      const prepareResponse = await testClient(testApp).api.chat[":session_id"].prepare.$post(
         {
           param: {
-            sessionId: testSessionId,
+            session_id: testSessionId,
           },
         },
         {
@@ -308,10 +310,10 @@ describe("API Integration Tests", () => {
     it("認証付きでチャット準備状態確認を処理する", async () => {
       const testSessionId = sessionId || "test-session-id";
 
-      const readyResponse = await testClient(testApp).api.chat[":sessionId"].ready.$get(
+      const readyResponse = await testClient(testApp).api.chat[":session_id"].ready.$get(
         {
           param: {
-            sessionId: testSessionId,
+            session_id: testSessionId,
           },
         },
         {
@@ -327,12 +329,12 @@ describe("API Integration Tests", () => {
     it("認証付きで対話プランナーチャット準備状態確認を処理する", async () => {
       const testSessionId = sessionId || "test-session-id";
 
-      const dialoguePlannerReadyResponse = await testClient(testApp).api.chat[":sessionId"][
+      const dialoguePlannerReadyResponse = await testClient(testApp).api.chat[":session_id"][
         "dialogue-planner-ready"
       ].$get(
         {
           param: {
-            sessionId: testSessionId,
+            session_id: testSessionId,
           },
         },
         {
@@ -347,13 +349,13 @@ describe("API Integration Tests", () => {
 
     it("認証付きでページ選択入力を検証する", async () => {
       const sessionId = "invalid";
-      const response = await testClient(testApp).api.chat[":sessionId"]["select-page"].$post(
+      const response = await testClient(testApp).api.chat[":session_id"]["select-page"].$post(
         {
           param: {
-            sessionId: sessionId,
+            session_id: sessionId,
           },
           json: {
-            page_number: 0, // Invalid page number
+            pageNumber: 0, // Invalid page number
           },
         },
         {

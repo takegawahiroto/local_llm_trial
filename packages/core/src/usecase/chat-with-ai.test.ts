@@ -47,10 +47,12 @@ describe("Chat", () => {
     // ドキュメント分析を完了状態に設定
     await documentManagementUseCase.updateAnalysisResult({
       documentId,
-      status: "COMPLETED",
-      outputPath: "/test/output/path",
-      summary: "Test document summary",
-      imageBasePath: "test/images/",
+      result: {
+        status: "COMPLETED",
+        outputPath: "/test/output/path",
+        summary: "Test document summary",
+        imageBasePath: "test/images/",
+      },
     });
     return documentId;
   };

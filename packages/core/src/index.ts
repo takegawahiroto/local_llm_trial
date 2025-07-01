@@ -7,3 +7,11 @@ export type {
   DocumentUploadUseCase,
   UserProfileUseCase,
 } from "./usecase/index.js";
+export {
+  CorrectTextInputSchema,
+  CreateChatSessionInputSchema,
+  DocumentAnalysisUpdateSchema,
+  SelectPageInputSchema,
+  SendMessageInputSchema,
+  UploadDocumentInputSchema,
+} from "./usecase/index.js";
