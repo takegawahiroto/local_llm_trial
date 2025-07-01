@@ -29,7 +29,8 @@ describe("Chat.SessionUseCase", () => {
   describe("ChatSessionUseCase", () => {
     test("createChatSession で対話セッションを作成できる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-1",
         name: "佐藤花子",
         roles: ["expert"],
       });
@@ -59,7 +60,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("存在しないユーザーで対話セッション作成するとエラーになる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-2",
         name: "テストユーザー",
         roles: ["expert"],
       });
@@ -83,7 +85,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("存在しないドキュメントで対話セッション作成するとエラーになる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-3",
         name: "テストユーザー",
         roles: ["expert"],
       });
@@ -101,7 +104,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("listChatSessions で対話セッション一覧を取得できる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "list-test-user",
         name: "リストテストユーザー",
         roles: ["expert"],
       });
@@ -133,7 +137,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("getChatSessions でユーザーとドキュメント指定で対話セッション一覧を取得できる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "get-test-user",
         name: "取得テストユーザー",
         roles: ["expert"],
       });
@@ -166,7 +171,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("deleteChatSession で対話セッションを削除できる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "delete-test-user",
         name: "削除テストユーザー",
         roles: ["expert"],
       });
@@ -201,7 +207,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("存在しない対話セッションを削除するとエラーになる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "error-test-user",
         name: "エラーテストユーザー",
         roles: ["expert"],
       });
@@ -217,12 +224,14 @@ describe("Chat.SessionUseCase", () => {
 
     test("他ユーザーの対話セッションを削除しようとするとエラーになる", async () => {
       // 準備
-      const user1Id = await userUseCase.createUser({
+      const user1Id = await userUseCase.upsertUser({
+        id: "multi-user-1",
         name: "ユーザー1",
         roles: ["expert"],
       });
 
-      const user2Id = await userUseCase.createUser({
+      const user2Id = await userUseCase.upsertUser({
+        id: "multi-user-2",
         name: "ユーザー2",
         roles: ["expert"],
       });
@@ -251,12 +260,14 @@ describe("Chat.SessionUseCase", () => {
 
     test("他のユーザーが所有するドキュメントで対話セッション作成するとエラーになる", async () => {
       // 準備
-      const owner = await userUseCase.createUser({
+      const owner = await userUseCase.upsertUser({
+        id: "owner-user",
         name: "ドキュメント所有者",
         roles: ["expert"],
       });
 
-      const otherUser = await userUseCase.createUser({
+      const otherUser = await userUseCase.upsertUser({
+        id: "other-user",
         name: "他のユーザー",
         roles: ["expert"],
       });
@@ -282,7 +293,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("getOrCreateChatSession で既存のセッションがない場合は新規作成される", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "new-session-test-user",
         name: "新規セッションテストユーザー",
         roles: ["expert"],
       });
@@ -315,7 +327,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("getOrCreateChatSession で既存のセッションがある場合は最新のものが返される", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "existing-session-test-user",
         name: "既存セッションテストユーザー",
         roles: ["expert"],
       });
@@ -353,7 +366,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("getOrCreateChatSession で存在しないユーザーの場合はエラーになる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-4",
         name: "テストユーザー",
         roles: ["expert"],
       });
@@ -379,7 +393,8 @@ describe("Chat.SessionUseCase", () => {
 
     test("getOrCreateChatSession で存在しないドキュメントの場合はエラーになる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-5",
         name: "テストユーザー",
         roles: ["expert"],
       });

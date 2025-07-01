@@ -26,8 +26,11 @@ describe("Chat", () => {
   let mockTextCorrectionPort: MockTextCorrectionPort;
 
   // 共通のユーザー作成関数
+  let userIdCounter = 0;
   const createTestUser = async (name = "テストユーザー") => {
-    return await userUseCase.createUser({
+    userIdCounter++;
+    return await userUseCase.upsertUser({
+      id: `test-user-${userIdCounter}`,
       name,
       roles: ["expert"],
       department: "テスト部",
@@ -473,7 +476,8 @@ describe("Chat", () => {
 
     test("不完全なユーザープロファイルでメッセージ送信するとエラーになる", async () => {
       // nameまたはdepartmentが不足したユーザーを作成
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "incomplete-user-test",
         roles: ["expert"],
         // name, departmentを意図的に省略
       });

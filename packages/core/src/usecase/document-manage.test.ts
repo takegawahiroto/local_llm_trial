@@ -24,7 +24,8 @@ describe("Document.ManagementUseCase", () => {
   describe("DocumentManagementUseCase", () => {
     test("getDocumentById でドキュメントを取得できる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-1",
         name: "テストユーザー",
         roles: ["expert"],
       });
@@ -50,7 +51,8 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("存在しないドキュメントを取得するとnullが返される", async () => {
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-2",
         name: "テストユーザー",
         roles: ["expert"],
       });
@@ -64,7 +66,8 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("listDocumentsByOwner で所有者別ドキュメント一覧を取得できる", async () => {
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-3",
         name: "テストユーザー",
         roles: ["expert"],
       });
@@ -94,7 +97,8 @@ describe("Document.ManagementUseCase", () => {
 
     test("deleteDocumentById でドキュメントを削除できる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-4",
         name: "削除テストユーザー",
         roles: ["expert"],
       });
@@ -126,12 +130,14 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("他の所有者のドキュメントを取得しようとするとアクセス拒否エラーになる", async () => {
-      const ownerId = await userUseCase.createUser({
+      const ownerId = await userUseCase.upsertUser({
+        id: "owner-user",
         name: "所有者",
         roles: ["expert"],
       });
 
-      const otherUserId = await userUseCase.createUser({
+      const otherUserId = await userUseCase.upsertUser({
+        id: "other-user",
         name: "他のユーザー",
         roles: ["expert"],
       });
@@ -158,12 +164,14 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("他の所有者のドキュメントを削除しようとするとアクセス拒否エラーになる", async () => {
-      const ownerId = await userUseCase.createUser({
+      const ownerId = await userUseCase.upsertUser({
+        id: "owner-user-2",
         name: "所有者",
         roles: ["expert"],
       });
 
-      const otherUserId = await userUseCase.createUser({
+      const otherUserId = await userUseCase.upsertUser({
+        id: "other-user-2",
         name: "他のユーザー",
         roles: ["expert"],
       });
@@ -183,7 +191,8 @@ describe("Document.ManagementUseCase", () => {
     });
 
     test("存在しないドキュメントを削除しようとするとエラーになる", async () => {
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-5",
         name: "削除エラーテストユーザー",
         roles: ["expert"],
       });
@@ -199,7 +208,8 @@ describe("Document.ManagementUseCase", () => {
 
     test("updateAnalysisResult で解析結果を更新できる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-6",
         name: "解析テストユーザー",
         roles: ["expert"],
       });
@@ -239,7 +249,8 @@ describe("Document.ManagementUseCase", () => {
 
     test("updateAnalysisResult で解析失敗を記録できる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      const userId = await userUseCase.upsertUser({
+        id: "test-user-7",
         name: "エラーテストユーザー",
         roles: ["expert"],
       });
