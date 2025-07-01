@@ -82,6 +82,11 @@ export const createApp = async (
       .use("/api/*", basicAuthMiddleware({ useCase: basicAuthUseCase }))
       .use("/", basicAuthMiddleware({ useCase: basicAuthUseCase }))
 
+      // Health check
+      .get("/health", (c) => {
+        return c.json({ status: "ok" });
+      })
+
       // Azure speech token route
       .get("/api/speach-token", async (c) => {
         const headers = {
@@ -99,11 +104,6 @@ export const createApp = async (
           token,
           region: azureSpeachCondig.region,
         });
-      })
-
-      // Health check
-      .get("/health", (c) => {
-        return c.json({ status: "ok" });
       })
 
       // Chat routes
@@ -327,22 +327,9 @@ export const createApp = async (
         "/internal/update-document-status",
         zValidator("json", DocumentAnalysisUpdateSchema),
         async (c) => {
-          const { documentId, result } = c.req.valid("json");
-          const userId = c.get(basicAuthUserIdKey);
-
-          try {
-            await documentManagementUseCase.updateAnalysisResult({
-              documentId,
-              result,
-            });
-            return c.json({ success: true });
-          } catch (error) {
-            logger.error("Failed to update document status", {
-              error,
-              context: { documentId, userId },
-            });
-            return c.json({ error: "Failed to update document status" }, 500);
-          }
+          const input = c.req.valid("json");
+          await documentManagementUseCase.updateAnalysisResult(input);
+          return c.json({ success: true });
         },
       )
 

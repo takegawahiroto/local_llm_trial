@@ -191,12 +191,14 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "pydantic-settings" },
+    { name = "requests" },
     { name = "toyota-knowledge-transfer" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.10.1" },
+    { name = "requests", specifier = ">=2.32.4" },
     { name = "toyota-knowledge-transfer", directory = "../ext-algo" },
 ]
 

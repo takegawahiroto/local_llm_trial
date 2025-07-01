@@ -39,6 +39,7 @@ import type {
 export const coreConfigSchema = z.object({
   s3EndpointUrl: z.string().optional(),
   dynamoDBEndpointUrl: z.string().optional(),
+  internalApiBaseUrl: z.string().url(), 
 
   dynamoDBTableNames: z.object({
     chatSession: z.string(),
@@ -294,18 +295,16 @@ export const registerCoreDependencies = (
       return container.register({
         key: "DocumentAnalysisQueue",
         dependencies: { documentManagementUseCase },
-        factory: async (deps) => {
+        factory: async (_deps) => {
           const { LocalDocumentAnalysisQueue } = await import(
             "./infra/ports/document-analyzer/local-document-analyzer.js"
           );
           if (config.documentAnalysisQueue.type === "local") {
-            return new LocalDocumentAnalysisQueue(
-              {
-                ...config.documentAnalysisQueue,
-                s3Endpoint: config.s3EndpointUrl,
-              },
-              deps.documentManagementUseCase,
-            ) as DocumentAnalysisQueue;
+            return new LocalDocumentAnalysisQueue({
+              ...config.documentAnalysisQueue,
+              s3Endpoint: config.s3EndpointUrl,
+              internalApiBaseUrl: config.internalApiBaseUrl,
+            }) as DocumentAnalysisQueue;
           }
           throw new Error("Invalid config type for LocalDocumentAnalysisQueue");
         },

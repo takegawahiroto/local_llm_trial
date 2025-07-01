@@ -28,7 +28,8 @@ export const localEnvConfig = async (options: { azureOpenAiApiKey: string }) => 
   const config = coreConfigSchema.parse({
     s3EndpointUrl: `http://${process.env.LOCALSTACK_HOST}`,
     dynamoDBEndpointUrl: `http://${process.env.LOCALSTACK_HOST}`,
-    aiModule: { type: "api", baseUrl: "http://localhost:3000" },
+    internalApiBaseUrl: "http://localhost:3000",
+    aiModule: { type: "api", baseUrl: "http://localhost:8000" },
     documentAnalysisQueue: {
       type: "local",
       cwd: resolve(import.meta.dirname, "../../../python/document-parser/"),
@@ -70,6 +71,7 @@ export const testConfig = async () => {
   const config = coreConfigSchema.parse({
     s3EndpointUrl: `http://${process.env.LOCALSTACK_HOST}`,
     dynamoDBEndpointUrl: `http://${process.env.LOCALSTACK_HOST}`,
+    internalApiBaseUrl: "http://localhost:3000",
     aiModule: { type: "mock" },
     documentAnalysisQueue: { type: "mock" },
     documentStorage: { type: "s3", bucketName: "toyota-kt-dev", prefix: "documents/" },

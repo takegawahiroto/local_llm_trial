@@ -8,6 +8,7 @@ import traceback
 import unicodedata
 import argparse
 import tempfile
+import requests
 from knowledge_transfer import DocumentUploadResult, DocumentUploader, LLMServiceAdapter
 from anthropic import AnthropicBedrock
 
@@ -39,6 +40,12 @@ def parse_args():
         type=str,
         required=True,
         help="S3 path to the metadata file (e.g., s3://bucket/path/to/metadata.json)",
+    )
+    parser.add_argument(
+        "--document_id",
+        type=str,
+        required=True,
+        help="Document ID for the API update",
     )
     return parser.parse_args()
 
@@ -121,11 +128,37 @@ def main():
                 s3_client, os.path.join(tmpdir, "metadata.json"), metadata_s3_uri
             )
 
+            # Call internal API to update document status
+            update_document_analysis_status(
+                settings.INTERNAL_API_BASE_URL,
+                args.document_id,
+                {
+                    "status": "COMPLETED",
+                    "summary": content_summary_from_result(result),
+                    "outputPath": f"{output_s3_uri}",
+                    "imageBasePath": f"{output_s3_uri}/images/",
+                }
+            )
+
     except Exception as e:
         log.error(f"Document processing failed: {e}", exc_info=True)
         with open("/tmp/error.log", "w", encoding="utf-8") as f:
             f.write(traceback.format_exc())
         upload_file_to_s3(s3_client, "/tmp/error.log", output_s3_uri)
+        
+        # Call internal API to update document status as failed
+        try:
+            update_document_analysis_status(
+                settings.INTERNAL_API_BASE_URL,
+                args.document_id,
+                {
+                    "status": "FAILED",
+                    "errorMessage": str(e),
+                }
+            )
+        except Exception as api_error:
+            log.error(f"Failed to update document status via API: {api_error}")
+        
         sys.exit(1)
 
 
@@ -186,21 +219,6 @@ def process_paths(obj, base):
     return obj
 
 
-def update_metadata_status(s3_client, bucket: str, key: str, status: str):
-    try:
-        response = s3_client.get_object(Bucket=bucket, Key=key)
-        metadata = json.loads(response["Body"].read().decode("utf-8"))
-        metadata["status"] = status
-        s3_client.put_object(
-            Bucket=bucket,
-            Key=key,
-            Body=json.dumps(metadata, ensure_ascii=False, indent=2).encode("utf-8"),
-            ContentType="application/json",
-        )
-    except Exception as e:
-        log.error(f"Failed to update metadata.json: {e}")
-
-
 def content_summary_from_result(result: DocumentUploadResult) -> str:
     page_numbers = result.get_page_numbers()
     snippets: list[str] = []
@@ -214,6 +232,23 @@ def content_summary_from_result(result: DocumentUploadResult) -> str:
         return "\n".join(snippets)
 
     raise ValueError("No content found in the document.")
+
+
+def update_document_analysis_status(api_base_url: str, document_id: str, result: dict):
+    """Call internal API to update document analysis status"""
+    url = f"{api_base_url.rstrip('/')}/internal/update-document-status"
+    payload = {
+        "documentId": document_id,
+        "result": result
+    }
+    
+    try:
+        response = requests.post(url, json=payload, timeout=30)
+        response.raise_for_status()
+        log.info(f"Successfully updated document status for {document_id}")
+    except requests.exceptions.RequestException as e:
+        log.error(f"Failed to update document status: {e}")
+        raise
 
 
 if __name__ == "__main__":
