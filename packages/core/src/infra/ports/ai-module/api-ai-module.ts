@@ -71,7 +71,7 @@ export class APIAIModulePort implements AIModulePort {
         user_id: userContext.userId,
         user_name: userContext.userName,
         user_department: userContext.userDepartment,
-        document_output_path: documentContext.outputPath,
+        document_output_path: documentContext.outputJsonPath,
         image_base_path: documentContext.imageBasePath,
         image_api_base_url: `/api/documents/${documentContext.documentId}/images/`,
       },
@@ -140,7 +140,7 @@ export class APIAIModulePort implements AIModulePort {
         user_name: userContext.userName,
         user_department: userContext.userDepartment,
         init_session: initSession,
-        document_output_path: documentContext.outputPath,
+        document_output_path: documentContext.outputJsonPath,
       },
     });
 
@@ -163,7 +163,7 @@ export class APIAIModulePort implements AIModulePort {
         user_id: userContext.userId,
         user_name: userContext.userName,
         user_department: userContext.userDepartment,
-        document_output_path: documentContext.outputPath,
+        document_output_path: documentContext.outputJsonPath,
       },
     });
 
@@ -192,7 +192,7 @@ export class APIAIModulePort implements AIModulePort {
         user_name: userContext.userName,
         user_department: userContext.userDepartment,
         chat_session_id: sessionId,
-        document_output_path: documentContext.outputPath,
+        document_output_path: documentContext.outputJsonPath,
         start_page: startPage,
       },
     });
@@ -211,7 +211,7 @@ export class APIAIModulePort implements AIModulePort {
         path: { session_id: sessionId },
       },
       body: {
-        document_output_path: documentContext.outputPath,
+        document_output_path: documentContext.outputJsonPath,
       },
     });
 

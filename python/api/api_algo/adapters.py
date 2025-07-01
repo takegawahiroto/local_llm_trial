@@ -142,6 +142,7 @@ def _load_from_s3(s3_uri: str) -> DocumentUploadResult:
 
     # S3からファイル取得
     try:
+        print(f"Loading S3 object: {s3_uri}")
         response = s3_client.get_object(Bucket=bucket, Key=key)
         json_content = response["Body"].read()
 

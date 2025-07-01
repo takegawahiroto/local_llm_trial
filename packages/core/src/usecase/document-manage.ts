@@ -80,7 +80,7 @@ export const DocumentAnalysisUpdateSchema = z.object({
     z.object({
       status: z.literal("COMPLETED"),
       summary: z.string().min(1, "Summary is required"),
-      outputPath: z.string().min(1, "Output path is required"),
+      outputJsonPath: z.string().min(1, "Output path is required"),
       imageBasePath: z.string().min(1, "Image base path is required"),
     }),
     z.object({
@@ -219,7 +219,7 @@ export class DocumentManagementUseCase {
         case "COMPLETED":
           analysisResult = {
             status: "COMPLETED",
-            outputPath: update.result.outputPath,
+            outputJsonPath: update.result.outputJsonPath,
             summary: update.result.summary,
             imageBasePath: update.result.imageBasePath,
           };

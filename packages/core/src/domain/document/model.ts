@@ -67,7 +67,7 @@ const documentModelSchema = z
         z.object({ status: z.enum(["PENDING", "PROCESSING"]) }),
         z.object({
           status: z.literal("COMPLETED"),
-          outputPath: z.string().min(1),
+          outputJsonPath: z.string().min(1),
           summary: z.string().min(1),
           imageBasePath: z.string().min(1),
         }),

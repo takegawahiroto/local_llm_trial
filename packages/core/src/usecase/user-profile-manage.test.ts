@@ -14,12 +14,13 @@ describe("User.UseCase", () => {
   describe("UserUseCaseImpl", () => {
     test("createUser でユーザーを作成できる", async () => {
       const userProfile = {
+        id: "test-user-id",
         name: "田中太郎",
         roles: ["expert"],
         department: "開発部",
       };
 
-      const userId = await userUseCase.createUser(userProfile);
+      const userId = await userUseCase.upsertUser(userProfile);
 
       expect(userId).toBeDefined();
       expect(typeof userId).toBe("string");
@@ -27,16 +28,17 @@ describe("User.UseCase", () => {
 
     test("getUser で作成したユーザーを取得できる", async () => {
       const userProfile = {
+        id: "test-user-id-2",
         name: "佐藤花子",
         roles: ["junior"],
         department: "営業部",
       };
 
-      const userId = await userUseCase.createUser(userProfile);
-      const retrievedUser = await userUseCase.getUser({ userId });
+      await userUseCase.upsertUser(userProfile);
+      const retrievedUser = await userUseCase.getUser({ userId: userProfile.id });
 
       expect(retrievedUser).toEqual({
-        id: userId,
+        id: userProfile.id,
         name: "佐藤花子",
         roles: ["junior"],
         department: "営業部",
@@ -52,37 +54,40 @@ describe("User.UseCase", () => {
     test("updateUser でユーザー情報を更新できる", async () => {
       // ユーザー作成
       const originalProfile = {
+        id: "test-user-id-3",
         name: "山田一郎",
         roles: ["default"],
         department: "総務部",
       };
 
-      const userId = await userUseCase.createUser(originalProfile);
+      await userUseCase.upsertUser(originalProfile);
 
       // ユーザー更新
       const updatedProfile = {
-        id: userId,
+        id: originalProfile.id,
         name: "山田次郎",
         roles: ["admin"],
         department: "管理部",
       };
 
-      await userUseCase.updateUser(updatedProfile);
+      await userUseCase.upsertUser(updatedProfile);
 
       // 更新結果確認
-      const retrievedUser = await userUseCase.getUser({ userId });
+      const retrievedUser = await userUseCase.getUser({ userId: originalProfile.id });
       expect(retrievedUser).toEqual(updatedProfile);
     });
 
     test("listUsers で全ユーザーのIDリストを取得できる", async () => {
       // 複数ユーザーを作成
-      const user1Id = await userUseCase.createUser({
+      await userUseCase.upsertUser({
+        id: "user1",
         name: "ユーザー1",
         roles: ["expert"],
         department: "開発部",
       });
 
-      const user2Id = await userUseCase.createUser({
+      await userUseCase.upsertUser({
+        id: "user2",
         name: "ユーザー2",
         roles: ["junior"],
         department: "営業部",
@@ -91,61 +96,31 @@ describe("User.UseCase", () => {
       const userIds = await userUseCase.listUsers();
 
       expect(userIds).toHaveLength(2);
-      expect(userIds).toContain(user1Id);
-      expect(userIds).toContain(user2Id);
+      expect(userIds).toContain("user1");
+      expect(userIds).toContain("user2");
     });
 
     test("deleteUser でユーザーを削除できる", async () => {
       // ユーザー作成
       const userProfile = {
+        id: "test-user-id-4",
         name: "削除テストユーザー",
         roles: ["default"],
         department: "テスト部",
       };
 
-      const userId = await userUseCase.createUser(userProfile);
+      const _userId = await userUseCase.upsertUser(userProfile);
 
       // 作成確認
-      const createdUser = await userUseCase.getUser({ userId });
+      const createdUser = await userUseCase.getUser({ userId: userProfile.id });
       expect(createdUser).not.toBeNull();
 
       // ユーザー削除
-      await userUseCase.deleteUser({ userId });
+      await userUseCase.deleteUser({ userId: userProfile.id });
 
       // 削除確認
-      const deletedUser = await userUseCase.getUser({ userId });
+      const deletedUser = await userUseCase.getUser({ userId: userProfile.id });
       expect(deletedUser).toBeNull();
-    });
-
-    test("オプション項目なしでユーザーを作成できる", async () => {
-      const minimalProfile = {
-        roles: ["default"],
-      };
-
-      const userId = await userUseCase.createUser(minimalProfile);
-      const retrievedUser = await userUseCase.getUser({ userId });
-
-      expect(retrievedUser).toEqual({
-        id: userId,
-        roles: ["default"],
-      });
-    });
-
-    test("部分的な項目でユーザーを作成できる", async () => {
-      const partialProfile = {
-        roles: ["user"],
-        name: "部分テストユーザー",
-      };
-
-      const userId = await userUseCase.createUser(partialProfile);
-      const retrievedUser = await userUseCase.getUser({ userId });
-
-      expect(retrievedUser).toEqual({
-        id: userId,
-        name: "部分テストユーザー",
-        roles: ["user"],
-        department: undefined,
-      });
     });
 
     test("存在しないユーザーを更新しようとしても例外なく実行される", async () => {
@@ -158,7 +133,7 @@ describe("User.UseCase", () => {
       };
 
       // updateUserは現在の実装では存在チェックしないため、例外なく実行される
-      await expect(userUseCase.updateUser(nonExistentProfile)).resolves.not.toThrow();
+      await expect(userUseCase.upsertUser(nonExistentProfile)).resolves.not.toThrow();
     });
   });
 });

@@ -13,5 +13,6 @@ export {
   DocumentAnalysisUpdateSchema,
   SelectPageInputSchema,
   SendMessageInputSchema,
+  UpdateUserInputSchema,
   UploadDocumentInputSchema,
 } from "./usecase/index.js";

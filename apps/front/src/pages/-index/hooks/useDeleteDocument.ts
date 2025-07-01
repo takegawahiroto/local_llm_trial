@@ -1,23 +1,14 @@
 import { useCallback, useState } from "react";
 import { apiClient } from "@/api-client";
-import { fetchUserInfo } from "@/utils/localStorageUtils";
 
 export const useDeleteDocument = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string>("");
 
-  const userInfo = fetchUserInfo();
-
   const deleteDocument = useCallback(
     async (docId: string) => {
       setIsDeleting(true);
       setError("");
-
-      if (!userInfo) {
-        setError("User information not found");
-        setIsDeleting(false);
-        return;
-      }
 
       try {
         await apiClient.api.documents[":document_id"].$delete({
@@ -33,7 +24,7 @@ export const useDeleteDocument = () => {
         setIsDeleting(false);
       }
     },
-    [userInfo],
+    [],
   );
 
   return { deleteDocument, isDeleting, error };

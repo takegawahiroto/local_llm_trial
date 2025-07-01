@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 interface UserFormProps {
-  userInfo: { id: string; department: string; name: string } | null;
+  userInfo: { department: string; name: string } | undefined;
   onSave: (department: string, name: string) => void;
   buttonText: string;
   mode: "register" | "edit";

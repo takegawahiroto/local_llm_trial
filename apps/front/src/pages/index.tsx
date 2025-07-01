@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ListTree, Loader2 } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useNavigate, useUserDocuments } from "@/atoms";
 import NetworkNodesConnectionEffect from "@/components/NetworkNodeEffect";
 import UsageInstruction from "@/components/UsageInstruction";
@@ -11,38 +11,56 @@ import { Toaster } from "@/components/ui/sonner";
 import FileUploadDialog from "@/pages/-index/FileUploadDialog";
 import type { DocumentSummary } from "@/types";
 
-import { fetchUserInfo, saveUserInfo } from "@/utils/localStorageUtils";
 import { DocumentCard } from "./-index/DocumentCard.js";
+import { useUserProfile } from "./-index/hooks/useUserProfile.js";
 
 export default function IndexPage() {
-  const [userInfo, setUserInfo] = useState(() => fetchUserInfo());
-  const randomId = () => crypto.randomUUID();
-  const handleSave = (department: string, name: string) => {
-    const newUserInfo = {
-      id: userInfo?.id || randomId(),
-      department,
-      name,
-    };
-    saveUserInfo(newUserInfo);
-    setUserInfo(newUserInfo);
-  };
+  const userProfile = useUserProfile();
+  const { documents, isLoading } = useUserDocuments();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    userProfile.fetchUserProfile();
+  }, []);
+
+  const contentComponent = (() => {
+    if (isLoading) {
+      return <LoadingSpinner />;
+    }
+
+    return <Documents documents={documents} onDeleteSuccess={() => undefined} />;
+  })();
+
   return (
-    <div className="relative flex flex-col h-screen bg-gradient-to-br from-blue-100 to-purple-100 overflow-hidden">
-      {userInfo && (
-        <div className="absolute top-4 right-4 z-50">
-          <UserEditDialog userInfo={userInfo} onSave={handleSave} />
-        </div>
-      )}
-      <Suspense fallback={LoadingSpinner()}>
-        <ContentArea
-          userInfo={userInfo}
-          onSave={handleSave}
+    <div className="relative flex flex-col h-screen bg-gradient-to-br from-blue-100 to-purple-100 overflow-y-auto">
+      <NetworkNodesConnectionEffect />
+      <div className="w-full max-w-6xl mx-auto p-4 flex flex-col items-center justify-between z-10">
+        <InstructionAndActions
+          userInfo={userProfile.userProfile}
+          onUploadSuccess={() => undefined}
           navigateToDashboard={() => navigate({ path: "/dashboard" })}
         />
-      </Suspense>
-      <NetworkNodesConnectionEffect />
+        {userProfile.userProfile && (
+          <>
+            <div className="absolute top-4 right-4 z-50">
+              <UserEditDialog userInfo={userProfile.userProfile} onSave={userProfile.registerUser} />
+            </div>
+            <Suspense fallback={LoadingSpinner()}>
+              <motion.div
+                className="w-full max-w-4xl mx-auto p-4 flex flex-col overflow-y-auto"
+                initial={false}
+                animate={{ gap: "2rem" }}
+              >
+                {contentComponent}
+              </motion.div>
+              <Toaster />
+            </Suspense>
+          </>
+        )}
+        {!userProfile.isLoading && !userProfile.userProfile && (
+          <Registration onSave={userProfile.registerUser} isRegistering={userProfile.isRegistering} error={userProfile.registrationError} />
+        )}
+      </div>
     </div>
   );
 }
@@ -60,7 +78,7 @@ function InstructionAndActions({
   onUploadSuccess,
   navigateToDashboard,
 }: {
-  userInfo: { id: string; department: string; name: string } | null;
+  userInfo: { department: string; name: string } | undefined;
   onUploadSuccess: (newDoc: DocumentSummary) => void;
   navigateToDashboard: () => void;
 }) {
@@ -119,67 +137,29 @@ function Documents({
   );
 }
 
-function Registration({ onSave }: { onSave: (department: string, name: string) => void }) {
+function Registration({
+  onSave,
+  error,
+  isRegistering
+}: {
+  onSave: (department: string, name: string) => void,
+  error?: string,
+  isRegistering?: boolean
+}
+) {
   return (
     <>
-      <motion.p className="text-center text-gray-700">
+      <p className="mt-12 text-center text-gray-700">
         以下のフォームに所属と名前を入力し、登録してください。
         <br />
         登録後、アプリのご利用が可能になります。
-      </motion.p>
-      <UserForm userInfo={null} onSave={onSave} buttonText="登録" mode="register" />
-    </>
-  );
-}
-
-function ContentArea({
-  userInfo,
-  onSave,
-  navigateToDashboard,
-}: {
-  userInfo: { id: string; department: string; name: string } | null;
-  onSave: (department: string, name: string) => void;
-  navigateToDashboard: () => void;
-}) {
-  // こちらを使うとローカルのドキュメントを表示する
-  // const { documents } = useDocuments({});
-  const { documents, setDocuments, isLoading } = useUserDocuments({
-    userId: userInfo?.id || "",
-  });
-
-  const handleUploadSuccess = async (newDoc: DocumentSummary) => {
-    setDocuments((prevDocs) => [newDoc, ...prevDocs]);
-  };
-  const handleDeleteSuccess = async (deletedId: string) => {
-    setDocuments((prevDocs) => prevDocs.filter((doc) => doc.id !== deletedId));
-  };
-  const contentComponent = (() => {
-    if (userInfo === null) {
-      return <Registration onSave={onSave} />;
-    }
-
-    if (isLoading) {
-      return <LoadingSpinner />;
-    }
-
-    return <Documents documents={documents} onDeleteSuccess={handleDeleteSuccess} />;
-  })();
-
-  return (
-    <>
-      <motion.div
-        className="w-full max-w-4xl mx-auto p-4 flex flex-col min-h-screen z-10 overflow-y-auto"
-        initial={false}
-        animate={{ gap: "2rem" }}
-      >
-        <InstructionAndActions
-          userInfo={userInfo}
-          onUploadSuccess={handleUploadSuccess}
-          navigateToDashboard={navigateToDashboard}
-        />
-        {contentComponent}
-      </motion.div>
-      <Toaster />
+      </p>
+      {error && (
+        <p className="text-red-500 text-center mt-4">
+          {error}
+        </p>
+      )}
+      <UserForm userInfo={undefined} onSave={onSave} buttonText={isRegistering ? "..." : "登録"} mode="register" />
     </>
   );
 }

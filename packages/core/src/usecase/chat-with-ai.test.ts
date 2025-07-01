@@ -52,7 +52,7 @@ describe("Chat", () => {
       documentId,
       result: {
         status: "COMPLETED",
-        outputPath: "/test/output/path",
+        outputJsonPath: "/test/output/path",
         summary: "Test document summary",
         imageBasePath: "test/images/",
       },

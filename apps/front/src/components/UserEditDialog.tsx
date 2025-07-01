@@ -8,11 +8,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { saveUserInfo } from "@/utils/localStorageUtils";
 import UserForm from "./UserForm.js";
 
 interface UserEditDialogProps {
-  userInfo: { id: string; department: string; name: string } | null;
+  userInfo: { department: string; name: string } | undefined;
   onSave: (department: string, name: string) => void;
 }
 
@@ -21,8 +20,6 @@ const UserEditDialog = ({ userInfo, onSave }: UserEditDialogProps) => {
 
   const handleSave = (department: string, name: string) => {
     if (userInfo) {
-      const updatedUserInfo = { ...userInfo, department, name };
-      saveUserInfo(updatedUserInfo);
       onSave(department, name);
       setIsOpen(false);
     }

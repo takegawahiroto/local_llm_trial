@@ -168,7 +168,7 @@ describe("DynamoDB.Document", () => {
     test("analysisResult付きでドキュメントを保存・取得できる", async () => {
       const analysisResult = {
         status: "COMPLETED" as const,
-        outputPath: "/output/analyzed.json",
+        outputJsonPath: "/output/analyzed.json",
         summary: "テストドキュメント",
         imageBasePath: "test/images/",
       };

@@ -48,12 +48,16 @@ describe("API Integration Tests", () => {
     try {
       // Create complete user profiles for testing
       const userProfileUseCase = await container.resolve(deps.userProfileUseCase);
+      const testUserId = "test-user-id";
+      const adminUserId = "admin-user-id";
 
-      const testUserId = await userProfileUseCase.createUser({
+      await userProfileUseCase.upsertUser({
+        id: testUserId,
         name: "Test User",
         department: "Test Department",
       });
-      const adminUserId = await userProfileUseCase.createUser({
+      await userProfileUseCase.upsertUser({
+        id: adminUserId,
         name: "Admin User",
         department: "Admin Department",
       });
@@ -83,7 +87,7 @@ describe("API Integration Tests", () => {
         result: {
           status: "COMPLETED",
           imageBasePath: "/images",
-          outputPath: "/output",
+          outputJsonPath: "/output",
           summary: "Test document analysis summary",
         },
       });
@@ -101,6 +105,7 @@ describe("API Integration Tests", () => {
           chatSessionUseCase: await container.resolve(deps.chatSessionUseCase),
           documentManagementUseCase: await container.resolve(deps.documentManagementUseCase),
           documentUploadUseCase: await container.resolve(deps.documentUploadUseCase),
+          userProfileUseCase: await container.resolve(deps.userProfileUseCase),
         },
         {
           apiKey: "dummy-api-key",

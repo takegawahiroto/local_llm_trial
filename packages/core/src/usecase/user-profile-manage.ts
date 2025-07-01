@@ -1,11 +1,6 @@
 import { type TransactionManager, throwIfCustomError } from "@repo/shared";
 import { z } from "zod";
-import {
-  UserAlreadyExistsError,
-  UserId,
-  UserModel,
-  type UserModelInput,
-} from "../domain/user/index.js";
+import { UserId, UserModel, type UserModelInput } from "../domain/user/index.js";
 import type { UserRepository } from "../domain/user/repository.js";
 
 /**
@@ -26,20 +21,6 @@ export const GetUserInputSchema = z.object({
 export type GetUserInput = z.infer<typeof GetUserInputSchema>;
 
 /**
- * ユーザー作成用入力データのzodスキーマ
- */
-export const CreateUserInputSchema = z.object({
-  name: z.string().min(1, "Name is required").optional(),
-  department: z.string().min(1, "Department is required").optional(),
-  roles: z.string().array().optional(),
-});
-
-/**
- * ユーザー作成用入力データ
- */
-export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
-
-/**
  * ユーザー更新用入力データのzodスキーマ
  */
 export const UpdateUserInputSchema = z.object({
@@ -52,7 +33,7 @@ export const UpdateUserInputSchema = z.object({
 /**
  * ユーザー更新用入力データ
  */
-export type UpdateUserInput = z.infer<typeof UpdateUserInputSchema>;
+export type UpsertUserInput = z.infer<typeof UpdateUserInputSchema>;
 
 /**
  * ユーザー削除用入力データのzodスキーマ
@@ -108,35 +89,14 @@ export class UserProfileUseCase {
     }
   }
 
-  async createUser(input: CreateUserInput): Promise<UserId> {
-    try {
-      const validatedInput = CreateUserInputSchema.parse(input);
-      const user = UserModel.create(validatedInput);
-
-      const existingUser = await this.transactionManager.executeInTx(async (tx) => {
-        return await this.userRepo.getUserById(tx, user.id);
-      });
-      if (existingUser) {
-        throw new UserAlreadyExistsError(`User already exists: ${user.id}`);
-      }
-
-      await this.transactionManager.executeInTx(async (tx) => {
-        await this.userRepo.saveUser(tx, user);
-      });
-      return user.id;
-    } catch (error) {
-      throwIfCustomError(error);
-      throw new Error("Failed to create user", { cause: error });
-    }
-  }
-
-  async updateUser(input: UpdateUserInput): Promise<void> {
+  async upsertUser(input: UpsertUserInput): Promise<UserId> {
     try {
       const validatedInput = UpdateUserInputSchema.parse(input);
       const user = UserModel.fromObject(validatedInput);
       await this.transactionManager.executeInTx(async (tx) => {
         await this.userRepo.saveUser(tx, user);
       });
+      return user.id;
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to update user", { cause: error });

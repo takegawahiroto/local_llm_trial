@@ -128,7 +128,7 @@ export class ChatWithAIUseCase {
     }
     return {
       documentId: document.id,
-      outputPath: document.analysisResult.outputPath,
+      outputJsonPath: document.analysisResult.outputJsonPath,
       imageBasePath: document.analysisResult.imageBasePath,
     };
   }

@@ -15,6 +15,7 @@ export class LocalDocumentStorage implements DocumentStorage {
     tempFilePath: string,
     metadata: {
       ownerId: UserId;
+      documentId: string;
       filename: string;
     },
   ): Promise<{

@@ -18,6 +18,8 @@ import {
   documentMaxSize,
   SelectPageInputSchema,
   SendMessageInputSchema,
+  UpdateUserInputSchema,
+  type UserProfileUseCase,
 } from "@repo/core";
 import { createLogger } from "@repo/shared";
 
@@ -38,6 +40,7 @@ export type App = Awaited<ReturnType<typeof createApp>>;
 
 export const createApp = async (
   useCases: {
+    userProfileUseCase: UserProfileUseCase;
     chatWithAIUseCase: ChatWithAIUseCase;
     chatSessionUseCase: ChatSessionUseCase;
     documentManagementUseCase: DocumentManagementUseCase;
@@ -55,6 +58,7 @@ export const createApp = async (
   const documentUploadUseCase = useCases.documentUploadUseCase;
   const basicAuthUseCase = useCases.basicAuthUseCase;
   const chatSessionUseCase = useCases.chatSessionUseCase;
+  const userProfileUseCase = useCases.userProfileUseCase;
 
   return (
     app
@@ -105,8 +109,27 @@ export const createApp = async (
           region: azureSpeachCondig.region,
         });
       })
+      // user route
+      .post(
+        "/api/user/register",
+        zValidator("json", UpdateUserInputSchema.omit({ id: true })),
+        async (c) => {
+          const input = c.req.valid("json");
+          const userId = c.get(basicAuthUserIdKey);
+          await userProfileUseCase.upsertUser({ id: userId, ...input });
+          return c.json({ userId });
+        },
+      )
+      .get("/api/user", async (c) => {
+        const userId = c.get(basicAuthUserIdKey);
+        const user = await userProfileUseCase.getUser({ userId });
+        if (!user) {
+          return c.json({ error: "User not found" }, 404);
+        }
+        return c.json(user);
+      })
 
-      // Chat routes
+      // chat routes
       .post(
         "/api/chat/correct-transcription",
         zValidator("json", CorrectTextInputSchema.omit({ userId: true })),

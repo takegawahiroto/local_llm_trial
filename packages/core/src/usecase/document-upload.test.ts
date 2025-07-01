@@ -20,13 +20,14 @@ describe("Document.UploadUseCase", () => {
   describe("DocumentUploadUseCase", () => {
     test("uploadDocument でドキュメントをアップロードできる", async () => {
       // ユーザーを作成
-      const userId = await userUseCase.createUser({
+      await userUseCase.upsertUser({
+        id: "test-user-id-1",
         name: "田中太郎",
         roles: ["expert"],
       });
 
       const input = {
-        ownerId: userId,
+        ownerId: "test-user-id-1",
         tempLocalFilePath: testFilePath,
         title: "テストドキュメント",
       };
@@ -39,7 +40,8 @@ describe("Document.UploadUseCase", () => {
 
     test("ファイルサイズ制限を超過するとエラーになる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      await userUseCase.upsertUser({
+        id: "test-user-id-2",
         name: "サイズテストユーザー",
         roles: ["expert"],
       });
@@ -49,7 +51,7 @@ describe("Document.UploadUseCase", () => {
       const largeTestFilePath = await createTestFile("test.pdf", largeContent);
 
       const oversizedInput = {
-        ownerId: userId,
+        ownerId: "test-user-id-2",
         tempLocalFilePath: largeTestFilePath,
         title: "サイズ超過テストドキュメント",
       };
@@ -61,7 +63,8 @@ describe("Document.UploadUseCase", () => {
 
     test("サポートされていないファイル形式だとエラーになる", async () => {
       // 準備
-      const userId = await userUseCase.createUser({
+      await userUseCase.upsertUser({
+        id: "test-user-id-3",
         name: "形式テストユーザー",
         roles: ["expert"],
       });
@@ -70,7 +73,7 @@ describe("Document.UploadUseCase", () => {
       const textFilePath = await createTestFile("test.txt", "This is a text file");
 
       const unsupportedInput = {
-        ownerId: userId,
+        ownerId: "test-user-id-3",
         tempLocalFilePath: textFilePath,
         title: "サポートされていない形式のドキュメント",
       };

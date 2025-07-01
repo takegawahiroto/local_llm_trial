@@ -20,7 +20,7 @@ export type UserData = {
  */
 export type DocumentData = {
   documentId: string;
-  outputPath: string;
+  outputJsonPath: string;
   imageBasePath: string;
 };
 

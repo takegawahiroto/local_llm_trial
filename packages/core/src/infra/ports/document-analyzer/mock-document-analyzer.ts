@@ -57,7 +57,7 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
                 documentId: documentId as string,
                 result: {
                   status: "COMPLETED",
-                  outputPath: `/mock/analysis/${documentId}`,
+                  outputJsonPath: `/mock/analysis/${documentId}`,
                   summary: "Mock analysis completed successfully",
                   imageBasePath: `mock/images/${documentId}/`,
                 },

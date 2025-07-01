@@ -29,6 +29,7 @@ const main = async () => {
     documentManagementUseCase: await container.resolve(deps.documentManagementUseCase),
     documentUploadUseCase: await container.resolve(deps.documentUploadUseCase),
     basicAuthUseCase: await container.resolve(deps.basicAuthUseCase),
+    userProfileUseCase: await container.resolve(deps.userProfileUseCase),
   };
 
   if (process.env.NODE_ENV === "development") {

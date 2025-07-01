@@ -30,13 +30,17 @@ export class S3DocumentStorage implements DocumentStorage {
       credentials: config.credentials,
     });
     this.bucketName = config.bucketName;
-    this.prefix = config.prefix ? `${config.prefix}/` : "";
+    this.prefix = config.prefix ?? "";
+    if (!this.prefix.endsWith("/") && this.prefix.length > 0) {
+      this.prefix += "/";
+    }
   }
 
   async uploadDocument(
     tempFilePath: string,
     metadata: {
       ownerId: UserId;
+      documentId: string;
       filename: string;
     },
   ): Promise<{
@@ -55,7 +59,7 @@ export class S3DocumentStorage implements DocumentStorage {
     const baseName = path.basename(metadata.filename, fileExtension);
     const uniqueFilename = `${baseName}_${timestamp}${fileExtension}`;
 
-    const s3Key = `${this.prefix}${uniqueFilename}`;
+    const s3Key = `${this.prefix}${metadata.documentId}/${uniqueFilename}`;
 
     // ファイルデータ読み込み
     const fileBuffer = await fs.readFile(tempFilePath);

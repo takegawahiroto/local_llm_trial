@@ -8,15 +8,14 @@ import type { DocumentSummary } from "@/types";
 import { apiClient } from "./api-client.js";
 
 /// documents
-const documentsAtomFamily = atomFamily(() => atom<DocumentSummary[]>([]));
+const documentsAtomFamily = atom<DocumentSummary[]>([]);
 
-export const useUserDocuments = ({ userId }: { userId: string; }) => {
-  const [documents, setDocuments] = useAtom(documentsAtomFamily(userId));
+export const useUserDocuments = () => {
+  const [documents, setDocuments] = useAtom(documentsAtomFamily);
   // ポーリングの度にローディングすると画面がチカチカするので初回取得時のみローディングを表示する
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchDocuments = useCallback(async () => {
-    if (!userId) return;
     try {
       const res = await apiClient.api.documents.$get();
       if (!res.ok) {
@@ -52,7 +51,7 @@ export const useUserDocuments = ({ userId }: { userId: string; }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [userId, setDocuments]);
+  }, [setDocuments]);
 
   useEffect(() => {
     fetchDocuments();

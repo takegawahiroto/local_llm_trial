@@ -230,7 +230,7 @@ describe("Document.ManagementUseCase", () => {
         documentId: documentId,
         result: {
           status: "COMPLETED",
-          outputPath: "/storage/analysis/doc123/",
+          outputJsonPath: "/storage/analysis/doc123/",
           summary: "Test document analysis summary",
           imageBasePath: "test/images/doc123/",
         },
@@ -243,7 +243,7 @@ describe("Document.ManagementUseCase", () => {
       });
       expect(updatedDocument?.analysisResult?.status).toBe("COMPLETED");
       if (updatedDocument?.analysisResult?.status === "COMPLETED") {
-        expect(updatedDocument?.analysisResult.outputPath).toBe("/storage/analysis/doc123/");
+        expect(updatedDocument?.analysisResult.outputJsonPath).toBe("/storage/analysis/doc123/");
       }
     });
 
@@ -300,7 +300,7 @@ describe("Document.ManagementUseCase", () => {
           documentId: failedUpdate.documentId,
           result: {
             status: "COMPLETED",
-            outputPath: failedUpdate.outputPath,
+            outputJsonPath: failedUpdate.outputPath,
             summary: failedUpdate.summary,
             imageBasePath: failedUpdate.imageBasePath,
           },

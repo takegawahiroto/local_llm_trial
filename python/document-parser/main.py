@@ -91,8 +91,6 @@ def main():
 
             local_json_path = os.path.join(tmpdir, "document_upload_result.json")
 
-            sts = boto3.client("sts")
-            print(sts.get_caller_identity())
             client = AnthropicBedrock(aws_region=settings.AWS_CLAUDE_REGION)
             llm_service = LLMServiceAdapter(client)
             document_uploader = DocumentUploader(
@@ -119,7 +117,7 @@ def main():
             ) as f:
                 metadata = {
                     "status": "completed",
-                    "output_path": f"{output_s3_uri}",
+                    "output_json_path": f"{output_s3_uri}/document_upload_result.json",
                     "image_base_path": f"{output_s3_uri}/images/",
                     "summary": content_summary_from_result(result),
                 }
@@ -137,7 +135,7 @@ def main():
                     "summary": content_summary_from_result(result),
                     "outputPath": f"{output_s3_uri}",
                     "imageBasePath": f"{output_s3_uri}/images/",
-                }
+                },
             )
 
     except Exception as e:
@@ -145,7 +143,7 @@ def main():
         with open("/tmp/error.log", "w", encoding="utf-8") as f:
             f.write(traceback.format_exc())
         upload_file_to_s3(s3_client, "/tmp/error.log", output_s3_uri)
-        
+
         # Call internal API to update document status as failed
         try:
             update_document_analysis_status(
@@ -154,11 +152,11 @@ def main():
                 {
                     "status": "FAILED",
                     "errorMessage": str(e),
-                }
+                },
             )
         except Exception as api_error:
             log.error(f"Failed to update document status via API: {api_error}")
-        
+
         sys.exit(1)
 
 
@@ -237,11 +235,8 @@ def content_summary_from_result(result: DocumentUploadResult) -> str:
 def update_document_analysis_status(api_base_url: str, document_id: str, result: dict):
     """Call internal API to update document analysis status"""
     url = f"{api_base_url.rstrip('/')}/internal/update-document-status"
-    payload = {
-        "documentId": document_id,
-        "result": result
-    }
-    
+    payload = {"documentId": document_id, "result": result}
+
     try:
         response = requests.post(url, json=payload, timeout=30)
         response.raise_for_status()
