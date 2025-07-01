@@ -33,7 +33,7 @@ describe("User.UseCase", () => {
       };
 
       const userId = await userUseCase.createUser(userProfile);
-      const retrievedUser = await userUseCase.getUser(userId);
+      const retrievedUser = await userUseCase.getUser({ userId });
 
       expect(retrievedUser).toEqual({
         id: userId,
@@ -44,7 +44,7 @@ describe("User.UseCase", () => {
     });
 
     test("存在しないユーザーを取得するとnullが返される", async () => {
-      const user = await userUseCase.getUser("non-existent-id");
+      const user = await userUseCase.getUser({ userId: "non-existent-id" });
 
       expect(user).toBeNull();
     });
@@ -70,7 +70,7 @@ describe("User.UseCase", () => {
       await userUseCase.updateUser(updatedProfile);
 
       // 更新結果確認
-      const retrievedUser = await userUseCase.getUser(userId);
+      const retrievedUser = await userUseCase.getUser({ userId });
       expect(retrievedUser).toEqual(updatedProfile);
     });
 
@@ -106,14 +106,14 @@ describe("User.UseCase", () => {
       const userId = await userUseCase.createUser(userProfile);
 
       // 作成確認
-      const createdUser = await userUseCase.getUser(userId);
+      const createdUser = await userUseCase.getUser({ userId });
       expect(createdUser).not.toBeNull();
 
       // ユーザー削除
-      await userUseCase.deleteUser(userId);
+      await userUseCase.deleteUser({ userId });
 
       // 削除確認
-      const deletedUser = await userUseCase.getUser(userId);
+      const deletedUser = await userUseCase.getUser({ userId });
       expect(deletedUser).toBeNull();
     });
 
@@ -123,7 +123,7 @@ describe("User.UseCase", () => {
       };
 
       const userId = await userUseCase.createUser(minimalProfile);
-      const retrievedUser = await userUseCase.getUser(userId);
+      const retrievedUser = await userUseCase.getUser({ userId });
 
       expect(retrievedUser).toEqual({
         id: userId,
@@ -138,7 +138,7 @@ describe("User.UseCase", () => {
       };
 
       const userId = await userUseCase.createUser(partialProfile);
-      const retrievedUser = await userUseCase.getUser(userId);
+      const retrievedUser = await userUseCase.getUser({ userId });
 
       expect(retrievedUser).toEqual({
         id: userId,

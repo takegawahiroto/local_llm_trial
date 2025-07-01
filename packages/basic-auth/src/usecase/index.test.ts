@@ -53,7 +53,7 @@ describe("BasicAuthUseCase", () => {
       const username = "testuser";
       const password = "testpass123";
 
-      const result = await useCase.authenticateUser(username, password);
+      const result = await useCase.authenticateUser({ username, password });
 
       expect(result).toEqual({
         isAuthenticated: true,
@@ -66,7 +66,7 @@ describe("BasicAuthUseCase", () => {
       const username = "nonexistent";
       const password = "testpass123";
 
-      const result = await useCase.authenticateUser(username, password);
+      const result = await useCase.authenticateUser({ username, password });
 
       expect(result).toEqual({
         isAuthenticated: false,
@@ -77,7 +77,7 @@ describe("BasicAuthUseCase", () => {
       const username = "testuser";
       const password = "wrongpass";
 
-      const result = await useCase.authenticateUser(username, password);
+      const result = await useCase.authenticateUser({ username, password });
 
       expect(result).toEqual({
         isAuthenticated: false,
@@ -92,7 +92,7 @@ describe("BasicAuthUseCase", () => {
         throw new Error("DB error");
       });
 
-      const result = await useCase.authenticateUser(username, password);
+      const result = await useCase.authenticateUser({ username, password });
 
       expect(result).toEqual({
         isAuthenticated: false,
@@ -135,10 +135,10 @@ describe("BasicAuthUseCase", () => {
         const password = "testpass123";
 
         // 1回目の認証
-        await cachedUseCase.authenticateUser(username, password);
+        await cachedUseCase.authenticateUser({ username, password });
 
         // 2回目の認証
-        await cachedUseCase.authenticateUser(username, password);
+        await cachedUseCase.authenticateUser({ username, password });
       });
     });
   });
@@ -149,7 +149,7 @@ describe("BasicAuthUseCase", () => {
       const username = "newuser";
       const password = "newpass123";
 
-      await expect(useCase.registerUserAuthInfo(userId, username, password)).rejects.toThrow(
+      await expect(useCase.registerUserAuthInfo({ userId, username, password })).rejects.toThrow(
         "FixedBasicAuthInfoRepository does not support saving user auth info.",
       );
     });
@@ -159,7 +159,7 @@ describe("BasicAuthUseCase", () => {
       const username = "newuser";
       const password = "short"; // 8文字未満なのでminimum8CharsPasswordPolicyに違反
 
-      await expect(useCase.registerUserAuthInfo(userId, username, password)).rejects.toThrow(
+      await expect(useCase.registerUserAuthInfo({ userId, username, password })).rejects.toThrow(
         "Password does not meet policy requirements.",
       );
     });

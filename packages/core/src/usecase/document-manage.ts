@@ -19,6 +19,59 @@ const logger = createLogger("DocumentManagementUseCase");
 export type DocumentDetail = Omit<DocumentModel, never>;
 
 /**
+ * ドキュメント取得用入力データのzodスキーマ
+ */
+export const GetDocumentByIdInputSchema = z.object({
+  documentId: z.string().min(1, "Document ID is required"),
+  requestUserId: z.string().min(1, "Request user ID is required"),
+});
+
+/**
+ * ドキュメント取得用入力データ
+ */
+export type GetDocumentByIdInput = z.infer<typeof GetDocumentByIdInputSchema>;
+
+/**
+ * ドキュメント一覧取得用入力データのzodスキーマ
+ */
+export const ListDocumentsByOwnerInputSchema = z.object({
+  ownerId: z.string().min(1, "Owner ID is required"),
+});
+
+/**
+ * ドキュメント一覧取得用入力データ
+ */
+export type ListDocumentsByOwnerInput = z.infer<typeof ListDocumentsByOwnerInputSchema>;
+
+/**
+ * ドキュメント削除用入力データのzodスキーマ
+ */
+export const DeleteDocumentByIdInputSchema = z.object({
+  documentId: z.string().min(1, "Document ID is required"),
+  requestUserId: z.string().min(1, "Request user ID is required"),
+});
+
+/**
+ * ドキュメント削除用入力データ
+ */
+export type DeleteDocumentByIdInput = z.infer<typeof DeleteDocumentByIdInputSchema>;
+
+/**
+ * ドキュメント画像取得用入力データのzodスキーマ
+ */
+export const GetDocumentImageInputSchema = z.object({
+  documentId: z.string().min(1, "Document ID is required"),
+  imagePath: z.string().min(1, "Image path is required"),
+  userId: z.string().min(1, "User ID is required"),
+  clientETag: z.string().optional(),
+});
+
+/**
+ * ドキュメント画像取得用入力データ
+ */
+export type GetDocumentImageInput = z.infer<typeof GetDocumentImageInputSchema>;
+
+/**
  * ドキュメント解析結果更新用入力データのzodスキーマ
  */
 export const DocumentAnalysisUpdateSchema = z.object({
@@ -65,18 +118,21 @@ export class DocumentManagementUseCase {
     this.documentStorage = deps.documentStorage;
   }
 
-  async getDocumentById(documentId: string, requestUserId: string): Promise<DocumentDetail | null> {
+  async getDocumentById(input: GetDocumentByIdInput): Promise<DocumentDetail | null> {
     try {
+      const validatedInput = GetDocumentByIdInputSchema.parse(input);
       const doc = await this.transactionManager.executeInTx(async (tx) => {
-        return this.documentRepo.findById(tx, DocumentId.fromString(documentId));
+        return this.documentRepo.findById(tx, DocumentId.fromString(validatedInput.documentId));
       });
       if (!doc) {
         return null;
       }
 
       // 所有者権限チェック
-      if (doc.ownerId !== requestUserId) {
-        throw new DocumentAccessDeniedError(`Access denied for document: ${documentId}`);
+      if (doc.ownerId !== validatedInput.requestUserId) {
+        throw new DocumentAccessDeniedError(
+          `Access denied for document: ${validatedInput.documentId}`,
+        );
       }
 
       const document = doc;
@@ -87,10 +143,11 @@ export class DocumentManagementUseCase {
     }
   }
 
-  async listDocumentsByOwner(ownerId: string): Promise<DocumentDetail[]> {
+  async listDocumentsByOwner(input: ListDocumentsByOwnerInput): Promise<DocumentDetail[]> {
     try {
+      const validatedInput = ListDocumentsByOwnerInputSchema.parse(input);
       const documents = await this.transactionManager.executeInTx(async (tx) => {
-        return this.documentRepo.findByOwnerId(tx, UserId.fromString(ownerId));
+        return this.documentRepo.findByOwnerId(tx, UserId.fromString(validatedInput.ownerId));
       });
       return documents;
     } catch (error) {
@@ -99,22 +156,25 @@ export class DocumentManagementUseCase {
     }
   }
 
-  async deleteDocumentById(documentId: string, requestUserId: string): Promise<void> {
+  async deleteDocumentById(input: DeleteDocumentByIdInput): Promise<void> {
     try {
+      const validatedInput = DeleteDocumentByIdInputSchema.parse(input);
       const existingDocument = await this.transactionManager.executeInTx(async (tx) => {
-        return this.documentRepo.findById(tx, DocumentId.fromString(documentId));
+        return this.documentRepo.findById(tx, DocumentId.fromString(validatedInput.documentId));
       });
       if (!existingDocument) {
-        throw new DocumentNotFoundError(`Document not found: ${documentId}`);
+        throw new DocumentNotFoundError(`Document not found: ${validatedInput.documentId}`);
       }
 
       // 所有者権限チェック
-      if (existingDocument.ownerId !== requestUserId) {
-        throw new DocumentAccessDeniedError(`Access denied for document: ${documentId}`);
+      if (existingDocument.ownerId !== validatedInput.requestUserId) {
+        throw new DocumentAccessDeniedError(
+          `Access denied for document: ${validatedInput.documentId}`,
+        );
       }
 
       await this.transactionManager.executeInTx(async (tx) => {
-        await this.documentRepo.delete(tx, DocumentId.fromString(documentId));
+        await this.documentRepo.delete(tx, DocumentId.fromString(validatedInput.documentId));
       });
     } catch (error) {
       throwIfCustomError(error);
@@ -122,19 +182,22 @@ export class DocumentManagementUseCase {
     }
   }
 
-  async getDocumentImage(
-    documentId: string,
-    imagePath: string,
-    userId: string,
-    clientETag?: string,
-  ): Promise<ImageStreamResult | null> {
+  async getDocumentImage(input: GetDocumentImageInput): Promise<ImageStreamResult | null> {
     try {
-      const document = await this.getDocumentById(documentId, userId);
+      const validatedInput = GetDocumentImageInputSchema.parse(input);
+      const document = await this.getDocumentById({
+        documentId: validatedInput.documentId,
+        requestUserId: validatedInput.userId,
+      });
       if (!document) {
-        throw new DocumentNotFoundError(`Document not found: ${documentId}`);
+        throw new DocumentNotFoundError(`Document not found: ${validatedInput.documentId}`);
       }
 
-      return await this.documentStorage.getImageStream(documentId, imagePath, clientETag);
+      return await this.documentStorage.getImageStream(
+        validatedInput.documentId,
+        validatedInput.imagePath,
+        validatedInput.clientETag,
+      );
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to get document image", { cause: error });

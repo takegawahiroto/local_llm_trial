@@ -1,4 +1,5 @@
 import { type TransactionManager, throwIfCustomError } from "@repo/shared";
+import { z } from "zod";
 import {
   UserAlreadyExistsError,
   UserId,
@@ -11,6 +12,59 @@ import type { UserRepository } from "../domain/user/repository.js";
  * ユーザープロファイル
  */
 export type UserProfile = Omit<UserModelInput, never>;
+
+/**
+ * ユーザー取得用入力データのzodスキーマ
+ */
+export const GetUserInputSchema = z.object({
+  userId: z.string().min(1, "User ID is required"),
+});
+
+/**
+ * ユーザー取得用入力データ
+ */
+export type GetUserInput = z.infer<typeof GetUserInputSchema>;
+
+/**
+ * ユーザー作成用入力データのzodスキーマ
+ */
+export const CreateUserInputSchema = z.object({
+  name: z.string().min(1, "Name is required").optional(),
+  department: z.string().min(1, "Department is required").optional(),
+  roles: z.string().array().optional(),
+});
+
+/**
+ * ユーザー作成用入力データ
+ */
+export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
+
+/**
+ * ユーザー更新用入力データのzodスキーマ
+ */
+export const UpdateUserInputSchema = z.object({
+  id: z.string().min(1, "User ID is required"),
+  name: z.string().min(1, "Name is required").optional(),
+  department: z.string().min(1, "Department is required").optional(),
+  roles: z.string().array().optional(),
+});
+
+/**
+ * ユーザー更新用入力データ
+ */
+export type UpdateUserInput = z.infer<typeof UpdateUserInputSchema>;
+
+/**
+ * ユーザー削除用入力データのzodスキーマ
+ */
+export const DeleteUserInputSchema = z.object({
+  userId: z.string().min(1, "User ID is required"),
+});
+
+/**
+ * ユーザー削除用入力データ
+ */
+export type DeleteUserInput = z.infer<typeof DeleteUserInputSchema>;
 
 /**
  * ユーザー管理ユースケース実装クラス
@@ -42,10 +96,11 @@ export class UserProfileUseCase {
     }
   }
 
-  async getUser(userId: string): Promise<UserProfile | null> {
+  async getUser(input: GetUserInput): Promise<UserProfile | null> {
     try {
+      const validatedInput = GetUserInputSchema.parse(input);
       return this.transactionManager.executeInTx(async (tx) => {
-        return await this.userRepo.getUserById(tx, UserId.fromString(userId));
+        return await this.userRepo.getUserById(tx, UserId.fromString(validatedInput.userId));
       });
     } catch (error) {
       throwIfCustomError(error);
@@ -53,9 +108,10 @@ export class UserProfileUseCase {
     }
   }
 
-  async createUser(userProfile: Omit<UserProfile, "id">): Promise<UserId> {
+  async createUser(input: CreateUserInput): Promise<UserId> {
     try {
-      const user = UserModel.create(userProfile);
+      const validatedInput = CreateUserInputSchema.parse(input);
+      const user = UserModel.create(validatedInput);
 
       const existingUser = await this.transactionManager.executeInTx(async (tx) => {
         return await this.userRepo.getUserById(tx, user.id);
@@ -74,9 +130,10 @@ export class UserProfileUseCase {
     }
   }
 
-  async updateUser(userProfile: UserProfile): Promise<void> {
+  async updateUser(input: UpdateUserInput): Promise<void> {
     try {
-      const user = UserModel.fromObject(userProfile);
+      const validatedInput = UpdateUserInputSchema.parse(input);
+      const user = UserModel.fromObject(validatedInput);
       await this.transactionManager.executeInTx(async (tx) => {
         await this.userRepo.saveUser(tx, user);
       });
@@ -86,10 +143,11 @@ export class UserProfileUseCase {
     }
   }
 
-  async deleteUser(userId: string): Promise<void> {
+  async deleteUser(input: DeleteUserInput): Promise<void> {
     try {
+      const validatedInput = DeleteUserInputSchema.parse(input);
       await this.transactionManager.executeInTx(async (tx) => {
-        await this.userRepo.deleteUser(tx, UserId.fromString(userId));
+        await this.userRepo.deleteUser(tx, UserId.fromString(validatedInput.userId));
       });
     } catch (error) {
       throwIfCustomError(error);

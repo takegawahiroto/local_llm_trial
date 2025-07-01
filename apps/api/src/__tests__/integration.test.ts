@@ -59,8 +59,16 @@ describe("API Integration Tests", () => {
       });
 
       const basicAuthUseCase = await container.resolve(deps.basicAuthUseCase);
-      await basicAuthUseCase.registerUserAuthInfo(testUserId, "test-user", "test-password");
-      await basicAuthUseCase.registerUserAuthInfo(adminUserId, "admin", "admin-password");
+      await basicAuthUseCase.registerUserAuthInfo({
+        userId: testUserId,
+        username: "test-user",
+        password: "test-password",
+      });
+      await basicAuthUseCase.registerUserAuthInfo({
+        userId: adminUserId,
+        username: "admin",
+        password: "admin-password",
+      });
 
       testFilePath = await createTestFile("test-document.pdf", undefined, false);
       const documentUploadUseCase = await container.resolve(deps.documentUploadUseCase);

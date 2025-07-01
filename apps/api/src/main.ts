@@ -33,7 +33,11 @@ const main = async () => {
 
   if (process.env.NODE_ENV === "development") {
     try {
-      await useCases.basicAuthUseCase.registerUserAuthInfo("pksha", "pksha", "pksha1234");
+      await useCases.basicAuthUseCase.registerUserAuthInfo({
+        userId: "pksha",
+        username: "pksha",
+        password: "pksha1234",
+      });
     } catch (error) {
       console.warn("Failed to register user auth info:", error);
     }

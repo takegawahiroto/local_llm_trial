@@ -211,7 +211,9 @@ export const createApp = async (
       .get("/api/documents", async (c) => {
         try {
           const userId = c.get(basicAuthUserIdKey);
-          const documents = await documentManagementUseCase.listDocumentsByOwner(userId);
+          const documents = await documentManagementUseCase.listDocumentsByOwner({
+            ownerId: userId,
+          });
           logger.info("Listing documents for user:", { context: { documents } });
           return c.json({ documents });
         } catch (error) {
@@ -223,7 +225,10 @@ export const createApp = async (
         const document_id = c.req.param("document_id");
         const userId = c.get(basicAuthUserIdKey);
 
-        const document = await documentManagementUseCase.getDocumentById(document_id, userId);
+        const document = await documentManagementUseCase.getDocumentById({
+          documentId: document_id,
+          requestUserId: userId,
+        });
         if (!document) {
           return c.json({ error: "Document not found" }, 404);
         }
@@ -240,12 +245,12 @@ export const createApp = async (
 
         try {
           const clientETag = c.req.header("If-None-Match");
-          const imageResult = await documentManagementUseCase.getDocumentImage(
+          const imageResult = await documentManagementUseCase.getDocumentImage({
             documentId,
             imagePath,
             userId,
             clientETag,
-          );
+          });
 
           if (imageResult === null) {
             return c.body(null, { status: 304 });
@@ -315,10 +320,10 @@ export const createApp = async (
         }
       })
       .delete("/api/documents/:document_id", async (c) => {
-        await documentManagementUseCase.deleteDocumentById(
-          c.req.param("document_id"),
-          c.get(basicAuthUserIdKey),
-        );
+        await documentManagementUseCase.deleteDocumentById({
+          documentId: c.req.param("document_id"),
+          requestUserId: c.get(basicAuthUserIdKey),
+        });
         return c.json({ success: true });
       })
 

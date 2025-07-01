@@ -49,7 +49,10 @@ describe("basicAuthMiddleware", () => {
         userId: "user-123",
         username: "testuser",
       });
-      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith("testuser", "testpass");
+      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith({
+        username: "testuser",
+        password: "testpass",
+      });
     });
 
     test("カスタムrealmが設定される", async () => {
@@ -96,7 +99,10 @@ describe("basicAuthMiddleware", () => {
       });
 
       expect(res.status).toBe(401);
-      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith("testuser", "wrongpass");
+      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith({
+        username: "testuser",
+        password: "wrongpass",
+      });
     });
 
     test("Authorizationヘッダーがない場合、401エラーが返る", async () => {
@@ -195,7 +201,10 @@ describe("basicAuthMiddleware", () => {
       });
 
       expect(res.status).toBe(500);
-      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith("testuser", "testpass");
+      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith({
+        username: "testuser",
+        password: "testpass",
+      });
     });
   });
 

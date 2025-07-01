@@ -30,6 +30,44 @@ export const CreateChatSessionInputSchema = z.object({
 export type CreateChatSessionInput = z.infer<typeof CreateChatSessionInputSchema>;
 
 /**
+ * 対話セッション一覧取得用入力データのzodスキーマ
+ */
+export const ListChatSessionsInputSchema = z.object({
+  userId: z.string().min(1, "User ID is required").optional(),
+});
+
+/**
+ * 対話セッション一覧取得用入力データ
+ */
+export type ListChatSessionsInput = z.infer<typeof ListChatSessionsInputSchema>;
+
+/**
+ * 対話セッション取得用入力データのzodスキーマ
+ */
+export const GetChatSessionsInputSchema = z.object({
+  userId: z.string().min(1, "User ID is required"),
+  documentId: z.string().min(1, "Document ID is required"),
+});
+
+/**
+ * 対話セッション取得用入力データ
+ */
+export type GetChatSessionsInput = z.infer<typeof GetChatSessionsInputSchema>;
+
+/**
+ * 対話セッション削除用入力データのzodスキーマ
+ */
+export const DeleteChatSessionInputSchema = z.object({
+  sessionId: z.string().min(1, "Session ID is required"),
+  requesterId: z.string().min(1, "Requester ID is required"),
+});
+
+/**
+ * 対話セッション削除用入力データ
+ */
+export type DeleteChatSessionInput = z.infer<typeof DeleteChatSessionInputSchema>;
+
+/**
  * 対話セッション管理ユースケース
  */
 export class ChatSessionUseCase {
@@ -94,9 +132,12 @@ export class ChatSessionUseCase {
     }
   }
 
-  async listChatSessions(userId?: string): Promise<ChatSessionSummary[]> {
+  async listChatSessions(input: ListChatSessionsInput = {}): Promise<ChatSessionSummary[]> {
     try {
-      const userIdObj = userId ? UserId.fromString(userId) : undefined;
+      const validatedInput = ListChatSessionsInputSchema.parse(input);
+      const userIdObj = validatedInput.userId
+        ? UserId.fromString(validatedInput.userId)
+        : undefined;
       return await this.transactionManager.executeInTx(async (tx) => {
         return await this.chatSessionRepository.findSummariesByUserId(tx, userIdObj);
       });
@@ -106,10 +147,11 @@ export class ChatSessionUseCase {
     }
   }
 
-  async getChatSessions(userId: string, documentId: string): Promise<ChatSessionModel[]> {
+  async getChatSessions(input: GetChatSessionsInput): Promise<ChatSessionModel[]> {
     try {
-      const userIdObj = UserId.fromString(userId);
-      const documentIdObj = DocumentId.fromString(documentId);
+      const validatedInput = GetChatSessionsInputSchema.parse(input);
+      const userIdObj = UserId.fromString(validatedInput.userId);
+      const documentIdObj = DocumentId.fromString(validatedInput.documentId);
 
       return await this.transactionManager.executeInTx(async (tx) => {
         return await this.chatSessionRepository.findByUserIdAndDocumentId(
@@ -150,23 +192,24 @@ export class ChatSessionUseCase {
     }
   }
 
-  async deleteChatSession(sessionId: string, requesterId: string): Promise<void> {
+  async deleteChatSession(input: DeleteChatSessionInput): Promise<void> {
     try {
-      const sessionIdObj = ChatSessionId.fromString(sessionId);
-      const requesterIdObj = UserId.fromString(requesterId);
+      const validatedInput = DeleteChatSessionInputSchema.parse(input);
+      const sessionIdObj = ChatSessionId.fromString(validatedInput.sessionId);
+      const requesterIdObj = UserId.fromString(validatedInput.requesterId);
 
       // 対話セッションの存在確認
       const session = await this.transactionManager.executeInTx(async (tx) => {
         return await this.chatSessionRepository.findById(tx, sessionIdObj);
       });
       if (!session) {
-        throw new ChatSessionNotFoundError(`Chat session not found: ${sessionId}`);
+        throw new ChatSessionNotFoundError(`Chat session not found: ${validatedInput.sessionId}`);
       }
 
       // 権限チェック
       if (session.userId !== (requesterIdObj as string)) {
         throw new ChatSessionPermissionDeniedError(
-          `Permission denied for chat session: ${sessionId}`,
+          `Permission denied for chat session: ${validatedInput.sessionId}`,
         );
       }
 

@@ -39,7 +39,7 @@ import type {
 export const coreConfigSchema = z.object({
   s3EndpointUrl: z.string().optional(),
   dynamoDBEndpointUrl: z.string().optional(),
-  internalApiBaseUrl: z.string().url(), 
+  internalApiBaseUrl: z.string().url(),
 
   dynamoDBTableNames: z.object({
     chatSession: z.string(),

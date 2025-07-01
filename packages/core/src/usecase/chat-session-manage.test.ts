@@ -123,7 +123,7 @@ describe("Chat.SessionUseCase", () => {
       const sessionId = await chatSessionUseCase.createChatSession(input);
 
       // 対話セッション一覧取得
-      const sessions = await chatSessionUseCase.listChatSessions(userId);
+      const sessions = await chatSessionUseCase.listChatSessions({ userId });
 
       expect(sessions).toHaveLength(1);
       expect(sessions[0].id).toBe(sessionId);
@@ -155,7 +155,7 @@ describe("Chat.SessionUseCase", () => {
       const sessionId = await chatSessionUseCase.createChatSession(input);
 
       // 対話セッション取得
-      const sessions = await chatSessionUseCase.getChatSessions(userId, documentId);
+      const sessions = await chatSessionUseCase.getChatSessions({ userId, documentId });
 
       expect(sessions).toHaveLength(1);
       expect(sessions[0].id).toBe(sessionId);
@@ -188,14 +188,14 @@ describe("Chat.SessionUseCase", () => {
       const sessionId = await chatSessionUseCase.createChatSession(input);
 
       // 作成確認
-      const sessionsBeforeDelete = await chatSessionUseCase.getChatSessions(userId, documentId);
+      const sessionsBeforeDelete = await chatSessionUseCase.getChatSessions({ userId, documentId });
       expect(sessionsBeforeDelete).toHaveLength(1);
 
       // 対話セッション削除
-      await chatSessionUseCase.deleteChatSession(sessionId, userId);
+      await chatSessionUseCase.deleteChatSession({ sessionId, requesterId: userId });
 
       // 削除確認
-      const sessionsAfterDelete = await chatSessionUseCase.getChatSessions(userId, documentId);
+      const sessionsAfterDelete = await chatSessionUseCase.getChatSessions({ userId, documentId });
       expect(sessionsAfterDelete).toHaveLength(0);
     });
 
@@ -208,7 +208,10 @@ describe("Chat.SessionUseCase", () => {
 
       // 存在しない対話セッションIDで削除
       await expect(
-        chatSessionUseCase.deleteChatSession("non-existent-session-id", userId),
+        chatSessionUseCase.deleteChatSession({
+          sessionId: "non-existent-session-id",
+          requesterId: userId,
+        }),
       ).rejects.toThrow(ChatSessionNotFoundError);
     });
 
@@ -241,9 +244,9 @@ describe("Chat.SessionUseCase", () => {
       const sessionId = await chatSessionUseCase.createChatSession(input);
 
       // ユーザー2が削除しようとするとエラー
-      await expect(chatSessionUseCase.deleteChatSession(sessionId, user2Id)).rejects.toThrow(
-        ChatSessionPermissionDeniedError,
-      );
+      await expect(
+        chatSessionUseCase.deleteChatSession({ sessionId, requesterId: user2Id }),
+      ).rejects.toThrow(ChatSessionPermissionDeniedError);
     });
 
     test("他のユーザーが所有するドキュメントで対話セッション作成するとエラーになる", async () => {
@@ -305,7 +308,7 @@ describe("Chat.SessionUseCase", () => {
       expect(sessionId.length).toBeGreaterThan(0);
 
       // セッションが作成されていることを確認
-      const sessions = await chatSessionUseCase.getChatSessions(userId, documentId);
+      const sessions = await chatSessionUseCase.getChatSessions({ userId, documentId });
       expect(sessions).toHaveLength(1);
       expect(sessions[0].id).toBe(sessionId);
     });
@@ -344,7 +347,7 @@ describe("Chat.SessionUseCase", () => {
       expect(retrievedSessionId).not.toBe(firstSessionId);
 
       // 2つのセッションが存在することを確認
-      const sessions = await chatSessionUseCase.getChatSessions(userId, documentId);
+      const sessions = await chatSessionUseCase.getChatSessions({ userId, documentId });
       expect(sessions).toHaveLength(2);
     });
 

@@ -26,7 +26,7 @@ export const basicAuthMiddleware = (args: { realm?: string; useCase: BasicAuthUs
   return basicAuth({
     realm: args.realm,
     verifyUser: async (username, password, c) => {
-      const r = await args.useCase.authenticateUser(username, password);
+      const r = await args.useCase.authenticateUser({ username, password });
       if (r.isAuthenticated) {
         c.set(basicAuthUserIdKey, r.userId);
         c.set(basicAuthUserNameKey, r.username);

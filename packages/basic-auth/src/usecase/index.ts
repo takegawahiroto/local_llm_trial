@@ -1,9 +1,37 @@
 import { createLogger, type TransactionManager } from "@repo/shared";
 import { LRUCache } from "lru-cache";
+import { z } from "zod";
 import { type PasswordPolicy, UserAuthInfo } from "../domain/model.js";
 import type { BasicAuthInfoRepository } from "../domain/repository.js";
 
 const logger = createLogger("BasicAuthUseCase");
+
+/**
+ * ユーザー認証用入力データのzodスキーマ
+ */
+export const AuthenticateUserInputSchema = z.object({
+  username: z.string().min(1, "Username is required"),
+  password: z.string().min(1, "Password is required"),
+});
+
+/**
+ * ユーザー認証用入力データ
+ */
+export type AuthenticateUserInput = z.infer<typeof AuthenticateUserInputSchema>;
+
+/**
+ * ユーザー登録用入力データのzodスキーマ
+ */
+export const RegisterUserAuthInfoInputSchema = z.object({
+  userId: z.string().min(1, "User ID is required"),
+  username: z.string().min(1, "Username is required"),
+  password: z.string().min(1, "Password is required"),
+});
+
+/**
+ * ユーザー登録用入力データ
+ */
+export type RegisterUserAuthInfoInput = z.infer<typeof RegisterUserAuthInfoInputSchema>;
 
 export type AuthResult =
   | {
@@ -82,8 +110,11 @@ export class BasicAuthUseCase {
     });
   }
 
-  async authenticateUser(username: string, password: string): Promise<AuthResult> {
+  async authenticateUser(input: AuthenticateUserInput): Promise<AuthResult> {
     try {
+      const validatedInput = AuthenticateUserInputSchema.parse(input);
+      const { username, password } = validatedInput;
+
       // キャッシュから認証情報を検索
       let authInfo: UserAuthInfo | null = null;
       if (this.cacheEnabled) {
@@ -130,14 +161,17 @@ export class BasicAuthUseCase {
         username: authInfo.username,
       };
     } catch (error) {
-      logger.error(`Error during user authentication for username ${username}:`, { error });
+      logger.error(`Error during user authentication:`, { error });
       return {
         isAuthenticated: false,
       };
     }
   }
 
-  async registerUserAuthInfo(userId: string, username: string, password: string): Promise<void> {
+  async registerUserAuthInfo(input: RegisterUserAuthInfoInput): Promise<void> {
+    const validatedInput = RegisterUserAuthInfoInputSchema.parse(input);
+    const { userId, username, password } = validatedInput;
+
     const userAuthInfo = await UserAuthInfo.create({
       userId,
       username,

@@ -38,7 +38,10 @@ describe("Document.ManagementUseCase", () => {
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
 
       // ドキュメント取得
-      const retrievedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
+      const retrievedDocument = await documentManagementUseCase.getDocumentById({
+        documentId,
+        requestUserId: userId,
+      });
 
       expect(retrievedDocument).not.toBeNull();
       expect(retrievedDocument?.id).toBe(documentId);
@@ -52,7 +55,10 @@ describe("Document.ManagementUseCase", () => {
         roles: ["expert"],
       });
 
-      const document = await documentManagementUseCase.getDocumentById("non-existent-id", userId);
+      const document = await documentManagementUseCase.getDocumentById({
+        documentId: "non-existent-id",
+        requestUserId: userId,
+      });
 
       expect(document).toBeNull();
     });
@@ -79,7 +85,7 @@ describe("Document.ManagementUseCase", () => {
       await documentUploadUseCase.uploadDocument(uploadInput1);
       await documentUploadUseCase.uploadDocument(uploadInput2);
 
-      const documents = await documentManagementUseCase.listDocumentsByOwner(userId);
+      const documents = await documentManagementUseCase.listDocumentsByOwner({ ownerId: userId });
 
       expect(documents).toHaveLength(2);
       expect(documents[0].ownerId).toBe(userId);
@@ -102,20 +108,20 @@ describe("Document.ManagementUseCase", () => {
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
 
       // 削除前確認
-      const documentBeforeDelete = await documentManagementUseCase.getDocumentById(
+      const documentBeforeDelete = await documentManagementUseCase.getDocumentById({
         documentId,
-        userId,
-      );
+        requestUserId: userId,
+      });
       expect(documentBeforeDelete).not.toBeNull();
 
       // ドキュメント削除
-      await documentManagementUseCase.deleteDocumentById(documentId, userId);
+      await documentManagementUseCase.deleteDocumentById({ documentId, requestUserId: userId });
 
       // 削除後確認
-      const documentAfterDelete = await documentManagementUseCase.getDocumentById(
+      const documentAfterDelete = await documentManagementUseCase.getDocumentById({
         documentId,
-        userId,
-      );
+        requestUserId: userId,
+      });
       expect(documentAfterDelete).toBeNull();
     });
 
@@ -139,12 +145,15 @@ describe("Document.ManagementUseCase", () => {
       const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
 
       // 所有者は取得できる
-      const ownerDocument = await documentManagementUseCase.getDocumentById(documentId, ownerId);
+      const ownerDocument = await documentManagementUseCase.getDocumentById({
+        documentId,
+        requestUserId: ownerId,
+      });
       expect(ownerDocument).not.toBeNull();
 
       // 他のユーザーは取得できない
       await expect(
-        documentManagementUseCase.getDocumentById(documentId, otherUserId),
+        documentManagementUseCase.getDocumentById({ documentId, requestUserId: otherUserId }),
       ).rejects.toThrow(DocumentAccessDeniedError);
     });
 
@@ -169,7 +178,7 @@ describe("Document.ManagementUseCase", () => {
 
       // 他のユーザーは削除できない
       await expect(
-        documentManagementUseCase.deleteDocumentById(documentId, otherUserId),
+        documentManagementUseCase.deleteDocumentById({ documentId, requestUserId: otherUserId }),
       ).rejects.toThrow(DocumentAccessDeniedError);
     });
 
@@ -181,7 +190,10 @@ describe("Document.ManagementUseCase", () => {
 
       // 存在しないドキュメントIDで削除
       await expect(
-        documentManagementUseCase.deleteDocumentById("non-existent-document-id", userId),
+        documentManagementUseCase.deleteDocumentById({
+          documentId: "non-existent-document-id",
+          requestUserId: userId,
+        }),
       ).rejects.toThrow("Document not found");
     });
 
@@ -197,7 +209,10 @@ describe("Document.ManagementUseCase", () => {
         tempLocalFilePath: testFilePath,
         title: "解析テストドキュメント",
       });
-      const doc = await documentManagementUseCase.getDocumentById(documentId, userId);
+      const doc = await documentManagementUseCase.getDocumentById({
+        documentId,
+        requestUserId: userId,
+      });
       expect(doc?.analysisResult?.status).toBe("PENDING");
 
       // 解析完了に更新
@@ -212,7 +227,10 @@ describe("Document.ManagementUseCase", () => {
       };
       await documentManagementUseCase.updateAnalysisResult(completedUpdate);
 
-      const updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
+      const updatedDocument = await documentManagementUseCase.getDocumentById({
+        documentId,
+        requestUserId: userId,
+      });
       expect(updatedDocument?.analysisResult?.status).toBe("COMPLETED");
       if (updatedDocument?.analysisResult?.status === "COMPLETED") {
         expect(updatedDocument?.analysisResult.outputPath).toBe("/storage/analysis/doc123/");
@@ -242,7 +260,10 @@ describe("Document.ManagementUseCase", () => {
       };
       await documentManagementUseCase.updateAnalysisResult(failedUpdate);
 
-      const updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
+      const updatedDocument = await documentManagementUseCase.getDocumentById({
+        documentId,
+        requestUserId: userId,
+      });
       expect(updatedDocument?.analysisResult?.status).toBe("FAILED");
       if (updatedDocument?.analysisResult?.status === "FAILED") {
         expect(updatedDocument?.analysisResult.errorMessage).toBe(
