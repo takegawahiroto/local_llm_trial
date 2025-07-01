@@ -25,13 +25,7 @@ export type LogObject = {
   name: string;
   message: string;
   context?: Record<string, unknown>;
-  error?:
-    | unknown
-    | {
-        name: string;
-        message: string;
-        stack?: string;
-      };
+  error?: unknown;
 };
 
 export interface Logger {
@@ -127,21 +121,29 @@ const logObj = (name: string, message: string, opts?: LogOptions) => {
     message,
     context: opts?.context || {},
   };
-  if (opts?.error instanceof Error) {
-    obj.error = {
-      name: opts.error.name,
-      message: opts.error.message,
-      stack: opts.error.stack,
-    };
-  } else if (opts?.error !== undefined) {
-    obj.error = opts.error; // 文字列やその他の型もそのまま格納
-  }
+  obj.error = opts?.error;
   return obj as LogObject;
 };
 
 const captures = new Map<string, LogObject[]>();
 
 let rootLogger: winston.Logger | undefined;
+
+const formatError = (err: LogObject["error"]): string => {
+  if (err === null || err === undefined) {
+    return "";
+  }
+  let msg = "";
+  if (err instanceof Error) {
+    msg = `Error: ${err.stack}`;
+    if (err.cause) {
+      msg += `\nCaused by: ${formatError(err.cause)}`;
+    }
+  } else {
+    msg = `Error: ${JSON.stringify(err)}`;
+  }
+  return msg;
+};
 
 export const createLogger = (name: string): Logger => {
   if (!rootLogger) {
@@ -159,12 +161,7 @@ export const createLogger = (name: string): Logger => {
               base = `${base}\n${key}: ${JSON.stringify(value)}`;
             }
           }
-          const err = x.error as { name: string; message: string; stack?: string };
-          if (err?.name) {
-            base = `${base}\nError: ${err.stack || "No stack trace available"}`;
-          } else if (x.error) {
-            base = `${base}\nError: ${JSON.stringify(x.error)}`;
-          }
+          base = `${base}\n${formatError(x.error)}`;
           return base;
         }),
       );

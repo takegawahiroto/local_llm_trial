@@ -1,11 +1,5 @@
 import { type TransactionManager, throwIfCustomError } from "@repo/shared";
-import {
-  type DocumentAnalysisResult,
-  DocumentId,
-  DocumentModel,
-  DocumentNotFoundError,
-  type DocumentRepository,
-} from "../domain/document/index.js";
+import { DocumentId, DocumentModel, type DocumentRepository } from "../domain/document/index.js";
 import { UserId } from "../domain/user/index.js";
 import type {
   DocumentAnalysisQueue,
@@ -21,21 +15,6 @@ export type UploadDocumentInput = {
   title: string;
   tempLocalFilePath: string;
 };
-
-/**
- * 解析結果更新用Union型
- */
-export type AnalysisResultUpdate =
-  | { documentId: string; status: "PROCESSING" }
-  | {
-      documentId: string;
-      status: "COMPLETED";
-      outputPath: string;
-      summary: string;
-      title: string;
-      imageBasePath: string;
-    }
-  | { documentId: string; status: "FAILED"; errorMessage: string; retryCount?: number };
 
 /**
  * ドキュメントアップロードユースケース実装クラス
@@ -77,6 +56,7 @@ export class DocumentUploadUseCase {
       const document = DocumentModel.fromObject({
         id: documentId,
         ownerId: input.ownerId as string,
+        title: input.title,
         filename: fileInfo.filename,
         filePath: filePath,
         fileSize: fileInfo.fileSize,
@@ -85,7 +65,7 @@ export class DocumentUploadUseCase {
       });
 
       // 4. 解析キュー投入
-      await this.analysisQueue.enqueue(document.id, document.filePath, input.title);
+      await this.analysisQueue.enqueue(document.id, document.filePath);
 
       // 5. DB保存
       await this.transactionManager.executeInTx(async (tx) => {
@@ -97,50 +77,6 @@ export class DocumentUploadUseCase {
       throwIfCustomError(error);
       // その他のエラーは一般的なErrorとしてスロー
       throw new Error("Failed to upload document", { cause: error });
-    }
-  }
-
-  async updateAnalysisResult(update: AnalysisResultUpdate): Promise<void> {
-    try {
-      const existingDocument = await this.transactionManager.executeInTx(async (tx) => {
-        return this.documentRepo.findById(tx, DocumentId.fromString(update.documentId));
-      });
-      if (!existingDocument) {
-        throw new DocumentNotFoundError(`Document not found: ${update.documentId}`);
-      }
-
-      let analysisResult: DocumentAnalysisResult;
-
-      switch (update.status) {
-        case "PROCESSING":
-          analysisResult = { status: "PROCESSING" };
-          break;
-        case "COMPLETED":
-          analysisResult = {
-            status: "COMPLETED",
-            outputPath: update.outputPath,
-            summary: update.summary,
-            title: update.title,
-            imageBasePath: update.imageBasePath,
-          };
-          break;
-        case "FAILED":
-          analysisResult = {
-            status: "FAILED",
-            errorMessage: update.errorMessage,
-            retryCount: update.retryCount,
-          };
-          break;
-      }
-
-      const updatedDocument = DocumentModel.updateAnalysisResult(existingDocument, analysisResult);
-
-      await this.transactionManager.executeInTx(async (tx) => {
-        await this.documentRepo.save(tx, updatedDocument);
-      });
-    } catch (error) {
-      throwIfCustomError(error);
-      throw new Error("Failed to update analysis result", { cause: error });
     }
   }
 }

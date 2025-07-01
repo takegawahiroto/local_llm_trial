@@ -1,5 +1,5 @@
 import type { AsyncLocalStorageTransactionManager } from "@repo/shared";
-import type { DynamoDBTransaction } from "@repo/shared/transaction/dynamodb";
+import type { DynamoDBTransaction } from "@repo/shared/infra/dynamodb";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { UserAuthInfo } from "../../domain/model.js";
 import { DynamoDBBasicAuthInfoRepository } from "../db-dynamodb.js";

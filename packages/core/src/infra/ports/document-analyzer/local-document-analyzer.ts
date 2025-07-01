@@ -1,9 +1,9 @@
 import childProcess from "node:child_process";
 import url from "node:url";
-
+import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createLogger } from "@repo/shared";
 import type { DocumentId } from "../../../domain/document/index.js";
-import type { DocumentUploadUseCase } from "../../../usecase/document-upload.js";
+import type { DocumentManagementUseCase } from "../../../usecase/document-manage.js";
 import type { DocumentAnalysisQueue } from "../../../usecase/ports/index.js";
 
 const logger = createLogger("LocalDocumentAnalysisQueue");
@@ -12,81 +12,103 @@ const logger = createLogger("LocalDocumentAnalysisQueue");
  * Mock implementation of DocumentAnalysisQueue for testing
  */
 export class LocalDocumentAnalysisQueue implements DocumentAnalysisQueue {
-  private documentUploadUseCase: DocumentUploadUseCase | null = null;
+  private documentManagementUseCase: DocumentManagementUseCase;
 
   private cwd: string;
-  private command: string;
   private bedrockRegion: string;
   private bedrockModelId: string;
+  private s3Endpoint?: string;
+  private s3Client: S3Client;
 
-  constructor(config: {
-    cwd: string;
-    command?: string;
-    bedrockRegion: string;
-    bedrockModelId: string;
-  }) {
+  constructor(
+    config: {
+      cwd: string;
+      s3Endpoint?: string;
+      bedrockRegion: string;
+      bedrockModelId: string;
+    },
+    documentManagementUseCase: DocumentManagementUseCase,
+  ) {
     this.cwd = config.cwd;
-    this.command =
-      config.command ?? "uv run main.py --pdf_s3_path %s --output_s3_path %s --metadata_s3_path %s";
     this.bedrockRegion = config.bedrockRegion;
     this.bedrockModelId = config.bedrockModelId;
+    this.documentManagementUseCase = documentManagementUseCase;
+    this.s3Endpoint = config.s3Endpoint;
+    this.s3Client = new S3Client({
+      endpoint: this.s3Endpoint,
+      forcePathStyle: this.s3Endpoint ? true : undefined,
+    });
   }
 
-  setDocumentUploadUseCase(useCase: DocumentUploadUseCase): void {
-    this.documentUploadUseCase = useCase;
-  }
-
-  async enqueue(documentId: DocumentId, filePath: string, title: string): Promise<void> {
-    if (!this.documentUploadUseCase) {
-      throw new Error(
-        "DocumentUploadUseCase is not set. Please set it before enqueueing documents.",
-      );
-    }
-
-    logger.info(`Enqueuing document with ID: ${documentId}`);
-    try {
-      const outputPath = url.resolve(filePath, "../");
-      const metadataPath = url.resolve(filePath, "../metadata.json");
-      const proc = childProcess.spawn(
-        this.command
-          .replace("%s", title)
-          .replace("%s", filePath)
-          .replace("%s", outputPath)
-          .replace("%s", metadataPath),
-        {
-          cwd: this.cwd,
-          env: {
-            AWS_CLAUDE_MODEL_SONNET: this.bedrockModelId,
-            AWS_CLAUDE_REGION: this.bedrockRegion,
+  async enqueue(documentId: DocumentId, filePath: string): Promise<void> {
+    setTimeout(async () => {
+      try {
+        const outputPath = url.resolve(filePath, "../");
+        const metadataPath = url.resolve(filePath, "../metadata.json");
+        const proc = childProcess.spawn(
+          "uv",
+          [
+            "run",
+            "main.py",
+            "--pdf_s3_path",
+            filePath,
+            "--output_s3_path",
+            outputPath,
+            "--metadata_s3_path",
+            metadataPath,
+          ],
+          {
+            cwd: this.cwd,
+            env: {
+              ...process.env,
+              AWS_CLAUDE_MODEL_SONNET: this.bedrockModelId,
+              AWS_CLAUDE_REGION: this.bedrockRegion,
+              S3_ENDPOINT_URL: this.s3Endpoint,
+            },
+            stdio: "inherit", // Inherit stdio to see logs in the console
           },
-        },
-      );
-      await new Promise((resolve, reject) => {
-        proc.on("close", (code) => {
-          if (code !== 0) {
-            reject(code);
-          } else {
-            resolve(code);
-          }
+        );
+        await new Promise((resolve, reject) => {
+          const id = setTimeout(() => {
+            logger.error(`Process for document ID ${documentId} timed out.`);
+            proc.kill("SIGKILL");
+            reject(new Error("Process timed out."));
+          }, 600000); // 10 minutes timeout
+          proc.on("close", async (code) => {
+            clearTimeout(id);
+            if (code !== 0) {
+              reject(new Error(`Process exited with code ${code}.`));
+            } else {
+              resolve(code);
+            }
+          });
         });
-      });
 
-      await this.documentUploadUseCase.updateAnalysisResult({
-        status: "COMPLETED",
-        documentId: documentId,
-        outputPath: outputPath,
-        summary: "Document analysis completed successfully",
-        title: title,
-        imageBasePath: `images/${documentId}/`,
-      });
-      logger.info(`Successfully processed document with ID: ${documentId}`);
-    } catch (error) {
-      logger.error(`Failed to process document with ID: ${documentId}`, { error });
-      this.documentUploadUseCase.updateAnalysisResult({
-        status: "FAILED",
-        documentId: documentId,
-        errorMessage: `Document analysis failed with error: ${String(error)}`,
-      });
-    }
+        const metadataContent = await this.s3Client.send(
+          new GetObjectCommand({
+            Bucket: metadataPath.split("/")[2],
+            Key: metadataPath.split("/").slice(3).join("/"),
+          }),
+        );
+        const metadata = JSON.parse((await metadataContent.Body?.transformToString()) || "{}");
+
+        await this.documentManagementUseCase.updateAnalysisResult({
+          status: "COMPLETED",
+          documentId: documentId,
+          outputPath: outputPath,
+          summary: metadata.summary,
+          imageBasePath: metadata.image_base_path,
+        });
+        logger.info(`Successfully processed document with ID: ${documentId}`);
+      } catch (error) {
+        logger.error(`Failed to process document with ID: ${documentId}`, { error });
+        this.documentManagementUseCase.updateAnalysisResult({
+          status: "FAILED",
+          documentId: documentId,
+          errorMessage: `Document analysis failed with error: ${String(error)}`,
+        });
+      }
+    }, 1000); // Simulate some delay before processing
+    return Promise.resolve();
   }
 }

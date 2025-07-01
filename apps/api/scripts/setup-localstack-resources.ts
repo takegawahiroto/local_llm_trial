@@ -7,7 +7,9 @@ import { DynamoDBTable } from "@repo/shared/infra/dynamodb";
 
 process.env["NODE_ENV"] = process.env.NODE_ENV || "development";
 
-const config = await localEnvConfig("dummy-azure-openai-api-key");
+const config = await localEnvConfig({
+  azureOpenAiApiKey: "dummy-azure-openai-api-key"
+});
 
 // Import table schemas from packages
 const { UserTable, DocumentTable, ChatSessionTable, ChatMessageTable } = await import("@repo/core/schema");

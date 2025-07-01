@@ -56,13 +56,27 @@ export const createApp = async (
     app
       // middlewares
       .use(loggerMiddleware())
+      .use(async (_c, next) => {
+        try {
+          await next();
+        } catch (err) {
+          logger.error("Unhandled error in middleware", { error: err });
+          throw err;
+        }
+      })
+      .onError((err, c) => {
+        if (err instanceof HTTPException) {
+          return err.getResponse();
+        }
+        logger.error("Unhandled error in API", {
+          error: err,
+          context: { path: c.req.path, method: c.req.method },
+        });
+        return c.json({ error: "Internal server error" }, 500);
+      })
       .use("/api/*", cors())
-      .use(
-        "/api/*",
-        basicAuthMiddleware({
-          useCase: basicAuthUseCase,
-        }),
-      )
+      .use("/api/*", basicAuthMiddleware({ useCase: basicAuthUseCase }))
+      .use("/", basicAuthMiddleware({ useCase: basicAuthUseCase }))
 
       // Azure speech token route
       .get("/api/speach-token", async (c) => {
@@ -313,7 +327,7 @@ export const createApp = async (
         } finally {
           // Clean up temporary file
           try {
-            await fs.rmdir(tempDir, { recursive: true });
+            await fs.rm(tempDir, { recursive: true });
           } catch (cleanupError) {
             console.error("Failed to clean up temporary file:", cleanupError);
           }
@@ -327,20 +341,61 @@ export const createApp = async (
         return c.json({ success: true });
       })
 
+      // internal
+      .post(
+        "/internal/update-document-status",
+        zValidator(
+          "json",
+          z.object({
+            documentId: z.string().min(1, "Document ID is required"),
+            result: z.union([
+              z.object({
+                status: z.literal("COMPLETED"),
+                summary: z.string().min(1, "Summary is required"),
+                outputPath: z.string().min(1, "Output path is required"),
+                imageBasePath: z.string().min(1, "Image base path is required"),
+              }),
+              z.object({
+                status: z.literal("FaILED"),
+                errorMessage: z.string(),
+              }),
+            ]),
+          }),
+        ),
+        async (c) => {
+          const { documentId, result } = c.req.valid("json");
+          const userId = c.get(basicAuthUserIdKey);
+
+          try {
+            if (result.status === "COMPLETED") {
+              await documentManagementUseCase.updateAnalysisResult({
+                documentId,
+                status: "COMPLETED",
+                outputPath: result.outputPath,
+                summary: result.summary,
+                imageBasePath: result.imageBasePath,
+              });
+            } else {
+              await documentManagementUseCase.updateAnalysisResult({
+                documentId,
+                status: "FAILED",
+                errorMessage: result.errorMessage,
+              });
+            }
+            return c.json({ success: true });
+          } catch (error) {
+            logger.error("Failed to update document status", {
+              error,
+              context: { documentId, userId },
+            });
+            return c.json({ error: "Failed to update document status" }, 500);
+          }
+        },
+      )
+
       // Knowhow routes
       .get("/api/knowhows", async (c) => {
         return c.json([]);
-      })
-
-      .onError((err, c) => {
-        if (err instanceof HTTPException) {
-          return err.getResponse();
-        }
-        logger.error("Unhandled error in API", {
-          error: err,
-          context: { path: c.req.path, method: c.req.method },
-        });
-        return c.json({ error: "Internal server error" }, 500);
       })
   );
 };

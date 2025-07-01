@@ -61,7 +61,6 @@ export const coreConfigSchema = z.object({
     z.object({
       type: z.literal("local"),
       cwd: z.string(),
-      command: z.string().optional(),
       bedrockRegion: z.string(),
       bedrockModelId: z.string(),
     }),
@@ -96,6 +95,11 @@ export const registerCoreDependencies = (
       credentials: awsCreds,
       endpoint: config.dynamoDBEndpointUrl,
     }),
+    {
+      marshallOptions: {
+        removeUndefinedValues: true,
+      },
+    },
   );
   const dynamodbDocClient = container.registerValue(ddb);
 
@@ -176,34 +180,7 @@ export const registerCoreDependencies = (
     throw new Error(`Unsupported AI module type: ${config.aiModule}`);
   })();
 
-  const documentAnalysisQueue = (() => {
-    if (config.documentAnalysisQueue.type === "aws-batch") {
-      return registerPort<DocumentAnalysisQueue>()(
-        () =>
-          import("./infra/ports/document-analyzer/aws-batch-document-analyzer.js").then(
-            (m) => m.AwsBatchDocumentAnalysisQueue,
-          ),
-        [{ ...config.documentAnalysisQueue, credentials: awsCreds }],
-      );
-    } else if (config.documentAnalysisQueue.type === "mock") {
-      return registerPort<DocumentAnalysisQueue>()(
-        () =>
-          import("./infra/ports/document-analyzer/mock-document-analyzer.js").then(
-            (m) => m.MockDocumentAnalysisQueue,
-          ),
-        [],
-      );
-    } else if (config.documentAnalysisQueue.type === "local") {
-      return registerPort<DocumentAnalysisQueue>()(
-        () =>
-          import("./infra/ports/document-analyzer/local-document-analyzer.js").then(
-            (m) => m.LocalDocumentAnalysisQueue,
-          ),
-        [{ ...config.documentAnalysisQueue }],
-      );
-    }
-    throw new Error(`Unsupported document analysis queue type: ${config.documentAnalysisQueue}`);
-  })();
+  // documentAnalysisQueueは他のUseCaseの後で登録する必要があるため、後で定義
 
   const documentMetadataExtractor = registerPort<DocumentMetadataExtractor>()(
     () =>
@@ -283,6 +260,60 @@ export const registerCoreDependencies = (
     },
     factory: async (deps) => new DocumentManagementUseCase(deps),
   });
+  // documentAnalysisQueueをdocumentManagementUseCaseの後に登録
+  const documentAnalysisQueue = (() => {
+    if (config.documentAnalysisQueue.type === "aws-batch") {
+      return container.register({
+        key: "DocumentAnalysisQueue",
+        dependencies: {},
+        factory: async () => {
+          const { AwsBatchDocumentAnalysisQueue } = await import(
+            "./infra/ports/document-analyzer/aws-batch-document-analyzer.js"
+          );
+          if (config.documentAnalysisQueue.type === "aws-batch") {
+            return new AwsBatchDocumentAnalysisQueue({
+              ...config.documentAnalysisQueue,
+              credentials: awsCreds,
+            }) as DocumentAnalysisQueue;
+          }
+          throw new Error("Invalid config type for AwsBatchDocumentAnalysisQueue");
+        },
+      });
+    } else if (config.documentAnalysisQueue.type === "mock") {
+      return container.register({
+        key: "DocumentAnalysisQueue",
+        dependencies: { documentManagementUseCase },
+        factory: async ({ documentManagementUseCase }) => {
+          const { MockDocumentAnalysisQueue } = await import(
+            "./infra/ports/document-analyzer/mock-document-analyzer.js"
+          );
+          return new MockDocumentAnalysisQueue(documentManagementUseCase) as DocumentAnalysisQueue;
+        },
+      });
+    } else if (config.documentAnalysisQueue.type === "local") {
+      return container.register({
+        key: "DocumentAnalysisQueue",
+        dependencies: { documentManagementUseCase },
+        factory: async (deps) => {
+          const { LocalDocumentAnalysisQueue } = await import(
+            "./infra/ports/document-analyzer/local-document-analyzer.js"
+          );
+          if (config.documentAnalysisQueue.type === "local") {
+            return new LocalDocumentAnalysisQueue(
+              {
+                ...config.documentAnalysisQueue,
+                s3Endpoint: config.s3EndpointUrl,
+              },
+              deps.documentManagementUseCase,
+            ) as DocumentAnalysisQueue;
+          }
+          throw new Error("Invalid config type for LocalDocumentAnalysisQueue");
+        },
+      });
+    }
+    throw new Error(`Unsupported document analysis queue type: ${config.documentAnalysisQueue}`);
+  })();
+
   const documentUploadUseCase = container.register({
     key: "DocumentUploadUseCase",
     dependencies: {
@@ -292,7 +323,9 @@ export const registerCoreDependencies = (
       metadataExtractor: documentMetadataExtractor,
       analysisQueue: documentAnalysisQueue,
     },
-    factory: async (deps) => new DocumentUploadUseCase(deps),
+    factory: async (deps) => {
+      return new DocumentUploadUseCase(deps);
+    },
   });
 
   const chatSessionUseCase = container.register({

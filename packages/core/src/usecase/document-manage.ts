@@ -1,18 +1,26 @@
-import { type TransactionManager, throwIfCustomError } from "@repo/shared";
+import { createLogger, type TransactionManager, throwIfCustomError } from "@repo/shared";
 import {
   DocumentAccessDeniedError,
+  type DocumentAnalysisResult,
   DocumentId,
-  type DocumentModel,
+  DocumentModel,
   DocumentNotFoundError,
   type DocumentRepository,
 } from "../domain/document/index.js";
 import { UserId } from "../domain/user/index.js";
 import type { DocumentStorage, ImageStreamResult } from "./ports/document-storage.js";
 
+const logger = createLogger("DocumentManagementUseCase");
+
 /**
  * ドキュメント詳細情報（DTO）
  */
 export type DocumentDetail = Omit<DocumentModel, never>;
+
+/**
+ * ドキュメント解析結果
+ */
+export type DocumentAnalysisUpdate = DocumentAnalysisResult & { documentId: string };
 
 /**
  * ドキュメント管理ユースケース実装クラス
@@ -59,10 +67,7 @@ export class DocumentManagementUseCase {
       const documents = await this.transactionManager.executeInTx(async (tx) => {
         return this.documentRepo.findByOwnerId(tx, UserId.fromString(ownerId));
       });
-      return documents.map((document) => {
-        const { analysisResult: _, ...summary } = document;
-        return summary;
-      });
+      return documents;
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to list documents by owner", { cause: error });
@@ -108,6 +113,56 @@ export class DocumentManagementUseCase {
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to get document image", { cause: error });
+    }
+  }
+
+  async updateAnalysisResult(update: DocumentAnalysisUpdate): Promise<void> {
+    try {
+      const existingDocument = await this.transactionManager.executeInTx(async (tx) => {
+        return await this.documentRepo.findById(tx, DocumentId.fromString(update.documentId));
+      });
+      if (!existingDocument) {
+        throw new DocumentNotFoundError(`Document not found: ${update.documentId}`);
+      }
+
+      let analysisResult: DocumentAnalysisResult;
+
+      switch (update.status) {
+        case "PROCESSING":
+          analysisResult = { status: "PROCESSING" };
+          break;
+        case "COMPLETED":
+          analysisResult = {
+            status: "COMPLETED",
+            outputPath: update.outputPath,
+            summary: update.summary,
+            imageBasePath: update.imageBasePath,
+          };
+          break;
+        case "FAILED":
+          analysisResult = {
+            status: "FAILED",
+            errorMessage: update.errorMessage,
+            retryCount: update.retryCount,
+          };
+          break;
+      }
+
+      const updatedDocument = DocumentModel.updateAnalysisResult(existingDocument, analysisResult);
+      logger.debug("Updating analysis result for document:", {
+        context: {
+          documentId: update.documentId,
+          status: update.status,
+        },
+      });
+
+      await this.transactionManager.executeInTx(async (tx) => {
+        await this.documentRepo.save(tx, updatedDocument);
+      });
+    } catch (error) {
+      logger.error("Failed to update analysis result", { error });
+      throwIfCustomError(error);
+      throw new Error("Failed to update analysis result", { cause: error });
     }
   }
 }

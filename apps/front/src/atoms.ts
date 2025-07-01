@@ -28,21 +28,21 @@ export const useUserDocuments = ({ userId }: { userId: string; }) => {
         if (d.analysisResult?.status === "COMPLETED") {
           return {
             id: d.id,
-            title: d.analysisResult.title,
+            title: d.title,
             summary: d.analysisResult.summary,
             status: "ready",
           };
         } else if (d.analysisResult?.status === "FAILED") {
           return {
             id: d.id,
-            title: d.filename,
+            title: d.title,
             summary: "",
             status: "error",
           };
         }
         return {
           id: d.id,
-          title: d.filename,
+          title: d.title,
           summary: "",
           status: "processing",
         };

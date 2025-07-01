@@ -77,7 +77,7 @@ export class ChatWithAIUseCase {
       throw new ChatValidationError(`Document not found: ${documentId}`);
     }
     if (document.analysisResult?.status !== "COMPLETED") {
-      throw new ChatValidationError("Document analysis is not completed");
+      throw new ChatValidationError(`Document analysis is not completed: ${documentId}`);
     }
     return {
       documentId: document.id,

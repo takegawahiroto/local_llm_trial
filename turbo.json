@@ -2,7 +2,11 @@
   "$schema": "https://turborepo.com/schema.json",
   "globalEnv": [
     "PROJECT_ROOT",
-    "LOCALSTACK_HOST"
+    "LOCALSTACK_HOST",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_REGION",
+    "AWS_SESSION_TOKEN"
   ],
   "tasks": {
     "dev": {

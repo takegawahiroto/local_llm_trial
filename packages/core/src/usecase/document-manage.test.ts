@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { DocumentAccessDeniedError } from "../domain/document/index.js";
-import type { DocumentManagementUseCase } from "./document-manage.js";
+import type { DocumentAnalysisUpdate, DocumentManagementUseCase } from "./document-manage.js";
 import type { DocumentUploadUseCase } from "./document-upload.js";
 import { createTestFile, setupDbAndContainer } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";
@@ -185,37 +185,91 @@ describe("Document.ManagementUseCase", () => {
       ).rejects.toThrow("Document not found");
     });
 
-    test("listDocumentsByOwner で分析結果が除外されることを確認", async () => {
+    test("updateAnalysisResult で解析結果を更新できる", async () => {
+      // 準備
       const userId = await userUseCase.createUser({
-        name: "分析結果テストユーザー",
+        name: "解析テストユーザー",
         roles: ["expert"],
       });
 
-      const uploadInput = {
+      const documentId = await documentUploadUseCase.uploadDocument({
         ownerId: userId,
         tempLocalFilePath: testFilePath,
-        title: "分析結果除外テストドキュメント",
+        title: "解析テストドキュメント",
+      });
+
+      // 解析中に更新
+      const processingUpdate: DocumentAnalysisUpdate = {
+        documentId: documentId,
+        status: "PROCESSING",
       };
+      await documentManagementUseCase.updateAnalysisResult(processingUpdate);
 
-      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+      let updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
+      expect(updatedDocument?.analysisResult?.status).toBe("PROCESSING");
 
-      // 分析結果を設定
-      await documentUploadUseCase.updateAnalysisResult({
-        documentId,
+      // 解析完了に更新
+      const completedUpdate: DocumentAnalysisUpdate = {
+        documentId: documentId,
         status: "COMPLETED",
+        outputPath: "/storage/analysis/doc123/",
+        summary: "Test document analysis summary",
+        imageBasePath: "test/images/doc123/",
+      };
+      await documentManagementUseCase.updateAnalysisResult(completedUpdate);
+
+      updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
+      expect(updatedDocument?.analysisResult?.status).toBe("COMPLETED");
+      if (updatedDocument?.analysisResult?.status === "COMPLETED") {
+        expect(updatedDocument?.analysisResult.outputPath).toBe("/storage/analysis/doc123/");
+      }
+    });
+
+    test("updateAnalysisResult で解析失敗を記録できる", async () => {
+      // 準備
+      const userId = await userUseCase.createUser({
+        name: "エラーテストユーザー",
+        roles: ["expert"],
+      });
+
+      const documentId = await documentUploadUseCase.uploadDocument({
+        ownerId: userId,
+        tempLocalFilePath: testFilePath,
+        title: "エラー解析テストドキュメント",
+      });
+
+      // 解析失敗に更新
+      const failedUpdate: DocumentAnalysisUpdate = {
+        documentId: documentId,
+        status: "FAILED",
+        errorMessage: "PDF parsing failed due to corrupted file",
+        retryCount: 1,
+      };
+      await documentManagementUseCase.updateAnalysisResult(failedUpdate);
+
+      const updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
+      expect(updatedDocument?.analysisResult?.status).toBe("FAILED");
+      if (updatedDocument?.analysisResult?.status === "FAILED") {
+        expect(updatedDocument?.analysisResult.errorMessage).toBe(
+          "PDF parsing failed due to corrupted file",
+        );
+        expect(updatedDocument?.analysisResult.retryCount).toBe(1);
+      }
+    });
+
+    test("存在しないドキュメントの解析結果を更新するとエラーになる", async () => {
+      const failedUpdate = {
+        documentId: "non-existent-document-id",
+        status: "COMPLETED" as const,
         outputPath: "/test/output",
         summary: "テスト概要",
         title: "テストタイトル",
-        imageBasePath: "test/images/",
-      });
+        imageBasePath: "test/images/doc123/",
+      };
 
-      const documents = await documentManagementUseCase.listDocumentsByOwner(userId);
-
-      expect(documents).toHaveLength(1);
-      // analysisResultが除外されていることを確認
-      expect(documents[0]).not.toHaveProperty("analysisResult");
-      expect(documents[0]).toHaveProperty("id");
-      expect(documents[0]).toHaveProperty("filename");
+      await expect(documentManagementUseCase.updateAnalysisResult(failedUpdate)).rejects.toThrow(
+        "Document not found",
+      );
     });
   });
 });

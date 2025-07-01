@@ -24,7 +24,7 @@ export const onAwsConfig = async () => {
   return coreConfigSchema.parse(config);
 };
 
-export const localEnvConfig = async (azureOpenAiApiKey: string) => {
+export const localEnvConfig = async (options: { azureOpenAiApiKey: string }) => {
   const config = coreConfigSchema.parse({
     s3EndpointUrl: `http://${process.env.LOCALSTACK_HOST}`,
     dynamoDBEndpointUrl: `http://${process.env.LOCALSTACK_HOST}`,
@@ -40,7 +40,7 @@ export const localEnvConfig = async (azureOpenAiApiKey: string) => {
       type: "azure-openai",
       azureOpenAIApiVersion: "2024-10-21",
       azureOpenAIModel: "gpt-4.1-2025-04-14",
-      azureOpenAIApiKey: azureOpenAiApiKey,
+      azureOpenAIApiKey: options.azureOpenAiApiKey,
       azureOpenAIEndpoint: "https://oai-dev-toyota-kt-japan-east-sys.openai.azure.com/",
       cacheBucketName: "toyota-kt-dev",
     },

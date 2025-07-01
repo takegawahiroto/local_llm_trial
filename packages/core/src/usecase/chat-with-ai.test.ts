@@ -9,6 +9,7 @@ import { MockAIChatModule } from "../infra/ports/ai-module/mock-ai-module.js";
 import { MockTextCorrectionPort } from "../infra/ports/text-correction/mock-text-correction.js";
 import type { ChatSessionUseCase } from "./chat-session-manage.js";
 import type { ChatWithAIUseCase } from "./chat-with-ai.js";
+import type { DocumentManagementUseCase } from "./document-manage.js";
 import type { DocumentUploadUseCase } from "./document-upload.js";
 import { createTestFile, setupDbAndContainer } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";
@@ -16,6 +17,7 @@ import type { UserProfileUseCase } from "./user-profile-manage.js";
 describe("Chat", () => {
   let userUseCase: UserProfileUseCase;
   let documentUploadUseCase: DocumentUploadUseCase;
+  let documentManagementUseCase: DocumentManagementUseCase;
   let chatSessionUseCase: ChatSessionUseCase;
   let aiChatUseCase: ChatWithAIUseCase;
   let testFilePath: string;
@@ -43,15 +45,13 @@ describe("Chat", () => {
     const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
 
     // ドキュメント分析を完了状態に設定
-    await documentUploadUseCase.updateAnalysisResult({
+    await documentManagementUseCase.updateAnalysisResult({
       documentId,
       status: "COMPLETED",
       outputPath: "/test/output/path",
       summary: "Test document summary",
-      title: "Test Document",
       imageBasePath: "test/images/",
     });
-
     return documentId;
   };
 
@@ -86,6 +86,7 @@ describe("Chat", () => {
     documentUploadUseCase = await container.resolve(tokens.documentUploadUseCase);
     chatSessionUseCase = await container.resolve(tokens.chatSessionUseCase);
     aiChatUseCase = await container.resolve(tokens.chatWithAIUseCase);
+    documentManagementUseCase = await container.resolve(tokens.documentManagementUseCase);
 
     testFilePath = await createTestFile("sample.pdf");
   });

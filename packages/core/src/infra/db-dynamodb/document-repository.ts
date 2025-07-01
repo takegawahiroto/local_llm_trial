@@ -1,13 +1,16 @@
 import { GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
-import type { TransactionAdapter, Tx } from "@repo/shared";
+import { createLogger, type TransactionAdapter, type Tx } from "@repo/shared";
 import type { DynamoDBTransaction } from "@repo/shared/infra/dynamodb";
 import {
   type DocumentAnalysisResult,
   type DocumentId,
   DocumentModel,
+  type DocumentModelInput,
   type DocumentRepository,
 } from "../../domain/document/index.js";
 import { UserId } from "../../domain/user/index.js";
+
+const logger = createLogger("DynamoDBDocumentRepository");
 
 /**
  * DynamoDBを使用したDocumentRepositoryの実装
@@ -48,6 +51,7 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
       const item = {
         id: document.id as string,
         SK: document.id as string, // 将来拡張用に同じ値を設定
+        title: document.title,
         ownerId: document.ownerId as string,
         filename: document.filename,
         filePath: document.filePath,
@@ -56,7 +60,9 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
         analysisResult: document.analysisResult || null,
         uploadedAt,
         analyzedAt,
-      };
+      } as DocumentModelInput;
+
+      logger.debug("Saving document item to DynamoDB", { context: { item } });
 
       transaction.addItem({
         Put: {
@@ -210,6 +216,7 @@ export class DynamoDBDocumentRepository implements DocumentRepository {
       return DocumentModel.fromObject({
         id: item.id as string,
         ownerId: UserId.fromString(item.ownerId as string),
+        title: item.title as string,
         filename: item.filename as string,
         filePath: item.filePath as string,
         fileSize: item.fileSize as number,

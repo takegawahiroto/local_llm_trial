@@ -35,17 +35,6 @@ export const DocumentId = {
 /**
  * ドキュメント解析結果のUnion型
  */
-export type DocumentAnalysisResult =
-  | { status: "PENDING" | "PROCESSING" }
-  | {
-      status: "COMPLETED";
-      outputPath: string;
-      summary: string;
-      title: string;
-      imageBasePath: string;
-    }
-  | { status: "FAILED"; errorMessage: string; retryCount?: number };
-
 /**
  * ドキュメントモデル
  */
@@ -62,6 +51,7 @@ const documentModelSchema = z
   .object({
     id: documentIdSchema,
     ownerId: z.string().transform((val) => UserId.fromString(val)),
+    title: z.string().min(1, "Title is required"),
     filename: z.string().min(1, "Filename is required"),
     filePath: z.string().min(1, "File path is required"),
     fileSize: z
@@ -79,7 +69,6 @@ const documentModelSchema = z
           status: z.literal("COMPLETED"),
           outputPath: z.string().min(1),
           summary: z.string().min(1),
-          title: z.string().min(1),
           imageBasePath: z.string().min(1),
         }),
         z.object({
@@ -91,6 +80,8 @@ const documentModelSchema = z
       .optional(),
   })
   .brand<"DocumentModel">();
+
+export type DocumentAnalysisResult = DocumentModel["analysisResult"];
 
 /**
  * DocumentModelに関する操作とユーティリティ

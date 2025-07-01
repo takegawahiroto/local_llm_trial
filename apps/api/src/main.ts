@@ -1,19 +1,21 @@
 import "source-map-support/register.js";
 
 import { serve } from "@hono/node-server";
+import { localEnvConfig, onAwsConfig } from "@repo/core/config";
 import { createLogger } from "@repo/shared";
 import { createApp } from "./app.js";
 import { createDependencies } from "./config.js";
-import { localEnvConfig, onAwsConfig } from "@repo/core/config";
 
 const logger = createLogger("main");
 
 const main = async () => {
-  const config = await (() => {
-    if (process.env.NODE_END === "development") {
-      process.env.AWS_ACCESS_KEY_ID = "dummy";
-      process.env.AWS_SECRET_ACCESS_KEY = "dummy";
-      return localEnvConfig();
+  const config = await (async () => {
+    if (process.env.NODE_ENV === "development") {
+      const dotenv = await import("dotenv");
+      dotenv.config({ path: ".env.local" });
+      return localEnvConfig({
+        azureOpenAiApiKey: process.env.AZURE_OPENAI_API_KEY || "",
+      });
     }
     return onAwsConfig();
   })();

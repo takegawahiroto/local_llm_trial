@@ -46,6 +46,7 @@ export const chatMessages = pgTable("chat_messages", {
 export const documents = pgTable("documents", {
   id: text("id").primaryKey(),
   ownerId: text("owner_id").notNull(),
+  title: text("title").notNull(),
   filename: text("filename").notNull(),
   filePath: text("file_path").notNull(),
   fileSize: integer("file_size").notNull(),

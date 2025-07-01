@@ -1,6 +1,6 @@
 import { createLogger } from "@repo/shared";
 import type { DocumentId } from "../../../domain/document/index.js";
-import type { DocumentUploadUseCase } from "../../../usecase/document-upload.js";
+import type { DocumentManagementUseCase } from "../../../usecase/document-manage.js";
 import type { DocumentAnalysisQueue } from "../../../usecase/ports/index.js";
 
 const logger = createLogger("MockDocumentAnalysisQueue");
@@ -10,20 +10,29 @@ const logger = createLogger("MockDocumentAnalysisQueue");
  */
 export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
   private enqueuedJobs: Array<{ documentId: DocumentId; filePath: string }> = [];
-  private documentUploadUseCase: DocumentUploadUseCase | null = null;
+  private documentManagementUseCase: DocumentManagementUseCase;
   private shouldFail = false;
   private processingDelay = 0;
+  private enabled = false;
 
-  async enqueue(documentId: DocumentId, filePath: string, title: string): Promise<void> {
+  constructor(documentManagementUseCase: DocumentManagementUseCase) {
+    // テスト用途でdocumentManagementUseCaseが後から設定される場合があるため、オプショナルにする
+    this.documentManagementUseCase = documentManagementUseCase;
+  }
+
+  enable() {
+    this.enabled = true;
+  }
+
+  async enqueue(documentId: DocumentId, filePath: string): Promise<void> {
     this.enqueuedJobs.push({ documentId, filePath });
 
-    // 自動的に解析結果を更新する場合
-    if (this.documentUploadUseCase) {
+    if (this.enabled) {
       setTimeout(async () => {
         try {
           if (this.shouldFail) {
             logger.debug(`Mock analysis will fail for document: ${documentId}`);
-            await this.documentUploadUseCase?.updateAnalysisResult({
+            await this.documentManagementUseCase?.updateAnalysisResult({
               documentId: documentId as string,
               status: "FAILED",
               errorMessage: "Mock analysis failed",
@@ -32,7 +41,7 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
           } else {
             // 処理中ステータスに更新
             logger.debug(`Mock analysis started for document: ${documentId}`);
-            await this.documentUploadUseCase?.updateAnalysisResult({
+            await this.documentManagementUseCase?.updateAnalysisResult({
               documentId: documentId as string,
               status: "PROCESSING",
             });
@@ -40,12 +49,11 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
             // 少し待ってから完了ステータスに更新
             setTimeout(async () => {
               logger.debug(`Mock analysis completed for document: ${documentId}`);
-              await this.documentUploadUseCase?.updateAnalysisResult({
+              await this.documentManagementUseCase?.updateAnalysisResult({
                 documentId: documentId as string,
                 status: "COMPLETED",
                 outputPath: `/mock/analysis/${documentId}`,
                 summary: "Mock analysis completed successfully",
-                title: title,
                 imageBasePath: `mock/images/${documentId}/`,
               });
             }, this.processingDelay);
@@ -85,8 +93,8 @@ export class MockDocumentAnalysisQueue implements DocumentAnalysisQueue {
     this.enqueuedJobs = [];
   }
 
-  // 循環参照を避けるために、DocumentUploadUseCaseを設定するメソッドを提供
-  public setDocumentUploadUseCase(documentUploadUseCase: DocumentUploadUseCase) {
-    this.documentUploadUseCase = documentUploadUseCase;
+  // テスト用にDocumentManagementUseCaseを設定するメソッド
+  public setDocumentManagementUseCase(documentManagementUseCase: DocumentManagementUseCase) {
+    this.documentManagementUseCase = documentManagementUseCase;
   }
 }

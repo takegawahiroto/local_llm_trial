@@ -11,13 +11,11 @@ import tempfile
 from knowledge_transfer import DocumentUploadResult, DocumentUploader, LLMServiceAdapter
 from anthropic import AnthropicBedrock
 
-from .document_parser.settings import Settings
+from document_parser.settings import Settings
 
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
-
-s3_client = boto3.client("s3")
 
 
 def parse_args():
@@ -47,6 +45,12 @@ def parse_args():
 
 def main():
     settings = Settings()  # type: ignore
+    s3_client = boto3.client(
+        "s3",
+        endpoint_url=settings.S3_ENDPOINT_URL,
+        aws_access_key_id="dummy" if settings.S3_ENDPOINT_URL else None,
+        aws_secret_access_key="dummy" if settings.S3_ENDPOINT_URL else None,
+    )
 
     args = parse_args()
 
@@ -69,8 +73,9 @@ def main():
 
     try:
         with tempfile.TemporaryDirectory() as tmpdir:
+            print(f"Temporary directory created: {tmpdir}")
             local_pdf_path = os.path.join(tmpdir, os.path.basename(intput_s3_uri))
-            download_from_s3(intput_s3_uri, local_pdf_path)
+            download_from_s3(s3_client, intput_s3_uri, local_pdf_path)
 
             local_images_dir = os.path.join(tmpdir, "images")
             if os.path.exists(local_images_dir):
@@ -79,6 +84,8 @@ def main():
 
             local_json_path = os.path.join(tmpdir, "document_upload_result.json")
 
+            sts = boto3.client("sts")
+            print(sts.get_caller_identity())
             client = AnthropicBedrock(aws_region=settings.AWS_CLAUDE_REGION)
             llm_service = LLMServiceAdapter(client)
             document_uploader = DocumentUploader(
@@ -95,8 +102,10 @@ def main():
             result.to_json_file(local_json_path)
             replace_local_paths_in_json(local_json_path, output_s3_uri)
 
-            upload_file_to_s3(local_json_path, output_s3_uri)
-            upload_directory_to_s3(local_images_dir, f"{output_s3_uri}/images/")
+            upload_file_to_s3(s3_client, local_json_path, output_s3_uri)
+            upload_directory_to_s3(
+                s3_client, local_images_dir, f"{output_s3_uri}/images/"
+            )
 
             with open(
                 os.path.join(tmpdir, "metadata.json"), "w", encoding="utf-8"
@@ -104,22 +113,24 @@ def main():
                 metadata = {
                     "status": "completed",
                     "output_path": f"{output_s3_uri}",
-                    "images_base_path": f"{output_s3_uri}/images/",
+                    "image_base_path": f"{output_s3_uri}/images/",
                     "summary": content_summary_from_result(result),
                 }
                 json.dump(metadata, f, ensure_ascii=False, indent=2)
-            upload_file_to_s3(os.path.join(tmpdir, "metadata.json"), metadata_s3_uri)
+            upload_file_to_s3(
+                s3_client, os.path.join(tmpdir, "metadata.json"), metadata_s3_uri
+            )
 
     except Exception as e:
         log.error(f"Document processing failed: {e}", exc_info=True)
         with open("/tmp/error.log", "w", encoding="utf-8") as f:
             f.write(traceback.format_exc())
-        upload_file_to_s3("/tmp/error.log", output_s3_uri)
+        upload_file_to_s3(s3_client, "/tmp/error.log", output_s3_uri)
         sys.exit(1)
 
 
 # S3オブジェクト名のUnicodeの差異をチェックし、正確な一致でファイルをダウンロードする
-def download_from_s3(s3_path, local_path):
+def download_from_s3(s3_client, s3_path: str, local_path: str):
     bucket, prefix = s3_path[5:].split("/", 1)
     prefix_dir = unicodedata.normalize("NFC", os.path.dirname(prefix)) + "/"
     filename = unicodedata.normalize("NFC", os.path.basename(prefix))
@@ -140,13 +151,13 @@ def download_from_s3(s3_path, local_path):
     raise FileNotFoundError(f"{filename} not found in S3 bucket under {prefix_dir}")
 
 
-def upload_file_to_s3(local_path, s3_path):
+def upload_file_to_s3(s3_client, local_path: str, s3_path: str):
     bucket, folder = s3_path[5:].split("/", 1)
     s3_key = f"{folder.rstrip('/')}/{os.path.basename(local_path)}"
     s3_client.upload_file(local_path, bucket, s3_key)
 
 
-def upload_directory_to_s3(local_dir, s3_dir):
+def upload_directory_to_s3(s3_client, local_dir: str, s3_dir: str):
     bucket, folder = s3_dir[5:].split("/", 1)
     for root, _, files in os.walk(local_dir):
         for file in files:
@@ -175,7 +186,7 @@ def process_paths(obj, base):
     return obj
 
 
-def update_metadata_status(bucket, key, status):
+def update_metadata_status(s3_client, bucket: str, key: str, status: str):
     try:
         response = s3_client.get_object(Bucket=bucket, Key=key)
         metadata = json.loads(response["Body"].read().decode("utf-8"))

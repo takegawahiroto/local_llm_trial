@@ -32,6 +32,7 @@ export class DrizzleDocumentRepository implements DocumentRepository {
         .values({
           id: document.id as string,
           ownerId: document.ownerId,
+          title: document.title,
           filename: document.filename,
           filePath: document.filePath,
           fileSize: document.fileSize,
@@ -43,7 +44,6 @@ export class DrizzleDocumentRepository implements DocumentRepository {
           target: documents.id,
           set: {
             analysisResult: document.analysisResult || null,
-            // analyzedAtは削除（DBレベルのupdated_atを使用）
           },
         });
     } catch (error) {
@@ -108,6 +108,7 @@ export class DrizzleDocumentRepository implements DocumentRepository {
         filename: row.filename,
         filePath: row.filePath,
         fileSize: row.fileSize,
+        title: row.title,
         mimeType: row.mimeType as "application/pdf",
         analysisResult,
         // uploadedAt/analyzedAtはDocumentModelから削除済み

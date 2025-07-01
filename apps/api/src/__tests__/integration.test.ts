@@ -1,19 +1,17 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: 異常データテストのために必要 */
 
 import fs from "node:fs/promises";
+import { localEnvConfig } from "@repo/core/config";
 import { MockAIChatModule } from "@repo/core/infra/ports/ai-module/mock-ai-module";
-import { MockDocumentAnalysisQueue } from "@repo/core/infra/ports/document-analyzer/mock-document-analyzer";
 import { createTestFile, setupTestDynamoDBTables } from "@repo/core/test-utils";
+import dotenv from "dotenv";
 import { testClient } from "hono/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type App, createApp } from "../app.js";
 import { createDependencies } from "../config.js";
-import dotenv from "dotenv";
-import { localEnvConfig } from "@repo/core/config";
 
 describe("API Integration Tests", () => {
   let deleteTables: () => Promise<void>;
-  let mockDocumentAnalysisQueue: MockDocumentAnalysisQueue | null = null;
   let testDocumentId: string | null = null;
   let sessionId: string | null = null;
   let testFilePath: string | null = null;
@@ -24,7 +22,9 @@ describe("API Integration Tests", () => {
 
   beforeAll(async () => {
     dotenv.config({ path: ".env.local" });
-    const config = await localEnvConfig(process.env.AZURE_OPENAI_API_KEY || "");
+    const config = await localEnvConfig({
+      azureOpenAiApiKey: process.env.AZURE_OPENAI_API_KEY || "",
+    });
     config.dynamoDBTableNames = {
       user: "integ-test-user",
       document: "integ-test-document",
@@ -32,6 +32,7 @@ describe("API Integration Tests", () => {
       chatMessage: "integ-test-chat-message",
       basicAuthInfo: "integ-test-basic-auth-info",
     };
+    config.documentAnalysisQueue = { type: "mock" };
 
     const { container, deps } = await createDependencies(config);
 
@@ -41,15 +42,8 @@ describe("API Integration Tests", () => {
     );
     deleteTables = deleteTables_;
 
-    mockDocumentAnalysisQueue = new MockDocumentAnalysisQueue();
-    container.overrideValue(deps.documentAnalysisQueue, mockDocumentAnalysisQueue);
-
     const mockAIModule = new MockAIChatModule();
     container.overrideValue(deps.aiModulePort, mockAIModule);
-
-    mockDocumentAnalysisQueue.setDocumentUploadUseCase(
-      await container.resolve(deps.documentUploadUseCase),
-    );
 
     try {
       // Create complete user profiles for testing
@@ -70,10 +64,18 @@ describe("API Integration Tests", () => {
 
       testFilePath = await createTestFile("test-document.pdf", undefined, false);
       const documentUploadUseCase = await container.resolve(deps.documentUploadUseCase);
+      const documentManagementUseCase = await container.resolve(deps.documentManagementUseCase);
       testDocumentId = await documentUploadUseCase.uploadDocument({
         ownerId: testUserId,
         tempLocalFilePath: testFilePath,
         title: "Test Document",
+      });
+      await documentManagementUseCase.updateAnalysisResult({
+        documentId: testDocumentId,
+        status: "COMPLETED",
+        imageBasePath: "/images",
+        outputPath: "/output",
+        summary: "Test document analysis summary",
       });
 
       const chatSessionUseCase = await container.resolve(deps.chatSessionUseCase);
@@ -81,20 +83,6 @@ describe("API Integration Tests", () => {
         documentId: testDocumentId,
         userId: testUserId,
       });
-      const documentManagementUseCase = await container.resolve(deps.documentManagementUseCase);
-      let attempts = 0;
-      const maxAttempts = 10;
-      while (attempts < maxAttempts) {
-        try {
-          const doc = await documentManagementUseCase.getDocumentById(testDocumentId, testUserId);
-          if (doc?.analysisResult?.status === "COMPLETED") {
-            break; // COMPLETED状態になったらループを抜ける
-          }
-        } catch {
-          attempts++;
-          await new Promise((resolve) => setTimeout(resolve, 100)); // 100ms待機
-        }
-      }
 
       testApp = await createApp(
         {

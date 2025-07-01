@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { DocumentManagementUseCase } from "./document-manage.js";
-import type { AnalysisResultUpdate, DocumentUploadUseCase } from "./document-upload.js";
+import type { DocumentUploadUseCase } from "./document-upload.js";
 import { createTestFile, setupDbAndContainer } from "./test-shared.js";
 import type { UserProfileUseCase } from "./user-profile-manage.js";
 
 describe("Document.UploadUseCase", () => {
   let userUseCase: UserProfileUseCase;
   let documentUploadUseCase: DocumentUploadUseCase;
-  let documentManagementUseCase: DocumentManagementUseCase;
   let testFilePath: string;
 
   beforeEach(async () => {
@@ -16,7 +15,6 @@ describe("Document.UploadUseCase", () => {
     // Create use cases
     userUseCase = await container.resolve(tokens.userProfileUseCase);
     documentUploadUseCase = await container.resolve(tokens.documentUploadUseCase);
-    documentManagementUseCase = await container.resolve(tokens.documentManagementUseCase);
     testFilePath = await createTestFile("sample.pdf");
   });
 
@@ -38,79 +36,6 @@ describe("Document.UploadUseCase", () => {
 
       expect(documentId).toBeDefined();
       expect(typeof documentId).toBe("string");
-    });
-
-    test("updateAnalysisResult で解析結果を更新できる", async () => {
-      // 準備
-      const userId = await userUseCase.createUser({
-        name: "解析テストユーザー",
-        roles: ["expert"],
-      });
-
-      const documentId = await documentUploadUseCase.uploadDocument({
-        ownerId: userId,
-        tempLocalFilePath: testFilePath,
-        title: "解析テストドキュメント",
-      });
-
-      // 解析中に更新
-      const processingUpdate: AnalysisResultUpdate = {
-        documentId: documentId,
-        status: "PROCESSING",
-      };
-      await documentUploadUseCase.updateAnalysisResult(processingUpdate);
-
-      let updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
-      expect(updatedDocument?.analysisResult?.status).toBe("PROCESSING");
-
-      // 解析完了に更新
-      const completedUpdate: AnalysisResultUpdate = {
-        documentId: documentId,
-        status: "COMPLETED",
-        outputPath: "/storage/analysis/doc123/",
-        summary: "Test document analysis summary",
-        title: "Analyzed Test Document",
-        imageBasePath: "test/images/doc123/",
-      };
-      await documentUploadUseCase.updateAnalysisResult(completedUpdate);
-
-      updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
-      expect(updatedDocument?.analysisResult?.status).toBe("COMPLETED");
-      if (updatedDocument?.analysisResult?.status === "COMPLETED") {
-        expect(updatedDocument?.analysisResult.outputPath).toBe("/storage/analysis/doc123/");
-      }
-    });
-
-    test("updateAnalysisResult で解析失敗を記録できる", async () => {
-      // 準備
-      const userId = await userUseCase.createUser({
-        name: "エラーテストユーザー",
-        roles: ["expert"],
-      });
-
-      const documentId = await documentUploadUseCase.uploadDocument({
-        ownerId: userId,
-        tempLocalFilePath: testFilePath,
-        title: "エラー解析テストドキュメント",
-      });
-
-      // 解析失敗に更新
-      const failedUpdate: AnalysisResultUpdate = {
-        documentId: documentId,
-        status: "FAILED",
-        errorMessage: "PDF parsing failed due to corrupted file",
-        retryCount: 1,
-      };
-      await documentUploadUseCase.updateAnalysisResult(failedUpdate);
-
-      const updatedDocument = await documentManagementUseCase.getDocumentById(documentId, userId);
-      expect(updatedDocument?.analysisResult?.status).toBe("FAILED");
-      if (updatedDocument?.analysisResult?.status === "FAILED") {
-        expect(updatedDocument?.analysisResult.errorMessage).toBe(
-          "PDF parsing failed due to corrupted file",
-        );
-        expect(updatedDocument?.analysisResult.retryCount).toBe(1);
-      }
     });
 
     test("ファイルサイズ制限を超過するとエラーになる", async () => {
@@ -153,21 +78,6 @@ describe("Document.UploadUseCase", () => {
 
       await expect(documentUploadUseCase.uploadDocument(unsupportedInput)).rejects.toThrow(
         "Unsupported file type",
-      );
-    });
-
-    test("存在しないドキュメントの解析結果を更新するとエラーになる", async () => {
-      const failedUpdate = {
-        documentId: "non-existent-document-id",
-        status: "COMPLETED" as const,
-        outputPath: "/test/output",
-        summary: "テスト概要",
-        title: "テストタイトル",
-        imageBasePath: "test/images/doc123/",
-      };
-
-      await expect(documentUploadUseCase.updateAnalysisResult(failedUpdate)).rejects.toThrow(
-        "Document not found",
       );
     });
   });

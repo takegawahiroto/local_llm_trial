@@ -29,6 +29,7 @@ describe("DynamoDB.Document", () => {
       const document = DocumentModel.fromObject({
         id: "test-doc-1",
         ownerId: UserId.fromString("owner-1"),
+        title: "Test Document",
         filename: "test.pdf",
         filePath: "/path/to/test.pdf",
         fileSize: 1024,
@@ -51,6 +52,7 @@ describe("DynamoDB.Document", () => {
       const document = DocumentModel.fromObject({
         id: "test-doc-2",
         ownerId: UserId.fromString("owner-2"),
+        title: "Another Test Document",
         filename: "document.pdf",
         filePath: "/files/document.pdf",
         fileSize: 2048,
@@ -85,6 +87,7 @@ describe("DynamoDB.Document", () => {
       const doc1 = DocumentModel.fromObject({
         id: "doc-1",
         ownerId: owner1,
+        title: "Document 1",
         filename: "doc1.pdf",
         filePath: "/files/doc1.pdf",
         fileSize: 1024,
@@ -94,6 +97,7 @@ describe("DynamoDB.Document", () => {
       const doc2 = DocumentModel.fromObject({
         id: "doc-2",
         ownerId: owner1,
+        title: "Document 2",
         filename: "doc2.pdf",
         filePath: "/files/doc2.pdf",
         fileSize: 2048,
@@ -103,6 +107,7 @@ describe("DynamoDB.Document", () => {
       const doc3 = DocumentModel.fromObject({
         id: "doc-3",
         ownerId: owner2,
+        title: "Document 3",
         filename: "doc3.pdf",
         filePath: "/files/doc3.pdf",
         fileSize: 3072,
@@ -130,6 +135,7 @@ describe("DynamoDB.Document", () => {
       const document = DocumentModel.fromObject({
         id: "delete-test-doc",
         ownerId: UserId.fromString("owner-delete"),
+        title: "Delete Test Document",
         filename: "delete.pdf",
         filePath: "/files/delete.pdf",
         fileSize: 1024,
@@ -164,13 +170,13 @@ describe("DynamoDB.Document", () => {
         status: "COMPLETED" as const,
         outputPath: "/output/analyzed.json",
         summary: "テストドキュメント",
-        title: "テストドキュメントタイトル",
         imageBasePath: "test/images/",
       };
 
       const document = DocumentModel.fromObject({
         id: "analyzed-doc",
         ownerId: UserId.fromString("owner-analysis"),
+        title: "Analyzed Document",
         filename: "analyzed.pdf",
         filePath: "/files/analyzed.pdf",
         fileSize: 4096,
@@ -194,6 +200,7 @@ describe("DynamoDB.Document", () => {
       const doc1 = DocumentModel.fromObject({
         id: "tx-doc-1",
         ownerId: UserId.fromString("tx-owner"),
+        title: "Transaction Document 1",
         filename: "tx1.pdf",
         filePath: "/files/tx1.pdf",
         fileSize: 1024,
@@ -203,6 +210,7 @@ describe("DynamoDB.Document", () => {
       const doc2 = DocumentModel.fromObject({
         id: "tx-doc-2",
         ownerId: UserId.fromString("tx-owner"),
+        title: "Transaction Document 2",
         filename: "tx2.pdf",
         filePath: "/files/tx2.pdf",
         fileSize: 2048,
