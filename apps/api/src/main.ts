@@ -1,50 +1,60 @@
 import "source-map-support/register.js";
 
 import { serve } from "@hono/node-server";
-import { localEnvConfig, onAwsConfig } from "@repo/core/config";
+import { registerUserAuthInfo } from "@repo/basic-auth";
 import { createLogger } from "@repo/shared";
+import { z } from "zod";
 import { createApp } from "./app.js";
-import { createDependencies } from "./config.js";
+
+import { createLocalEnvDependencies, createProdDependencies } from "./config.js";
 
 const logger = createLogger("main");
 
+export const apiConfigSchema = z.object({
+  azureSpeechApiKey: z.string().min(1),
+  azureSpeechRegion: z.string().optional().default("japaneast"),
+  port: z.coerce.number().optional().default(3000),
+});
+
+export const parseConfigFromEnv = async () => {
+  const apiConfig = apiConfigSchema.parse({
+    azureSpeechApiKey: process.env.AZURE_SPEECH_API_KEY || "",
+    azureSpeechRegion: process.env.AZURE_SPEECH_REGION,
+    port: process.env.PORT,
+  });
+  return apiConfig;
+};
+
 const main = async () => {
-  const config = await (async () => {
+  const { resolveAll } = await (async () => {
     if (process.env.NODE_ENV === "development") {
       const dotenv = await import("dotenv");
       dotenv.config({ path: ".env.local" });
-      return localEnvConfig({
-        azureOpenAiApiKey: process.env.AZURE_OPENAI_API_KEY || "",
-      });
+      return createLocalEnvDependencies();
     }
-    return onAwsConfig();
+    return createProdDependencies({
+      ssmParameterName: process.env.SSM_PARAMETER_NAME || "not-set",
+    });
   })();
 
-  const { container, deps, apiConfig } = await createDependencies(config);
-
-  // Resolve use cases from container
-  const useCases = {
-    chatWithAIUseCase: await container.resolve(deps.chatWithAIUseCase),
-    chatSessionUseCase: await container.resolve(deps.chatSessionUseCase),
-    documentManagementUseCase: await container.resolve(deps.documentManagementUseCase),
-    documentUploadUseCase: await container.resolve(deps.documentUploadUseCase),
-    basicAuthUseCase: await container.resolve(deps.basicAuthUseCase),
-    userProfileUseCase: await container.resolve(deps.userProfileUseCase),
-  };
+  const registry = await resolveAll();
 
   if (process.env.NODE_ENV === "development") {
     try {
-      await useCases.basicAuthUseCase.registerUserAuthInfo({
-        userId: "pksha",
-        username: "pksha",
-        password: "pksha1234",
+      await registerUserAuthInfo({
+        input: {
+          userId: "pksha",
+          username: "pksha",
+          password: "pksha1234",
+        },
+        ...registry,
       });
-    } catch (error) {
-      console.warn("Failed to register user auth info:", error);
-    }
+    } catch (error) {}
   }
 
-  const app = await createApp(useCases, {
+  const apiConfig = await parseConfigFromEnv();
+
+  const app = await createApp(registry, {
     apiKey: apiConfig.azureSpeechApiKey,
     region: apiConfig.azureSpeechRegion,
   });

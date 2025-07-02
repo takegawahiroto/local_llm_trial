@@ -4,15 +4,17 @@ import type {
   TransactionAdapter,
   TransactionManager,
 } from "@repo/shared";
+import type { LRUCache } from "lru-cache";
 import type { BasicAuthInfoRepository, PasswordPolicy, UserAuthInfo } from "./domain/index.js";
-import { BasicAuthUseCase, type PasswordHasher } from "./usecase/index.js";
+import type { PasswordHasher } from "./usecase/index.js";
 
 export const registerBasicAuthDependencies = (
   container: DIContainer,
   config: {
-    passwordPolicy: DependencyToken<PasswordPolicy>;
-    passwordHasher: DependencyToken<PasswordHasher>;
     transactionManager: DependencyToken<TransactionManager>;
+    passwordHasher: DependencyToken<PasswordHasher>;
+    passwordPolicy: DependencyToken<PasswordPolicy>;
+    passwordCache: DependencyToken<LRUCache<string, UserAuthInfo> | undefined>;
     repository:
       | {
           type: "mock";
@@ -77,31 +79,10 @@ export const registerBasicAuthDependencies = (
     }
   })();
 
-  const basicAuthUseCase = container.register({
-    key: "BasicAuthUseCase",
-    dependencies: {
-      basicAuthInfoRepository,
-      passwordPolicy: config.passwordPolicy,
-      passwordHasher: config.passwordHasher,
-      transactionManager: config.transactionManager,
-    },
-    factory: async ({
-      basicAuthInfoRepository,
-      passwordPolicy,
-      passwordHasher,
-      transactionManager,
-    }) => {
-      return new BasicAuthUseCase({
-        basicAuthInfoRepo: basicAuthInfoRepository,
-        passwordPolicy,
-        passwordHasher,
-        transactionManager,
-      });
-    },
-  });
-
   return {
     basicAuthInfoRepository,
-    basicAuthUseCase,
+    passwordHasher: config.passwordHasher,
+    passwordPolicy: config.passwordPolicy,
+    passwordCache: config.passwordCache,
   };
 };

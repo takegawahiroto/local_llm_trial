@@ -16,6 +16,8 @@ dist/
 # general
 .env*
 !.env.development
+!.env.*.example
 
 # turborepo
 .turbo/
+/out/

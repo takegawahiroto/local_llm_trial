@@ -2,14 +2,13 @@
 
 import { DynamoDBClient, CreateTableCommand, DescribeTableCommand, CreateTableCommandInput } from "@aws-sdk/client-dynamodb";
 import { S3Client, CreateBucketCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
-import { localEnvConfig } from "@repo/core/config";
+import { createLocalEnvDependencies } from "../src/config.js";
 import { DynamoDBTable } from "@repo/shared/infra/dynamodb";
 
 process.env["NODE_ENV"] = process.env.NODE_ENV || "development";
 
-const config = await localEnvConfig({
-  azureOpenAiApiKey: "dummy-azure-openai-api-key"
-});
+process.env["AZURE_OPENAI_API_KEY"] = "dummy-key";
+const { config } = await createLocalEnvDependencies();
 
 // Import table schemas from packages
 const { UserTable, DocumentTable, ChatSessionTable, ChatMessageTable } = await import("@repo/core/schema");
@@ -27,7 +26,7 @@ const tableSchemas = {
 // Initialize AWS clients for LocalStack
 const dynamodbClient = new DynamoDBClient({
   region: "ap-northeast-1",
-  endpoint: config.dynamoDBEndpointUrl,
+  endpoint: config.dynamodbEndpointUrl,
   credentials: {
     accessKeyId: "test",
     secretAccessKey: "test",
@@ -113,16 +112,13 @@ async function main() {
 
     // Create S3 buckets
     console.log("📦 Creating S3 buckets...");
-    if (config.documentStorage.type === "s3") {
-      await createBucketIfNotExists(config.documentStorage.bucketName);
-    }
-    if (config.textCorrection.type === "azure-openai") {
-      await createBucketIfNotExists(config.textCorrection.cacheBucketName);
+    for (const bucketName of config.s3Buckets) {
+      await createBucketIfNotExists(bucketName);
     }
 
     // Create DynamoDB tables
     console.log("🗄  Creating DynamoDB tables...");
-    for (const [key, tableName] of Object.entries(config.dynamoDBTableNames)) {
+    for (const [key, tableName] of Object.entries(config.dynamodbTableNames)) {
       if (tableSchemas[key]) {
         await createTableIfNotExists(tableName, tableSchemas[key]);
       } else {

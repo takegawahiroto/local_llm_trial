@@ -1,0 +1,13 @@
+[project]
+name = "document-parser"
+version = "0.1.0"
+readme = "README.md"
+requires-python = "==3.10.*"
+dependencies = [
+    "pydantic-settings>=2.10.1",
+    "requests>=2.32.4",
+    "toyota-knowledge-transfer",
+]
+
+[tool.uv.sources]
+toyota-knowledge-transfer = { path = "../../python-algo/ags-only-toyota-knowledge-transfer-algo/" }

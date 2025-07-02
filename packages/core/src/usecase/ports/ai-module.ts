@@ -1,7 +1,7 @@
 /**
  * ページ内容情報
  */
-export type PageContentInfo = {
+export type DocumentForChat = {
   title: string;
   markdownContent: string;
 };
@@ -85,15 +85,6 @@ export interface AIModulePort {
    * チャット準備状況を確認
    */
   checkChatPreparationStatus: (
-    userData: UserData,
-    sessionId: string,
-    documentContext: DocumentData,
-  ) => Promise<boolean>;
-
-  /**
-   * dialogue_plannerのis_chat_ready()を直接確認
-   */
-  checkDialoguePlannerChatReady: (
     userData: UserData,
     sessionId: string,
     documentContext: DocumentData,

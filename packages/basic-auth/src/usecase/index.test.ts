@@ -1,14 +1,15 @@
 import { NoopTransactionManager } from "@repo/shared";
+import type { LRUCache } from "lru-cache";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { UserAuthInfo } from "#domain/model.js";
 import { FixedBasicAuthInfoRepository } from "../infra/db-mock.js";
 import { argon2PasswordHasher } from "../infra/password-hasher-argon2.js";
 import { minimum8CharsPasswordPolicy } from "../infra/password-policy-min8chars.js";
-import { BasicAuthUseCase, type BasicAuthUseCaseDeps } from "./index.js";
+import { authenticateUser, registerUserAuthInfo } from "./index.js";
 
-describe("BasicAuthUseCase", () => {
+describe("BasicAuth UseCase Functions", () => {
   let mockTxManager: NoopTransactionManager;
   let fixedRepo: FixedBasicAuthInfoRepository;
-  let useCase: BasicAuthUseCase;
 
   beforeEach(async () => {
     mockTxManager = new NoopTransactionManager();
@@ -37,15 +38,6 @@ describe("BasicAuthUseCase", () => {
     ];
 
     fixedRepo = new FixedBasicAuthInfoRepository(testUserAuthInfoList);
-
-    const deps: BasicAuthUseCaseDeps = {
-      transactionManager: mockTxManager,
-      basicAuthInfoRepo: fixedRepo,
-      passwordPolicy: minimum8CharsPasswordPolicy,
-      passwordHasher: argon2PasswordHasher,
-    };
-
-    useCase = new BasicAuthUseCase(deps);
   });
 
   describe("authenticateUser", () => {
@@ -53,7 +45,12 @@ describe("BasicAuthUseCase", () => {
       const username = "testuser";
       const password = "testpass123";
 
-      const result = await useCase.authenticateUser({ username, password });
+      const result = await authenticateUser({
+        input: { username, password },
+        transactionManager: mockTxManager,
+        basicAuthInfoRepository: fixedRepo,
+        passwordHasher: argon2PasswordHasher,
+      });
 
       expect(result).toEqual({
         isAuthenticated: true,
@@ -66,7 +63,12 @@ describe("BasicAuthUseCase", () => {
       const username = "nonexistent";
       const password = "testpass123";
 
-      const result = await useCase.authenticateUser({ username, password });
+      const result = await authenticateUser({
+        input: { username, password },
+        transactionManager: mockTxManager,
+        basicAuthInfoRepository: fixedRepo,
+        passwordHasher: argon2PasswordHasher,
+      });
 
       expect(result).toEqual({
         isAuthenticated: false,
@@ -77,7 +79,12 @@ describe("BasicAuthUseCase", () => {
       const username = "testuser";
       const password = "wrongpass";
 
-      const result = await useCase.authenticateUser({ username, password });
+      const result = await authenticateUser({
+        input: { username, password },
+        transactionManager: mockTxManager,
+        basicAuthInfoRepository: fixedRepo,
+        passwordHasher: argon2PasswordHasher,
+      });
 
       expect(result).toEqual({
         isAuthenticated: false,
@@ -92,7 +99,12 @@ describe("BasicAuthUseCase", () => {
         throw new Error("DB error");
       });
 
-      const result = await useCase.authenticateUser({ username, password });
+      const result = await authenticateUser({
+        input: { username, password },
+        transactionManager: mockTxManager,
+        basicAuthInfoRepository: fixedRepo,
+        passwordHasher: argon2PasswordHasher,
+      });
 
       expect(result).toEqual({
         isAuthenticated: false,
@@ -100,14 +112,15 @@ describe("BasicAuthUseCase", () => {
     });
 
     describe("キャッシュ機能", () => {
-      let cachedUseCase: BasicAuthUseCase;
+      let cachedRepo: FixedBasicAuthInfoRepository;
+      let cache: unknown;
 
       beforeEach(async () => {
-        // キャッシュ用のユースケースを別途作成
+        // キャッシュ用のリポジトリを別途作成
         const testPassword = "testpass123";
         const { hashedPassword } = await argon2PasswordHasher.hashPassword(testPassword);
 
-        const cachedRepo = new FixedBasicAuthInfoRepository([
+        cachedRepo = new FixedBasicAuthInfoRepository([
           {
             userId: "user-123",
             username: "testuser",
@@ -116,18 +129,12 @@ describe("BasicAuthUseCase", () => {
           },
         ]);
 
-        const deps: BasicAuthUseCaseDeps = {
-          transactionManager: mockTxManager,
-          basicAuthInfoRepo: cachedRepo,
-          passwordPolicy: minimum8CharsPasswordPolicy,
-          passwordHasher: argon2PasswordHasher,
-          config: {
-            enableCache: true,
-            cacheTtl: 10000,
-            cacheMaxSize: 100,
-          },
+        // LRUCacheのモック
+        cache = {
+          get: vi.fn(),
+          set: vi.fn(),
+          delete: vi.fn(),
         };
-        cachedUseCase = new BasicAuthUseCase(deps);
       });
 
       test("キャッシュが有効な場合、2回目の認証ではDBアクセスしない", async () => {
@@ -135,10 +142,22 @@ describe("BasicAuthUseCase", () => {
         const password = "testpass123";
 
         // 1回目の認証
-        await cachedUseCase.authenticateUser({ username, password });
+        await authenticateUser({
+          input: { username, password },
+          transactionManager: mockTxManager,
+          basicAuthInfoRepository: cachedRepo,
+          passwordHasher: argon2PasswordHasher,
+          passwordCache: cache as LRUCache<string, UserAuthInfo>,
+        });
 
         // 2回目の認証
-        await cachedUseCase.authenticateUser({ username, password });
+        await authenticateUser({
+          input: { username, password },
+          transactionManager: mockTxManager,
+          basicAuthInfoRepository: cachedRepo,
+          passwordHasher: argon2PasswordHasher,
+          passwordCache: cache as LRUCache<string, UserAuthInfo>,
+        });
       });
     });
   });
@@ -149,9 +168,15 @@ describe("BasicAuthUseCase", () => {
       const username = "newuser";
       const password = "newpass123";
 
-      await expect(useCase.registerUserAuthInfo({ userId, username, password })).rejects.toThrow(
-        "FixedBasicAuthInfoRepository does not support saving user auth info.",
-      );
+      await expect(
+        registerUserAuthInfo({
+          input: { userId, username, password },
+          transactionManager: mockTxManager,
+          basicAuthInfoRepository: fixedRepo,
+          passwordPolicy: minimum8CharsPasswordPolicy,
+          passwordHasher: argon2PasswordHasher,
+        }),
+      ).rejects.toThrow("FixedBasicAuthInfoRepository does not support saving user auth info.");
     });
 
     test("パスワードポリシーに違反する場合はエラー", async () => {
@@ -159,9 +184,16 @@ describe("BasicAuthUseCase", () => {
       const username = "newuser";
       const password = "short"; // 8文字未満なのでminimum8CharsPasswordPolicyに違反
 
-      await expect(useCase.registerUserAuthInfo({ userId, username, password })).rejects.toThrow(
-        "Password does not meet policy requirements.",
-      );
+      await expect(
+        registerUserAuthInfo({
+          input: { userId, username, password },
+          transactionManager: mockTxManager,
+          basicAuthInfoRepository: fixedRepo,
+          passwordPolicy: minimum8CharsPasswordPolicy,
+          passwordHasher: argon2PasswordHasher,
+          cache: undefined,
+        }),
+      ).rejects.toThrow("Password does not meet policy requirements.");
     });
   });
 

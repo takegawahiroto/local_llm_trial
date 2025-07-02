@@ -1,0 +1,34 @@
+{
+  "name": "@repo/python-api-ai-module",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "postinstall": "cd python && uv sync --all-groups",
+    "build:clean": "node -e 'fs.rmSync(\"dist\", { recursive: true, force: true })'",
+    "build:schema": "export ENVIRONMENT=dummy && python $(pnpm -w exec pwd)/scripts/fastapi-to-ts.py --pyproj ./python --app api_algo.app.app --output ./src/api_schema.gen.d.ts",
+    "build": "pnpm build:clean && pnpm build:schema && tsc",
+    "check-types": "pnpm build:schema && tsc --noEmit --skipLibCheck",
+    "lint": "cd python && uv run ruff check",
+    "test": "vitest run src/**/*.test.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "openapi-typescript": "^7.8.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@repo/core": "workspace:^",
+    "@repo/shared": "workspace:^",
+    "@repo/python-algo": "workspace:^",
+    "openapi-fetch": "catalog:"
+  }
+}

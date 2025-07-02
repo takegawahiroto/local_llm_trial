@@ -24,13 +24,9 @@
       "types": "./src/schema.ts",
       "default": "./dist/schema.js"
     },
-    "./config": {
-      "types": "./src/config.ts",
-      "default": "./dist/config.js"
-    },
-    "./infra/ports/*": {
-      "types": "./src/infra/ports/*.ts",
-      "default": "./dist/infra/ports/*.js"
+    "./infra/*": {
+      "types": "./src/infra/*.ts",
+      "default": "./dist/infra/*.js"
     }
   },
   "dependencies": {
@@ -43,8 +39,6 @@
     "@aws-sdk/credential-provider-env": "catalog:",
     "@aws-sdk/credential-provider-node": "catalog:",
     "@aws-sdk/credential-providers": "catalog:",
-    "@repo/basic-auth": "workspace:^",
-    "@repo/python-api": "workspace:^",
     "@repo/shared": "workspace:^",
     "argon2": "^0.43.0",
     "file-type": "^21.0.0",

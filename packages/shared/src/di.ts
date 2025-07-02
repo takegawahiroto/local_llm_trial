@@ -64,12 +64,9 @@ import { createLogger } from "./logging.js";
 
 const logger = createLogger("DIContainer");
 
-// `defineDependency` は不要になったため削除
-
 export type DependencyToken<T> = symbol & { readonly __type?: T };
 export type DependencyMap = Record<string, DependencyToken<unknown>>;
 
-// このインターフェースは内部で利用
 interface DependencyProvider<T, Deps extends DependencyMap> {
   readonly dependencies: Deps;
   readonly factory: (
@@ -278,19 +275,6 @@ export class DIContainer {
   /* ----- lifecycle ----- */
 
   /**
-   * 生成済みシングルトンのうち dispose() を実装するものを順に呼び出します。
-   */
-  public async disposeAll(): Promise<void> {
-    for (const entry of this.singletons.values()) {
-      const inst = await entry;
-      if (inst && typeof (inst as Disposable).dispose === "function") {
-        await (inst as Disposable).dispose();
-      }
-    }
-    this.singletons.clear();
-  }
-
-  /**
    * 開発時用：登録されている全ての依存関係の解決を試行し、エラーがあればまとめて報告します。
    *
    * @throws Error 依存関係の解決に失敗した場合、全てのエラーをまとめたメッセージを含むエラー
@@ -324,6 +308,47 @@ export class DIContainer {
   }
 }
 
-interface Disposable {
-  dispose(): void | Promise<void>;
-}
+/**
+ * 関数の一部引数をバインドして新しい関数を返します。
+ **/
+export const bindPartial = <D extends Record<string, unknown>, T, R>(
+  func: (args: T) => R,
+  deps: D & Partial<T>,
+) => {
+  return (input: Omit<T, keyof D>) => {
+    return func({ ...deps, ...input } as T);
+  };
+};
+
+/**
+ * 関数の一部引数をバインドした結果の関数方を返却するユーティリティ
+ */
+export type BoundedFunction<
+  // biome-ignore lint/suspicious/noExplicitAny: 型推論に利用
+  F extends (args: any) => any,
+  K extends keyof Parameters<F>[0],
+> = (args: Omit<Parameters<F>[0], K> & Partial<Pick<Parameters<F>[0], K>>) => ReturnType<F>;
+
+/**
+ * Usecase関数のように{ input: ... }を受け取る関数に対して、
+ * その他の依存をバインドした結果の関数型を返却するユーティリティ
+ */
+export type BoundedUsecase<
+  // biome-ignore lint/suspicious/noExplicitAny: 型推論に利用
+  F extends (args: any) => any,
+> = (args: Pick<Parameters<F>[0], "input"> & { input: Parameters<F>[0]["input"] }) => ReturnType<F>;
+
+// biome-ignore lint/suspicious/noExplicitAny: 型推論に利用
+export const resolveAll = async <T extends Record<string, DependencyToken<any>>>(
+  container: DIContainer,
+  tokens: T,
+) => {
+  const results = {} as {
+    [K in keyof T]: T[K] extends DependencyToken<infer U> ? U : never;
+  };
+  for (const [name, token] of Object.entries(tokens)) {
+    const resolved = await container.resolve(token);
+    results[name as keyof T] = resolved;
+  }
+  return results;
+};

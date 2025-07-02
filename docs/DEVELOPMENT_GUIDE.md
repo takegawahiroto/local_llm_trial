@@ -37,15 +37,14 @@ docs/                         # ドキュメント
 └── domain-modeling/          # ドメインモデリング結果
 
 apps/                         # Node.js アプリケーションパッケージ
-├── api/                      # (例)Web APIアプリケーション
+└── api/                      # (例)Web APIアプリケーション
 
 packages/                     # Node.js ライブラリパッケージ
+├── python-xxx/               # (例) Python で実装されたモジュールを使うためのinfra実装やラッパー
+│   ├── package.json/         #   package.jsonも配置して依存関係はturborepo/pnpm workspaceで管理
+│   └── python/               #   pythonパッケージを配置
 ├── shared/                   # 共通ライブラリ
 └── core/                     # コアビジネスロジック実装
-
-python/                       # Python パッケージ
-├── api/                      # (例) pythonモジュールをAPIとして公開するアプリケーション
-└── ext-algo/                 # (例)AI・機械学習アルゴリズム実装
 
 scripts/                      # 開発支援スクリプト
 ├── fastapi-to-ts.py          # Python API → TypeScript型定義生成

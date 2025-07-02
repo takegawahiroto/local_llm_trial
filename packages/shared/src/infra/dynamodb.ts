@@ -1,4 +1,8 @@
-import type { CreateTableCommandInput, ScalarAttributeType } from "@aws-sdk/client-dynamodb";
+import type {
+  CreateTableCommandInput,
+  DynamoDBClient,
+  ScalarAttributeType,
+} from "@aws-sdk/client-dynamodb";
 import type { DynamoDBDocumentClient, TransactWriteCommandInput } from "@aws-sdk/lib-dynamodb";
 import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import type { TransactionalDatabase } from "../transaction.js";
@@ -15,6 +19,7 @@ export type DynamoDBTable = {
   localSecondaryIndexes?: string[];
   globalSecondaryIndexes?: string[];
   input: Omit<CreateTableCommandInput, "TableName">;
+  createTestTable: (ddbClient: DynamoDBClient, tableName: string) => Promise<() => Promise<void>>;
 };
 export type DynamoDBTableWithSK = {
   PK: DynamoDBTable["PK"];
@@ -22,6 +27,7 @@ export type DynamoDBTableWithSK = {
   localSecondaryIndexes: DynamoDBTable["localSecondaryIndexes"];
   globalSecondaryIndexes: DynamoDBTable["globalSecondaryIndexes"];
   input: DynamoDBTable["input"];
+  createTestTable: DynamoDBTable["createTestTable"];
 };
 
 export const defineDynamoDBTableWithSK = (
@@ -95,6 +101,31 @@ export const defineDynamoDBTable = (
     localSecondaryIndexes: localSecondaryIndexes.length > 0 ? localSecondaryIndexes : undefined,
     globalSecondaryIndexes: globalSecondaryIndexes.length > 0 ? globalSecondaryIndexes : undefined,
     input,
+    createTestTable: async (ddbClient: DynamoDBClient, name: string) => {
+      const { CreateTableCommand, DescribeTableCommand } = await import("@aws-sdk/client-dynamodb");
+
+      const deleteTable = async () => {
+        const { DeleteTableCommand } = await import("@aws-sdk/client-dynamodb");
+        try {
+          await ddbClient.send(new DeleteTableCommand({ TableName: name }));
+        } catch (error) {
+          console.error(`Failed to delete table ${name}:`, error);
+        }
+      };
+
+      try {
+        await ddbClient.send(new DescribeTableCommand({ TableName: name }));
+        return deleteTable;
+      } catch {}
+
+      const createTableInput: CreateTableCommandInput = {
+        TableName: name,
+        BillingMode: "PAY_PER_REQUEST",
+        ...input,
+      };
+      await ddbClient.send(new CreateTableCommand(createTableInput));
+      return deleteTable;
+    },
   };
 };
 

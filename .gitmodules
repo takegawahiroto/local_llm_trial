@@ -1,3 +1,6 @@
 [submodule "app/python/ext-algo"]
 	path = app/python/ext-algo
 	url = https://github.com/PKSHATechnology/ags-only-toyota-knowledge-transfer-algo.git
+[submodule "packages/python-algo/ags-only-toyota-knowledge-transfer-algo"]
+	path = packages/python-algo/ags-only-toyota-knowledge-transfer-algo
+	url = https://github.com/PKSHATechnology/ags-only-toyota-knowledge-transfer-algo.git

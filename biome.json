@@ -25,6 +25,7 @@
     "includes": [
       "apps/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
       "packages/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
+      "!**/*.gen.*",
       "!apps/front/**",
       "!biome.json",
       "!turbo.json"

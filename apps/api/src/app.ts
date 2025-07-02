@@ -1,34 +1,46 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import { zValidator } from "@hono/zod-validator";
-import type { BasicAuthUseCase } from "@repo/basic-auth";
+import { authenticateUser } from "@repo/basic-auth";
 import {
   type BasicAuthVariables,
   basicAuthMiddleware,
   basicAuthUserIdKey,
 } from "@repo/basic-auth/hono";
 import {
-  type ChatSessionUseCase,
-  type ChatWithAIUseCase,
-  CorrectTextInputSchema,
+  CorrectChatMessageInputSchema,
   CreateChatSessionInputSchema,
-  DocumentAnalysisUpdateSchema,
-  type DocumentManagementUseCase,
-  type DocumentUploadUseCase,
+  checkChatPreparationStatus,
+  correctChatMessage,
+  deleteDocumentById,
   documentMaxSize,
+  getChatSummary,
+  getDocumentById,
+  getDocumentForChat,
+  getDocumentImage,
+  getOrCreateChatSession,
+  getSelectablePages,
+  getUser,
+  getUserActiveSessions,
+  listDocumentsByOwner,
+  prepareChatSession,
   SelectPageInputSchema,
   SendMessageInputSchema,
+  selectPage,
+  sendMessage,
   UpdateChatSessionStatusInputSchema,
-  UpdateUserInputSchema,
-  type UserProfileUseCase,
+  UpsertUserInputSchema,
+  updateChatSessionStatus,
+  uploadDocument,
+  upsertUser,
 } from "@repo/core";
-import { createLogger } from "@repo/shared";
-
+import { bindPartial, createLogger } from "@repo/shared";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { logger as loggerMiddleware } from "hono/logger";
+import type { AllDeps } from "./config.js";
 
 const logger = createLogger("api");
 
@@ -39,27 +51,11 @@ export type AzureSpeachConfig = {
 
 export type App = Awaited<ReturnType<typeof createApp>>;
 
-export const createApp = async (
-  useCases: {
-    userProfileUseCase: UserProfileUseCase;
-    chatWithAIUseCase: ChatWithAIUseCase;
-    chatSessionUseCase: ChatSessionUseCase;
-    documentManagementUseCase: DocumentManagementUseCase;
-    documentUploadUseCase: DocumentUploadUseCase;
-    basicAuthUseCase: BasicAuthUseCase;
-  },
-  speechConfig: AzureSpeachConfig,
-) => {
+export const createApp = async (deps: AllDeps, speechConfig: AzureSpeachConfig) => {
   const app = new Hono<{ Variables: BasicAuthVariables }>();
 
   const azureSpeachCondig = speechConfig;
-
-  const aiChatUseCase = useCases.chatWithAIUseCase;
-  const documentManagementUseCase = useCases.documentManagementUseCase;
-  const documentUploadUseCase = useCases.documentUploadUseCase;
-  const basicAuthUseCase = useCases.basicAuthUseCase;
-  const chatSessionUseCase = useCases.chatSessionUseCase;
-  const userProfileUseCase = useCases.userProfileUseCase;
+  const authenicateUserUseCase = bindPartial(authenticateUser, deps);
 
   return (
     app
@@ -84,8 +80,8 @@ export const createApp = async (
         return c.json({ error: "Internal server error" }, 500);
       })
       .use("/api/*", cors())
-      .use("/api/*", basicAuthMiddleware({ useCase: basicAuthUseCase }))
-      .use("/", basicAuthMiddleware({ useCase: basicAuthUseCase }))
+      .use("/api/*", basicAuthMiddleware({ authenicateUser: authenicateUserUseCase }))
+      .use("/", basicAuthMiddleware({ authenicateUser: authenicateUserUseCase }))
 
       // Health check
       .get("/health", (c) => {
@@ -110,17 +106,17 @@ export const createApp = async (
       // user route
       .post(
         "/api/user/register",
-        zValidator("json", UpdateUserInputSchema.omit({ id: true })),
+        zValidator("json", UpsertUserInputSchema.omit({ id: true })),
         async (c) => {
           const input = c.req.valid("json");
           const userId = c.get(basicAuthUserIdKey);
-          await userProfileUseCase.upsertUser({ id: userId, ...input });
+          await upsertUser({ ...deps, input: { ...input, id: userId } });
           return c.json({ userId });
         },
       )
       .get("/api/user", async (c) => {
         const userId = c.get(basicAuthUserIdKey);
-        const user = await userProfileUseCase.getUser({ userId });
+        const user = await getUser({ input: { userId }, ...deps });
         if (!user) {
           return c.json({ error: "User not found" }, 404);
         }
@@ -130,12 +126,15 @@ export const createApp = async (
       // chat routes
       .post(
         "/api/chat/correct-transcription",
-        zValidator("json", CorrectTextInputSchema.omit({ userId: true })),
+        zValidator("json", CorrectChatMessageInputSchema.omit({ userId: true })),
         async (c) => {
-          const correctedText = await aiChatUseCase.correctText({
-            message: c.req.valid("json").message,
-            context: c.req.valid("json").context,
-            userId: c.get(basicAuthUserIdKey),
+          const correctedText = await correctChatMessage({
+            input: {
+              message: c.req.valid("json").message,
+              context: c.req.valid("json").context,
+              userId: c.get(basicAuthUserIdKey),
+            },
+            ...deps,
           });
           return c.json({ correctedText });
         },
@@ -144,9 +143,12 @@ export const createApp = async (
         "/api/chat/open",
         zValidator("json", CreateChatSessionInputSchema.omit({ userId: true })),
         async (c) => {
-          const sessionId = await chatSessionUseCase.getOrCreateChatSession({
-            userId: c.get(basicAuthUserIdKey),
-            documentId: c.req.valid("json").documentId,
+          const sessionId = await getOrCreateChatSession({
+            input: {
+              userId: c.get(basicAuthUserIdKey),
+              documentId: c.req.valid("json").documentId,
+            },
+            ...deps,
           });
           return c.json({ sessionId });
         },
@@ -155,50 +157,58 @@ export const createApp = async (
         "/api/chat/:session_id",
         zValidator("json", SendMessageInputSchema.omit({ sessionId: true, userId: true })),
         async (c) => {
-          const message = await aiChatUseCase.sendMessage({
-            sessionId: c.req.param("session_id"),
-            userId: c.get(basicAuthUserIdKey),
-            humanMessage: c.req.valid("json").humanMessage,
-            isFirstMessage: c.req.valid("json").isFirstMessage,
+          const message = await sendMessage({
+            input: {
+              sessionId: c.req.param("session_id"),
+              userId: c.get(basicAuthUserIdKey),
+              humanMessage: c.req.valid("json").humanMessage,
+              isFirstMessage: c.req.valid("json").isFirstMessage,
+            },
+            ...deps,
           });
           return c.json({ message });
         },
       )
 
       .get("/api/chat/:session_id/download", async (c) => {
-        const summary = await aiChatUseCase.getChatSummary({
-          sessionId: c.req.param("session_id"),
-          userId: c.get(basicAuthUserIdKey),
+        const summary = await getChatSummary({
+          input: {
+            sessionId: c.req.param("session_id"),
+            userId: c.get(basicAuthUserIdKey),
+          },
+          ...deps,
         });
         return c.text(summary);
       })
 
       .post("/api/chat/:session_id/prepare", async (c) => {
-        await aiChatUseCase.prepareChatSession({
-          sessionId: c.req.param("session_id"),
-          userId: c.get(basicAuthUserIdKey),
+        await prepareChatSession({
+          input: {
+            sessionId: c.req.param("session_id"),
+            userId: c.get(basicAuthUserIdKey),
+          },
+          ...deps,
         });
         return c.json({ status: "prepared" });
       })
       .get("/api/chat/:session_id/ready", async (c) => {
-        const isReady = await aiChatUseCase.checkChatPreparationStatus({
-          sessionId: c.req.param("session_id"),
-          userId: c.get(basicAuthUserIdKey),
-        });
-        return c.json({ ready: isReady });
-      })
-      .get("/api/chat/:session_id/dialogue-planner-ready", async (c) => {
-        const isReady = await aiChatUseCase.checkDialoguePlannerChatReady({
-          sessionId: c.req.param("session_id"),
-          userId: c.get(basicAuthUserIdKey),
+        const isReady = await checkChatPreparationStatus({
+          input: {
+            sessionId: c.req.param("session_id"),
+            userId: c.get(basicAuthUserIdKey),
+          },
+          ...deps,
         });
         return c.json({ ready: isReady });
       })
 
       .get("/api/chat/:session_id/document", async (c) => {
-        const document = await aiChatUseCase.getPageContent({
-          sessionId: c.req.param("session_id"),
-          userId: c.get(basicAuthUserIdKey),
+        const document = await getDocumentForChat({
+          input: {
+            sessionId: c.req.param("session_id"),
+            userId: c.get(basicAuthUserIdKey),
+          },
+          ...deps,
         });
         if (!document) {
           throw new HTTPException(404, { message: "Document not found" });
@@ -208,51 +218,34 @@ export const createApp = async (
       // select page route
       .post(
         "/api/select-page/:document_id",
-        zValidator("json", SelectPageInputSchema.omit({ sessionId: true, userId: true })),
+        zValidator("json", SelectPageInputSchema.omit({ userId: true, documentId: true })),
         async (c) => {
-          // TODO: domain serviceに切り出してusecaseを1つにまとめる
-          const sessionId = await chatSessionUseCase.getOrCreateChatSession({
-            userId: c.get(basicAuthUserIdKey),
-            documentId: c.req.param("document_id"),
-          });
-          await aiChatUseCase.selectPage({
-            sessionId: sessionId,
-            userId: c.get(basicAuthUserIdKey),
-            pageNumber: c.req.valid("json").pageNumber,
-          });
-          await chatSessionUseCase.updateChatSessionStatus({
-            sessionId: sessionId,
-            status: "PROCESSING",
+          await selectPage({
+            input: {
+              userId: c.get(basicAuthUserIdKey),
+              documentId: c.req.param("document_id"),
+              pageNumber: c.req.valid("json").pageNumber,
+            },
+            ...deps,
           });
           return c.json({ success: true });
         },
       )
       .get("/api/select-page/:document_id", async (c) => {
-        const sessionId = await chatSessionUseCase.getOrCreateChatSession({
-          userId: c.get(basicAuthUserIdKey),
-          documentId: c.req.param("document_id"),
-        });
-        const res = await aiChatUseCase.getSelectablePages({
-          sessionId: sessionId,
-          userId: c.get(basicAuthUserIdKey),
-        });
-        return c.json(res);
-      })
-      .get("/api/select-page/:document_id/status", async (c) => {
-        const sessionId = await chatSessionUseCase.getOrCreateChatSession({
-          userId: c.get(basicAuthUserIdKey),
-          documentId: c.req.param("document_id"),
-        });
-        const res = await aiChatUseCase.checkDialoguePlannerChatReady({
-          sessionId: sessionId,
-          userId: c.get(basicAuthUserIdKey),
+        const res = await getSelectablePages({
+          input: {
+            userId: c.get(basicAuthUserIdKey),
+            documentId: c.req.param("document_id"),
+          },
+          ...deps,
         });
         return c.json(res);
       })
+
       // session routes
       .get("/api/sessions", async (c) => {
         const userId = c.get(basicAuthUserIdKey);
-        const sessions = await chatSessionUseCase.getUserActiveSessions({ userId });
+        const sessions = await getUserActiveSessions({ input: { userId }, ...deps });
         return c.json({ sessions });
       })
 
@@ -260,9 +253,7 @@ export const createApp = async (
       .get("/api/documents", async (c) => {
         try {
           const userId = c.get(basicAuthUserIdKey);
-          const documents = await documentManagementUseCase.listDocumentsByOwner({
-            ownerId: userId,
-          });
+          const documents = await listDocumentsByOwner({ input: { ownerId: userId }, ...deps });
           return c.json({ documents });
         } catch (error) {
           console.error("Error in /api/documents:", error);
@@ -273,9 +264,9 @@ export const createApp = async (
         const document_id = c.req.param("document_id");
         const userId = c.get(basicAuthUserIdKey);
 
-        const document = await documentManagementUseCase.getDocumentById({
-          documentId: document_id,
-          requestUserId: userId,
+        const document = await getDocumentById({
+          input: { documentId: document_id, requestUserId: userId },
+          ...deps,
         });
         if (!document) {
           return c.json({ error: "Document not found" }, 404);
@@ -293,11 +284,14 @@ export const createApp = async (
 
         try {
           const clientETag = c.req.header("If-None-Match");
-          const imageResult = await documentManagementUseCase.getDocumentImage({
-            documentId,
-            imagePath,
-            userId,
-            clientETag,
+          const imageResult = await getDocumentImage({
+            input: {
+              documentId,
+              imagePath,
+              userId,
+              clientETag,
+            },
+            ...deps,
           });
 
           if (imageResult === null) {
@@ -351,10 +345,13 @@ export const createApp = async (
         try {
           const data = await file.arrayBuffer();
           await fs.writeFile(filePath, Buffer.from(data));
-          const documentId = await documentUploadUseCase.uploadDocument({
-            ownerId: userId,
-            tempLocalFilePath: filePath,
-            title,
+          const documentId = await uploadDocument({
+            input: {
+              ownerId: userId,
+              tempLocalFilePath: filePath,
+              title,
+            },
+            ...deps,
           });
 
           return c.json({ id: documentId });
@@ -368,32 +365,23 @@ export const createApp = async (
         }
       })
       .delete("/api/documents/:document_id", async (c) => {
-        await documentManagementUseCase.deleteDocumentById({
-          documentId: c.req.param("document_id"),
-          requestUserId: c.get(basicAuthUserIdKey),
+        await deleteDocumentById({
+          input: {
+            documentId: c.req.param("document_id"),
+            requestUserId: c.get(basicAuthUserIdKey),
+          },
+          ...deps,
         });
         return c.json({ success: true });
       })
 
       // internal
       .post(
-        "/internal/update-document-status",
-        zValidator("json", DocumentAnalysisUpdateSchema),
-        async (c) => {
-          const input = c.req.valid("json");
-          await documentManagementUseCase.updateAnalysisResult(input);
-          return c.json({ success: true });
-        },
-      )
-      .post(
         "/internal/update-session-status",
         zValidator("json", UpdateChatSessionStatusInputSchema),
         async (c) => {
           const input = c.req.valid("json");
-          await chatSessionUseCase.updateChatSessionStatus({
-            sessionId: input.sessionId,
-            status: input.status,
-          });
+          await updateChatSessionStatus({ input, ...deps });
         },
       )
 

@@ -273,53 +273,6 @@ describe("DIContainer", () => {
         expect(resolved).toBe("original value");
       });
     });
-
-    describe("リソース管理", () => {
-      test("disposeAll でDisposableなインスタンスが正しく破棄される", async () => {
-        const disposeMock = vi.fn();
-
-        class DisposableService {
-          async dispose() {
-            disposeMock();
-          }
-        }
-
-        const token = container.register({
-          key: "DISPOSABLE_TOKEN",
-          factory: () => new DisposableService(),
-        });
-
-        // インスタンスを生成
-        await container.resolve(token);
-
-        // disposeAll を呼び出し
-        await container.disposeAll();
-
-        expect(disposeMock).toHaveBeenCalledTimes(1);
-      });
-
-      test("disposeAll で非Disposableなインスタンスはスキップされる", async () => {
-        class NonDisposableService {
-          getValue() {
-            return "test";
-          }
-        }
-
-        const token = container.register({
-          key: "NON_DISPOSABLE_TOKEN",
-          factory: () => new NonDisposableService(),
-        });
-
-        // インスタンスを生成
-        const instance = await container.resolve(token);
-
-        // disposeAll を呼び出し（エラーが発生しないことを確認）
-        await expect(container.disposeAll()).resolves.not.toThrow();
-
-        // インスタンスは正常に動作する
-        expect(instance.getValue()).toBe("test");
-      });
-    });
   });
 
   describe("レースコンディション対策", () => {

@@ -48,8 +48,7 @@
     },
     "check-types": {
       "dependsOn": [
-        "__dep-graph",
-        "@repo/python-api#build"
+        "__dep-graph"
       ]
     },
     "//#biome-check": {},

@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { BasicAuthUseCase } from "../usecase/index.js";
 import {
   type BasicAuthVariables,
   basicAuthMiddleware,
@@ -9,26 +8,23 @@ import {
 } from "./index.js";
 
 describe("basicAuthMiddleware", () => {
-  let mockUseCase: BasicAuthUseCase;
+  let mockAuthenticateUser: ReturnType<typeof vi.fn>;
   let app: Hono<{ Variables: BasicAuthVariables }>;
 
   beforeEach(() => {
-    mockUseCase = {
-      authenticateUser: vi.fn(),
-    } as unknown as BasicAuthUseCase;
-
+    mockAuthenticateUser = vi.fn();
     app = new Hono<{ Variables: BasicAuthVariables }>();
   });
 
   describe("認証成功時", () => {
     test("認証が成功した場合、リクエストが通る", async () => {
-      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+      vi.mocked(mockAuthenticateUser).mockResolvedValue({
         isAuthenticated: true,
         userId: "user-123",
         username: "testuser",
       });
 
-      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
       app.get("/test", (c) => {
         return c.json({
           userId: c.get(basicAuthUserIdKey),
@@ -49,14 +45,16 @@ describe("basicAuthMiddleware", () => {
         userId: "user-123",
         username: "testuser",
       });
-      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith({
-        username: "testuser",
-        password: "testpass",
+      expect(mockAuthenticateUser).toHaveBeenCalledWith({
+        input: {
+          username: "testuser",
+          password: "testpass",
+        },
       });
     });
 
     test("カスタムrealmが設定される", async () => {
-      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+      vi.mocked(mockAuthenticateUser).mockResolvedValue({
         isAuthenticated: true,
         userId: "user-123",
         username: "testuser",
@@ -65,7 +63,7 @@ describe("basicAuthMiddleware", () => {
       app.use(
         "*",
         basicAuthMiddleware({
-          useCase: mockUseCase,
+          authenicateUser: mockAuthenticateUser,
           realm: "Custom Realm",
         }),
       );
@@ -84,11 +82,11 @@ describe("basicAuthMiddleware", () => {
 
   describe("認証失敗時", () => {
     test("認証が失敗した場合、401エラーが返る", async () => {
-      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+      vi.mocked(mockAuthenticateUser).mockResolvedValue({
         isAuthenticated: false,
       });
 
-      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
       app.get("/test", (c) => c.text("Should not reach here"));
 
       const credentials = btoa("testuser:wrongpass");
@@ -99,25 +97,27 @@ describe("basicAuthMiddleware", () => {
       });
 
       expect(res.status).toBe(401);
-      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith({
-        username: "testuser",
-        password: "wrongpass",
+      expect(mockAuthenticateUser).toHaveBeenCalledWith({
+        input: {
+          username: "testuser",
+          password: "wrongpass",
+        },
       });
     });
 
     test("Authorizationヘッダーがない場合、401エラーが返る", async () => {
-      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
       app.get("/test", (c) => c.text("Should not reach here"));
 
       const res = await app.request("/test");
 
       expect(res.status).toBe(401);
       expect(res.headers.get("WWW-Authenticate")).toContain("Basic");
-      expect(mockUseCase.authenticateUser).not.toHaveBeenCalled();
+      expect(mockAuthenticateUser).not.toHaveBeenCalled();
     });
 
     test("不正なBasic認証形式の場合、401エラーが返る", async () => {
-      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
       app.get("/test", (c) => c.text("Should not reach here"));
 
       const res = await app.request("/test", {
@@ -127,19 +127,19 @@ describe("basicAuthMiddleware", () => {
       });
 
       expect(res.status).toBe(401);
-      expect(mockUseCase.authenticateUser).not.toHaveBeenCalled();
+      expect(mockAuthenticateUser).not.toHaveBeenCalled();
     });
   });
 
   describe("変数の設定", () => {
     test("認証成功時にユーザーIDとユーザー名が正しく設定される", async () => {
-      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+      vi.mocked(mockAuthenticateUser).mockResolvedValue({
         isAuthenticated: true,
         userId: "user-456",
         username: "anotheruser",
       });
 
-      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
       app.get("/profile", (c) => {
         const userId = c.get(basicAuthUserIdKey);
         const username = c.get(basicAuthUserNameKey);
@@ -162,11 +162,11 @@ describe("basicAuthMiddleware", () => {
     });
 
     test("認証失敗時は変数が設定されない", async () => {
-      vi.mocked(mockUseCase.authenticateUser).mockResolvedValue({
+      vi.mocked(mockAuthenticateUser).mockResolvedValue({
         isAuthenticated: false,
       });
 
-      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
 
       // 認証失敗時は401が返るので、この部分には到達しない
       app.get("/test", (c) => {
@@ -188,9 +188,9 @@ describe("basicAuthMiddleware", () => {
 
   describe("エラーハンドリング", () => {
     test("ユースケースで例外が発生した場合、500エラーが返る", async () => {
-      vi.mocked(mockUseCase.authenticateUser).mockRejectedValue(new Error("Database error"));
+      vi.mocked(mockAuthenticateUser).mockRejectedValue(new Error("Database error"));
 
-      app.use("*", basicAuthMiddleware({ useCase: mockUseCase }));
+      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
       app.get("/test", (c) => c.text("Should not reach here"));
 
       const credentials = btoa("testuser:testpass");
@@ -201,9 +201,11 @@ describe("basicAuthMiddleware", () => {
       });
 
       expect(res.status).toBe(500);
-      expect(mockUseCase.authenticateUser).toHaveBeenCalledWith({
-        username: "testuser",
-        password: "testpass",
+      expect(mockAuthenticateUser).toHaveBeenCalledWith({
+        input: {
+          username: "testuser",
+          password: "testpass",
+        },
       });
     });
   });

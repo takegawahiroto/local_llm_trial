@@ -1,0 +1,35 @@
+{
+  "name": "@repo/document-parser",
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.11.0",
+  "type": "module",
+  "exports": {
+    "./types": {
+      "types": "./src/types.ts"
+    }
+  },
+  "dependencies": {
+    "@repo/shared": "workspace:^",
+    "@repo/core": "workspace:^",
+    "@repo/python-document-parser": "workspace:^"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.0"
+  },
+  "scripts": {
+    "build": "tsup-node --clean",
+    "check-types": "tsc --noEmit"
+  },
+  "tsup": {
+    "entry": [
+      "main.ts"
+    ],
+    "format": [
+      "esm"
+    ],
+    "platform": "node",
+    "sourcemap": true,
+    "clean": true,
+    "target": "es2022"
+  }
+}
