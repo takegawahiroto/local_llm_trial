@@ -1,4 +1,3 @@
-import os
 import json
 import boto3
 from urllib.parse import urlparse
@@ -13,16 +12,9 @@ from knowledge_transfer import (
 
 from knowledge_transfer.services.session import SessionDataService, UserInfo
 
-from .settings import Settings, dummy_settings
+from .settings import load
 
-# OpenAPI出力等に使うダミー設定
-environment = os.getenv("ENVIRONMENT", "production")
-if environment == "dummy":
-    settings = dummy_settings()
-elif environment == "dev":
-    settings = Settings(_env_file=(".env.development", ".env.local"))
-else:
-    settings = Settings()
+settings = load()
 
 openai_adapter = LLMServiceAdapter(
     client=AzureOpenAI(
@@ -52,7 +44,11 @@ class S3SessionDataService(SessionDataService):
     ):
         self.session_id = session_id
         self.bucket = bucket
-        self.s3 = boto3.client("s3", endpoint_url=s3_endpoint_url)
+        self.s3 = boto3.client(
+            "s3",
+            endpoint_url=s3_endpoint_url,
+            region_name=getattr(settings, "AWS_REGION", "ap-northeast-1"),
+        )
         self.user_info = user_info
 
     def _to_s3_key(self, key: str):
@@ -142,7 +138,6 @@ def _load_from_s3(s3_uri: str) -> DocumentUploadResult:
 
     # S3からファイル取得
     try:
-        print(f"Loading S3 object: {s3_uri}")
         response = s3_client.get_object(Bucket=bucket, Key=key)
         json_content = response["Body"].read()
 

@@ -97,12 +97,8 @@ export const createApp = async (
           "Ocp-Apim-Subscription-Key": azureSpeachCondig.apiKey,
           "Content-Type": "application/x-www-form-urlencoded",
         };
-        const res = await fetch(
-          `https://${azureSpeachCondig.region}.api.cognitive.microsoft.com/sts/v1.0/issueToken`,
-          {
-            headers,
-          },
-        );
+        const url = `https://${azureSpeachCondig.region}.api.cognitive.microsoft.com/sts/v1.0/issueToken`;
+        const res = await fetch(url, { headers, method: "POST" });
         const token = await res.text();
         return c.json({
           token,
@@ -172,7 +168,7 @@ export const createApp = async (
           sessionId: c.req.param("session_id"),
           userId: c.get(basicAuthUserIdKey),
         });
-        return c.json(summary);
+        return c.text(summary);
       })
 
       .post("/api/chat/:session_id/prepare", async (c) => {
@@ -197,12 +193,27 @@ export const createApp = async (
         return c.json({ ready: isReady });
       })
 
+      .get("/api/chat/:session_id/document", async (c) => {
+        const document = await aiChatUseCase.getPageContent({
+          sessionId: c.req.param("session_id"),
+          userId: c.get(basicAuthUserIdKey),
+        });
+        if (!document) {
+          throw new HTTPException(404, { message: "Document not found" });
+        }
+        return c.json(document);
+      })
+      // select page route
       .post(
-        "/api/chat/:session_id/select-page",
+        "/api/select-page/:document_id",
         zValidator("json", SelectPageInputSchema.omit({ sessionId: true, userId: true })),
         async (c) => {
+          const sessionId = await chatSessionUseCase.getOrCreateChatSession({
+            userId: c.get(basicAuthUserIdKey),
+            documentId: c.req.param("document_id"),
+          });
           await aiChatUseCase.selectPage({
-            sessionId: c.req.param("session_id"),
+            sessionId: sessionId,
             userId: c.get(basicAuthUserIdKey),
             pageNumber: c.req.valid("json").pageNumber,
           });
@@ -210,24 +221,27 @@ export const createApp = async (
           return c.json({ success: true });
         },
       )
-      .get("/api/chat/:session_id/selectable-pages", async (c) => {
-        const pages = await aiChatUseCase.getSelectablePages({
-          sessionId: c.req.param("session_id"),
+      .get("/api/select-page/:document_id", async (c) => {
+        const sessionId = await chatSessionUseCase.getOrCreateChatSession({
+          userId: c.get(basicAuthUserIdKey),
+          documentId: c.req.param("document_id"),
+        });
+        const res = await aiChatUseCase.getSelectablePages({
+          sessionId: sessionId,
           userId: c.get(basicAuthUserIdKey),
         });
-        return c.json({
-          pages: pages,
-        });
+        return c.json(res);
       })
-      .get("/api/chat/:session_id/document", async (c) => {
-        const document = await aiChatUseCase.getPageContent({
-          sessionId: c.req.param("session_id"),
+      .get("/api/select-page/:document_id/status", async (c) => {
+        const sessionId = await chatSessionUseCase.getOrCreateChatSession({
+          userId: c.get(basicAuthUserIdKey),
+          documentId: c.req.param("document_id"),
+        });
+        const res = await aiChatUseCase.checkDialoguePlannerChatReady({
+          sessionId: sessionId,
           userId: c.get(basicAuthUserIdKey),
         });
-        if (!document) {
-          return c.json({ error: "Document not found" }, 404);
-        }
-        return c.json(document);
+        return c.json(res);
       })
 
       // Document routes
@@ -237,7 +251,6 @@ export const createApp = async (
           const documents = await documentManagementUseCase.listDocumentsByOwner({
             ownerId: userId,
           });
-          logger.info("Listing documents for user:", { context: { documents } });
           return c.json({ documents });
         } catch (error) {
           console.error("Error in /api/documents:", error);
@@ -257,9 +270,9 @@ export const createApp = async (
         }
         return c.json(document);
       })
-      .get("/api/documents/:document_id/images/*", async (c) => {
+      .get("/api/documents/:document_id/images/:filename{.+}", async (c) => {
         const documentId = c.req.param("document_id");
-        const imagePath = c.req.param("*");
+        const imagePath = c.req.param("filename");
         const userId = c.get(basicAuthUserIdKey);
 
         if (!imagePath) {
@@ -281,7 +294,7 @@ export const createApp = async (
 
           const headers: Record<string, string> = {
             "Content-Type": imageResult.mimeType,
-            "Cache-Control": "public, max-age=31536000",
+            "Cache-Control": "max-age=0, no-cache",
             "Content-Disposition": `inline; filename="${imageResult.fileName}"`,
           };
 

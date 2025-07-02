@@ -3,11 +3,11 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, BackgroundTasks
 from pydantic import BaseModel
 
-from knowledge_transfer import (
-    DocumentUploadResult,
+from .adapters import (
+    create_session_data_service,
+    dialogue_planner,
+    load_document_upload_result,
 )
-
-from .adapters import create_session_data_service, dialogue_planner
 
 
 select_page_router = APIRouter()
@@ -15,6 +15,8 @@ select_page_router = APIRouter()
 
 class DocumentSelectablePagesRequest(BaseModel):
     document_output_path: str
+    image_base_path: str
+    image_api_base_url: str
 
 
 class DocumentContentPage(BaseModel):
@@ -30,7 +32,7 @@ class DocumentSelectablePagesResponse(BaseModel):
 thread_pool = ThreadPoolExecutor(max_workers=4)
 
 
-@select_page_router.get("/{session_id}")
+@select_page_router.post("/{session_id}/get_pages")
 async def get_selectable_pages(
     session_id: str,
     req: DocumentSelectablePagesRequest,
@@ -38,20 +40,27 @@ async def get_selectable_pages(
     """
     Endpoint to retrieve selectable pages for a document by its ID.
     """
-    result = DocumentUploadResult.from_json_file(req.document_output_path)
+    result = load_document_upload_result(req.document_output_path)
     page_numbers = result.get_page_numbers()
 
     page_contents = []
     for page in sorted(page_numbers):
         page_content = result.get_page_content(page_number=page)
-        image_full_path = result.get_page_image_path(page_number=page)
-        marker = "parse_document/images/"
-        relative_image_path = image_full_path.split(marker, 1)[1]
+        page_image_full = result.get_page_image_path(page_number=page)
+
+        if not page_image_full:
+            page_image_full = ""
+
+        if req.image_base_path in page_image_full:
+            relative_image_path = page_image_full.replace(req.image_base_path, "", 1)
+            image_src = req.image_api_base_url + relative_image_path
+        else:
+            image_src = page_image_full
 
         page_contents.append(
             DocumentContentPage(
                 page_number=page,
-                image_path=relative_image_path,
+                image_path=image_src,
                 content_markdown=page_content,
             )
         )
@@ -83,7 +92,7 @@ async def select_page_for_chat(
 
     # NOTE: init_sessionは初回のみ呼び出せば良いが、すでにセッションが存在するとis_initial_sessionの判定ができないので、毎回呼ぶ
     # if is_initial_session is True:
-    upload_result = DocumentUploadResult.from_json_file(req.document_output_path)
+    upload_result = load_document_upload_result(req.document_output_path)
 
     dialogue_planner.init_session(
         session_data_service=session_data_service,
@@ -131,7 +140,7 @@ class ChatReadyResponse(BaseModel):
     is_chat_ready: bool
 
 
-@select_page_router.get("/{session_id}/is-chat-ready")
+@select_page_router.post("/{session_id}/is-chat-ready")
 async def is_chat_ready(session_id: str, req: ChatReadyRequest) -> ChatReadyResponse:
     """
     Endpoint to check if chat is ready for a session using dialogue_planner.
@@ -141,7 +150,7 @@ async def is_chat_ready(session_id: str, req: ChatReadyRequest) -> ChatReadyResp
         user_name=req.user_name,
         user_department=req.user_department,
     )
-    
+
     is_ready = dialogue_planner.is_chat_ready(session_data_service)
-    
+
     return ChatReadyResponse(is_chat_ready=is_ready)

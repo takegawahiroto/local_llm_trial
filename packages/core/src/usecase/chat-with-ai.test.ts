@@ -251,7 +251,7 @@ describe("Chat", () => {
 
       const pageContent = await aiChatUseCase.getPageContent(getPageContentInput);
 
-      expect(pageContent.title).toBe("Sample Page Title");
+      expect(pageContent.title).toBe("テストドキュメント");
       expect(pageContent.markdownContent).toBe(
         "# Sample Content\n\nThis is a sample markdown content.",
       );
@@ -435,16 +435,17 @@ describe("Chat", () => {
 
       const selectablePages = await aiChatUseCase.getSelectablePages(getSelectablePagesInput);
 
-      expect(selectablePages).toHaveLength(3);
-      expect(selectablePages[0]).toEqual({
+      expect(selectablePages.title).toBeDefined();
+      expect(selectablePages.pages).toHaveLength(3);
+      expect(selectablePages.pages[0]).toEqual({
         pageNumber: 1,
         pagePreview: "https://example.com/page1.jpg",
       });
-      expect(selectablePages[1]).toEqual({
+      expect(selectablePages.pages[1]).toEqual({
         pageNumber: 2,
         pagePreview: "https://example.com/page2.jpg",
       });
-      expect(selectablePages[2]).toEqual({
+      expect(selectablePages.pages[2]).toEqual({
         pageNumber: 3,
         pagePreview: "https://example.com/page3.jpg",
       });

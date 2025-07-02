@@ -63,7 +63,7 @@ export type SelectPageInput = z.infer<typeof SelectPageInputSchema>;
 export const SendMessageInputSchema = z.object({
   sessionId: z.string().min(1, "Session ID is required"),
   userId: z.string().min(1, "User ID is required"),
-  humanMessage: z.string().min(1, "Message is required"),
+  humanMessage: z.string().min(0),
   isFirstMessage: z.boolean().optional(),
 });
 
@@ -127,6 +127,7 @@ export class ChatWithAIUseCase {
       throw new ChatValidationError(`Document analysis is not completed: ${documentId}`);
     }
     return {
+      title: document.title,
       documentId: document.id,
       outputJsonPath: document.analysisResult.outputJsonPath,
       imageBasePath: document.analysisResult.imageBasePath,
@@ -280,7 +281,15 @@ export class ChatWithAIUseCase {
         },
       );
 
-      return await this.aiChatPort.getPageContent(userData, session.id, documentData);
+      const markdownContent = await this.aiChatPort.getPageContent(
+        userData,
+        session.id,
+        documentData,
+      );
+      return {
+        title: documentData.title,
+        markdownContent,
+      };
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to get page content", { cause: error });
@@ -289,7 +298,6 @@ export class ChatWithAIUseCase {
 
   async getChatSummary(input: { sessionId: string; userId: string }): Promise<string> {
     try {
-      // コンテキスト管理ポートにチャット概要取得リクエストを送信
       const { session, userData, documentData } = await this.transactionManager.executeInTx(
         async (tx) => {
           const session = await this.getValidSession(tx, input);
@@ -416,7 +424,7 @@ export class ChatWithAIUseCase {
   async getSelectablePages(input: {
     sessionId: string;
     userId: string;
-  }): Promise<SelectablePageInfo[]> {
+  }): Promise<{ title: string; pages: SelectablePageInfo[] }> {
     try {
       const { documentData } = await this.transactionManager.executeInTx(async (tx) => {
         const session = await this.getValidSession(tx, input);
@@ -425,7 +433,11 @@ export class ChatWithAIUseCase {
           documentData,
         };
       });
-      return await this.aiChatPort.getSelectablePages(input.sessionId, documentData);
+      const pages = await this.aiChatPort.getSelectablePages(input.sessionId, documentData);
+      return {
+        title: documentData.title,
+        pages: pages,
+      };
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to get selectable pages", { cause: error });

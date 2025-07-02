@@ -36,12 +36,6 @@ def parse_args():
         help="S3 path to upload the output JSON and images (e.g., s3://bucket/path/to/output)",
     )
     parser.add_argument(
-        "--metadata_s3_path",
-        type=str,
-        required=True,
-        help="S3 path to the metadata file (e.g., s3://bucket/path/to/metadata.json)",
-    )
-    parser.add_argument(
         "--document_id",
         type=str,
         required=True,
@@ -60,6 +54,7 @@ def main():
     )
 
     args = parse_args()
+    log.info(f"Parsed arguments: {args}")
 
     intput_s3_uri = args.pdf_s3_path
     if not intput_s3_uri.startswith("s3://"):
@@ -72,11 +67,6 @@ def main():
         sys.exit(1)
     if output_s3_uri.endswith("/"):
         output_s3_uri = output_s3_uri[:-1]
-
-    metadata_s3_uri = args.metadata_s3_path
-    if not metadata_s3_uri.startswith("s3://"):
-        log.error("The metadata path must start with 's3://'.")
-        sys.exit(1)
 
     try:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -105,25 +95,11 @@ def main():
                 image_save_dir=local_images_dir,
             )
             result.to_json_file(local_json_path)
-            replace_local_paths_in_json(local_json_path, output_s3_uri)
+            replace_local_paths_in_json(local_json_path, output_s3_uri, tmpdir)
 
             upload_file_to_s3(s3_client, local_json_path, output_s3_uri)
             upload_directory_to_s3(
                 s3_client, local_images_dir, f"{output_s3_uri}/images/"
-            )
-
-            with open(
-                os.path.join(tmpdir, "metadata.json"), "w", encoding="utf-8"
-            ) as f:
-                metadata = {
-                    "status": "completed",
-                    "output_json_path": f"{output_s3_uri}/document_upload_result.json",
-                    "image_base_path": f"{output_s3_uri}/images/",
-                    "summary": content_summary_from_result(result),
-                }
-                json.dump(metadata, f, ensure_ascii=False, indent=2)
-            upload_file_to_s3(
-                s3_client, os.path.join(tmpdir, "metadata.json"), metadata_s3_uri
             )
 
             # Call internal API to update document status
@@ -133,7 +109,7 @@ def main():
                 {
                     "status": "COMPLETED",
                     "summary": content_summary_from_result(result),
-                    "outputPath": f"{output_s3_uri}",
+                    "outputJsonPath": f"{output_s3_uri}/document_upload_result.json",
                     "imageBasePath": f"{output_s3_uri}/images/",
                 },
             )
@@ -198,22 +174,26 @@ def upload_directory_to_s3(s3_client, local_dir: str, s3_dir: str):
             s3_client.upload_file(local_file, bucket, s3_key)
 
 
-def replace_local_paths_in_json(json_path, s3_base):
+def replace_local_paths_in_json(json_path, s3_base, tmp_dir: str):
     with open(json_path, encoding="utf-8") as f:
         data = json.load(f)
 
-    data = process_paths(data, s3_base)
+    data = process_paths(data, s3_base, tmp_dir)
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
-def process_paths(obj, base):
-    if isinstance(obj, str) and obj.startswith("/tmp"):
-        return f"{base.rstrip('/')}/{os.path.relpath(obj, '/tmp').replace(os.sep, '/')}"
+def process_paths(obj, base, tmp_dir):
+    if isinstance(obj, str) and obj.startswith(tmp_dir):
+        replaced = (
+            f"{base.rstrip('/')}/{os.path.relpath(obj, tmp_dir).replace(os.sep, '/')}"
+        )
+        log.info(f"Replacing path: {obj} -> {replaced}")
+        return replaced
     elif isinstance(obj, dict):
-        return {k: process_paths(v, base) for k, v in obj.items()}
+        return {k: process_paths(v, base, tmp_dir) for k, v in obj.items()}
     elif isinstance(obj, list):
-        return [process_paths(i, base) for i in obj]
+        return [process_paths(i, base, tmp_dir) for i in obj]
     return obj
 
 

@@ -1,5 +1,5 @@
 import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
-import { atomFamily, atomWithStorage } from "jotai/utils";
+import { atomWithStorage } from "jotai/utils";
 import { atomWithLocation } from "jotai-location";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -61,6 +61,7 @@ export const useUserDocuments = () => {
   }, [fetchDocuments]);
 
   return {
+    fetchDocuments,
     documents,
     setDocuments,
     isLoading,
@@ -69,15 +70,10 @@ export const useUserDocuments = () => {
 
 /// sessionIds
 const sessionIdsAtom = atomWithStorage<{ [documentId: string]: string }>("sessionIds", {});
-const replanningSessionIdsAtom = atomWithStorage<{ [docId: string]: string }>(
-  "replanningSessionIds",
-  {},
-);
 
 export const useDocumentSessionId = (docId: string) => {
   const [sessionIds, setSessionIds] = useAtom(sessionIdsAtom);
   const sessionId = sessionIds[docId] ?? crypto.randomUUID();
-  const setReplanningSessionIds = useSetAtom(replanningSessionIdsAtom);
 
   // NOTE: 分かりづらいがブラウザにデータ残ってしまっているので、
   // 後方互換を維持してセッション初期化判定を正確に行うため、
@@ -96,19 +92,10 @@ export const useDocumentSessionId = (docId: string) => {
     }));
   };
 
-  const onSessionInitializedWithReplanning = () => {
-    onSessionInitialized();
-    setReplanningSessionIds((prev) => ({
-      ...prev,
-      [docId]: sessionId,
-    }));
-  };
-
   return {
     sessionId,
     isSessionInitialized,
     onSessionInitialized,
-    onSessionInitializedWithReplanning,
   };
 };
 
@@ -122,22 +109,6 @@ export const useClearChatSessionId = () => {
       return newSessionIds;
     });
   };
-};
-
-export const useClearReplanningSessionId = () => {
-  const setReplanningSessionIds = useSetAtom(replanningSessionIdsAtom);
-  return (docId: string) => {
-    setReplanningSessionIds((prev) => {
-      const newSessionIds = { ...prev };
-      delete newSessionIds[docId];
-      return newSessionIds;
-    });
-  };
-};
-
-export const useIsSessionInReplanning = (docId: string): boolean => {
-  const replanningSessionIds = useAtomValue(replanningSessionIdsAtom);
-  return !!replanningSessionIds[docId];
 };
 
 /// navigation

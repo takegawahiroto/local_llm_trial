@@ -7,17 +7,14 @@ export const useDownloadKnowhow = (isCommon: boolean) => {
 
   const downloadKnowhow = useCallback(
     async (docId: string, sessionId: string) => {
-      const res = await apiClient.api.chat[":session_id"].download.$get(
-        {
-          param: {
-            session_id: sessionId,
-          },
+      const res = await fetch(apiClient.api.chat[":session_id"].download.$url({
+        param: {
+          session_id: sessionId,
         },
-      );
+      }));
       if (!res.ok) {
         throw new Error(`Failed to download knowhow: ${await res.text()}`);
       }
-
       const data = await res.blob();
       const url = window.URL.createObjectURL(data);
       const a = document.createElement("a");

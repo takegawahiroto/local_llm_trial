@@ -1,3 +1,4 @@
+import os
 from pydantic_settings import BaseSettings
 
 
@@ -32,3 +33,20 @@ def dummy_settings() -> Settings:
         SESSION_S3_BUCKET="your-session-bucket",
         S3_ENDPOINT_URL=None,
     )
+
+
+def load() -> Settings:
+    # OpenAPI出力等に使うダミー設定
+    environment = os.getenv("ENVIRONMENT", "production")
+    if environment == "dummy":
+        settings = dummy_settings()
+    elif environment == "dev":
+        settings = Settings(_env_file=(".env.development", ".env.local"))  # type: ignore
+        for key, value in settings.model_dump().items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = str(value)
+    else:
+        settings = Settings()  # type: ignore
+    return settings

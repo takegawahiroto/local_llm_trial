@@ -2,7 +2,6 @@ import type {
   AIModulePort,
   ChatMessage,
   DocumentData,
-  PageContentInfo,
   SelectablePageInfo,
   UserData,
 } from "../../../usecase/ports/index.js";
@@ -65,11 +64,8 @@ export class MockAIChatModule implements AIModulePort {
     _userData: UserData,
     _sessionId: string,
     _documentContext: DocumentData,
-  ): Promise<PageContentInfo> {
-    return {
-      title: "Sample Page Title",
-      markdownContent: "# Sample Content\n\nThis is a sample markdown content.",
-    };
+  ): Promise<string> {
+    return "# Sample Content\n\nThis is a sample markdown content.";
   }
 
   async getChatSummary(

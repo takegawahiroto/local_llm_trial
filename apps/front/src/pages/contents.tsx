@@ -1,18 +1,25 @@
 import { Loader } from "lucide-react";
 import { useRef, useState } from "react";
-import { useLocation } from "@/atoms";
+import { useLocation, useNavigate } from "@/atoms";
 import { MarkdownViewer } from "@/components/DocumentViewer";
 import { Button } from "@/components/ui/button";
 import { useChatStartPage } from "@/pages/-contents/hooks/useChatStartPage";
 import { useDocumentContent } from "@/pages/-contents/hooks/useDocumentContent";
 
 export default function DocumentSelectPage() {
-  const { docId, isCommon } = useLocation();
+  const route = useLocation();
+  const navigate = useNavigate();
+  if (route.path !== "/contents") {
+    navigate({ path: "/" });
+    return null;
+  }
+  const { docId, isCommon } = route;
+
   const sectionRefs = useRef<Record<number, HTMLElement | null>>({});
   const [selectedPage, setSelectedPage] = useState<number | null>(null);
 
   const { doc, error: docError } = useDocumentContent(docId, isCommon);
-  const { selectPage, error: selectError, isLoading } = useChatStartPage(docId, isCommon);
+  const { selectPage, error: selectError, isLoading } = useChatStartPage(docId);
 
   const handlePageClick = (page: number) => {
     sectionRefs.current[page]?.scrollIntoView({ behavior: "smooth" });
@@ -34,12 +41,12 @@ export default function DocumentSelectPage() {
         <h2 className="text-lg font-bold mb-4">ページ一覧</h2>
         {doc?.pages.map((page) => (
           <button
-            key={page.page_number}
+            key={page.pageNumber}
             type="button"
-            onClick={() => handlePageClick(page.page_number)}
+            onClick={() => handlePageClick(page.pageNumber)}
             className="w-full text-left p-2 rounded mb-2 hover:bg-gray-100"
           >
-            P. {page.page_number}
+            P. {page.pageNumber}
           </button>
         ))}
       </div>
@@ -55,31 +62,31 @@ export default function DocumentSelectPage() {
         )}
         {doc?.pages.map((page) => (
           <section
-            key={page.page_number}
+            key={page.pageNumber}
             ref={(el) => {
-              sectionRefs.current[page.page_number] = el;
+              sectionRefs.current[page.pageNumber] = el;
             }}
             className="mb-5 p-3"
           >
             <label className="flex gap-2 cursor-pointer mb-4">
               <input
                 type="checkbox"
-                checked={selectedPage === page.page_number}
-                onChange={() => togglePageSelection(page.page_number)}
+                checked={selectedPage === page.pageNumber}
+                onChange={() => togglePageSelection(page.pageNumber)}
                 className="cursor-pointer"
               />
-              <h2 className="text-lg font-medium">P. {page.page_number}</h2>
+              <h2 className="text-lg font-medium">P. {page.pageNumber}</h2>
             </label>
             <div className="grid grid-cols-10 gap-1">
               <div className="col-span-4 h-96 border rounded flex items-center justify-center">
                 <img
-                  src={page.image_path}
-                  alt={`ページ ${page.page_number} の画像`}
+                  src={page.pagePreview}
+                  alt={`ページ ${page.pageNumber} の画像`}
                   className="h-96 p-1"
                 />
               </div>
               <div className="col-span-6 flex items-center justify-center">
-                <MarkdownViewer content={page.content_markdown} className="pl-3 bg-white" />
+                <MarkdownViewer content={page.contentMarkdown ?? ""} className="pl-3 bg-white" />
               </div>
             </div>
           </section>

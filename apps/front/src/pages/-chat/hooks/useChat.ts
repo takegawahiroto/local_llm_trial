@@ -24,7 +24,7 @@ export const useChat = (
   const userInfo = fetchUserInfo();
 
   const sendMessageToAI = useCallback(
-    async (session_id: string, document_id: string, newUserMessage: string) => {
+    async (session_id: string, isFirstMessage: boolean, newUserMessage: string) => {
       if (isAIThinking) {
         return; // AIが考え中の場合は何もしない
       }
@@ -39,7 +39,7 @@ export const useChat = (
         chat_finished: false,
         display_content: "",
       } as const;
-      if (newUserMessage) {
+      if (!isFirstMessage) {
         setChatMessages((prev) => [...prev, lastUserMessage]);
       }
 
@@ -50,7 +50,8 @@ export const useChat = (
         const res = await apiClient.api.chat[":session_id"].$post({
           param: { session_id },
           json: {
-            message: newUserMessage,
+            humanMessage: newUserMessage,
+            isFirstMessage: isFirstMessage,
           },
         }, { init: { signal: controller.signal } });
         if (!res.ok) {
@@ -64,6 +65,7 @@ export const useChat = (
         setChatMessages((prev) => [
           ...prev,
           {
+            role: "assistant",
             id: messageId,
             content: message.content,
             display_content: message.displayContent,

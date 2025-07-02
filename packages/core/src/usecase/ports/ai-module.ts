@@ -30,6 +30,7 @@ export type DocumentData = {
 export type SelectablePageInfo = {
   pageNumber: number;
   pagePreview: string; // ページ画像URL
+  contentMarkdown?: string; // ページ内容のMarkdown
 };
 
 export type ChatMessage = {
@@ -60,7 +61,7 @@ export interface AIModulePort {
     userData: UserData,
     sessionId: string,
     documentContext: DocumentData,
-  ) => Promise<PageContentInfo>;
+  ) => Promise<string>;
 
   /**
    * チャット概要を取得

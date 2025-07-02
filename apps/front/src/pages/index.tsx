@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ListTree, Loader2 } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 import { useNavigate, useUserDocuments } from "@/atoms";
 import NetworkNodesConnectionEffect from "@/components/NetworkNodeEffect";
 import UsageInstruction from "@/components/UsageInstruction";
@@ -16,7 +16,7 @@ import { useUserProfile } from "./-index/hooks/useUserProfile.js";
 
 export default function IndexPage() {
   const userProfile = useUserProfile();
-  const { documents, isLoading } = useUserDocuments();
+  const { documents, isLoading, fetchDocuments } = useUserDocuments();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -28,16 +28,16 @@ export default function IndexPage() {
       return <LoadingSpinner />;
     }
 
-    return <Documents documents={documents} onDeleteSuccess={() => undefined} />;
+    return <Documents documents={documents} onDeleteSuccess={() => fetchDocuments()} />;
   })();
 
   return (
     <div className="relative flex flex-col h-screen bg-gradient-to-br from-blue-100 to-purple-100 overflow-y-auto">
       <NetworkNodesConnectionEffect />
-      <div className="w-full max-w-6xl mx-auto p-4 flex flex-col items-center justify-between z-10">
+      <div className="w-full max-w-4xl mx-auto p-4 flex flex-col items-center justify-between z-10">
         <InstructionAndActions
           userInfo={userProfile.userProfile}
-          onUploadSuccess={() => undefined}
+          onUploadSuccess={() => fetchDocuments()}
           navigateToDashboard={() => navigate({ path: "/dashboard" })}
         />
         {userProfile.userProfile && (
@@ -47,7 +47,7 @@ export default function IndexPage() {
             </div>
             <Suspense fallback={LoadingSpinner()}>
               <motion.div
-                className="w-full max-w-4xl mx-auto p-4 flex flex-col overflow-y-auto"
+                className="w-full mx-auto p-4 flex flex-col overflow-y-auto"
                 initial={false}
                 animate={{ gap: "2rem" }}
               >

@@ -49,7 +49,7 @@ export default function ChatPage() {
   useEffect(() => {
     const id = setTimeout(() => {
       if (sessionId && chatMessages.length === 0) {
-        sendMessageToAI(sessionId, docId, "");
+        sendMessageToAI(sessionId, true, "");
       }
     }, 300);
     return () => clearTimeout(id);
@@ -155,7 +155,7 @@ export default function ChatPage() {
                   const textToSend = userInput ?? inputText;
                   if (sessionId) {
                     console.log("Sending message to AI:", textToSend);
-                    sendMessageToAI(sessionId, docId, textToSend);
+                    sendMessageToAI(sessionId, false, textToSend);
                     setShouldAutoScroll(true); // メッセージ送信時に自動スクロールを有効化
                   }
                 }}

@@ -33,8 +33,10 @@ export class LocalDocumentAnalysisQueue implements DocumentAnalysisQueue {
   async enqueue(documentId: DocumentId, filePath: string): Promise<void> {
     setTimeout(async () => {
       try {
-        const outputPath = url.resolve(filePath, "../");
-        const metadataPath = url.resolve(filePath, "../metadata.json");
+        const outputPath = url.resolve(filePath, "./");
+        logger.info(
+          `Processing document with ID: ${documentId}, filePath: ${filePath}, outputPath: ${outputPath}`,
+        );
         const proc = childProcess.spawn(
           "uv",
           [
@@ -44,8 +46,6 @@ export class LocalDocumentAnalysisQueue implements DocumentAnalysisQueue {
             filePath,
             "--output_s3_path",
             outputPath,
-            "--metadata_s3_path",
-            metadataPath,
             "--document_id",
             documentId,
           ],

@@ -361,11 +361,10 @@ describe("API Integration Tests", () => {
     });
 
     it("認証付きでページ選択入力を検証する", async () => {
-      const sessionId = "invalid";
-      const response = await testClient(testApp).api.chat[":session_id"]["select-page"].$post(
+      const response = await testClient(testApp).api["select-page"][":document_id"].$post(
         {
           param: {
-            session_id: sessionId,
+            document_id: testDocumentId || "fallback-id",
           },
           json: {
             pageNumber: 0, // Invalid page number

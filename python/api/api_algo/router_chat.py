@@ -1,4 +1,5 @@
 from typing import Literal
+from logging import getLogger
 
 from fastapi import APIRouter, BackgroundTasks
 from pydantic import BaseModel
@@ -11,6 +12,8 @@ from .adapters import (
     create_session_data_service,
     load_document_upload_result,
 )
+
+logger = getLogger(__name__)
 
 
 chat_router = APIRouter()
@@ -67,7 +70,7 @@ class ChatDocumentResponse(BaseModel):
     document_markdown: str
 
 
-@chat_router.get("/{session_id}/document")
+@chat_router.post("/{session_id}/get_document")
 async def get_document_for_chat(
     session_id: str, req: ChatDocumentRequest
 ) -> ChatDocumentResponse:
@@ -116,11 +119,15 @@ async def get_document_for_chat(
         if page in page_numbers:
             page_content = result.get_page_content(page_number=page)
             page_image_full = result.get_page_image_path(page_number=page)
-            
-            # 動的な画像パス変換
+
+            if not page_image_full:
+                page_image_full = ""
+
             if req.image_base_path and req.image_api_base_url:
                 if req.image_base_path in page_image_full:
-                    relative_image_path = page_image_full.replace(req.image_base_path, "", 1)
+                    relative_image_path = page_image_full.replace(
+                        req.image_base_path, "", 1
+                    )
                     image_src = req.image_api_base_url + relative_image_path
                 else:
                     image_src = page_image_full

@@ -2,12 +2,7 @@ import { motion } from "framer-motion";
 import { CircleAlert, Loader2, MoreVertical } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  useClearChatSessionId,
-  useDocumentSessionId,
-  useIsSessionInReplanning,
-  useNavigate,
-} from "@/atoms";
+import { useNavigate } from "@/atoms";
 import DeleteConfirmDialog from "@/components/DeleteConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useChatReadyPolling } from "@/pages/-contents/hooks/useChatReadyPolling";
 import { useDeleteDocument } from "@/pages/-index/hooks/useDeleteDocument";
 import type { DocumentSummary } from "@/types";
 
@@ -29,17 +23,12 @@ interface DocumentCardProps {
 
 export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps) {
   const navigate = useNavigate();
-  const clearSessionId = useClearChatSessionId();
-  const { sessionId, isSessionInitialized } = useDocumentSessionId(doc.id);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [_, setIsDropdownOpen] = useState(false);
   const { deleteDocument, isDeleting, error } = useDeleteDocument();
 
-  const isSessionInReplanning = useIsSessionInReplanning(doc.id);
-
-  // アルゴ側からエラーを判定できる返り値が返ってくるようになったら、useChatReadyPollingを使ってドキュメントの状態を切り替える
-  useChatReadyPolling(doc.id, sessionId, doc.is_common ?? false);
+  const isSessionInReplanning = doc.status === "processing";
 
   const handleDelete = async (docId: string) => {
     const success = await deleteDocument(docId);
@@ -96,18 +85,6 @@ export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps)
                   資料を削除
                 </DropdownMenuItem>
               )}
-              {sessionId &&
-                isSessionInitialized &&
-                import.meta.env.VITE_ENABLE_SETTINGS === "true" && (
-                  <DropdownMenuItem
-                    onClick={() => {
-                      clearSessionId(doc.id);
-                      toast("対話履歴をクリアしました");
-                    }}
-                  >
-                    対話履歴をクリア
-                  </DropdownMenuItem>
-                )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

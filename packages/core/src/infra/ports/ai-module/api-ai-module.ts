@@ -4,7 +4,6 @@ import type {
   AIModulePort,
   ChatMessage,
   DocumentData,
-  PageContentInfo,
   SelectablePageInfo,
   UserData,
 } from "../../../usecase/ports/index.js";
@@ -62,8 +61,8 @@ export class APIAIModulePort implements AIModulePort {
     userContext: UserData,
     sessionId: string,
     documentContext: DocumentData,
-  ): Promise<PageContentInfo> {
-    const { data, error } = await this.client.GET("/chat/{session_id}/document", {
+  ): Promise<string> {
+    const { data, error } = await this.client.POST("/chat/{session_id}/get_document", {
       params: {
         path: { session_id: sessionId },
       },
@@ -73,7 +72,7 @@ export class APIAIModulePort implements AIModulePort {
         user_department: userContext.userDepartment,
         document_output_path: documentContext.outputJsonPath,
         image_base_path: documentContext.imageBasePath,
-        image_api_base_url: `/api/documents/${documentContext.documentId}/images/`,
+        image_api_base_url: `/api/documents/${documentContext.documentId}/images/`, // TODO: 外部から受け取るように修正
       },
     });
 
@@ -81,10 +80,7 @@ export class APIAIModulePort implements AIModulePort {
       throw new Error(`Failed to get page content: ${JSON.stringify(error)}`);
     }
 
-    return {
-      title: `Document Content for Session ${sessionId}`,
-      markdownContent: data.document_markdown,
-    };
+    return data.document_markdown;
   }
 
   async prepareChatSession(
@@ -108,7 +104,7 @@ export class APIAIModulePort implements AIModulePort {
     sessionId: string,
     _documentContext: DocumentData,
   ): Promise<boolean> {
-    const { data, error } = await this.client.GET("/select_page/{session_id}/is-chat-ready", {
+    const { data, error } = await this.client.POST("/select_page/{session_id}/is-chat-ready", {
       params: {
         path: { session_id: sessionId },
       },
@@ -206,12 +202,14 @@ export class APIAIModulePort implements AIModulePort {
     sessionId: string,
     documentContext: DocumentData,
   ): Promise<SelectablePageInfo[]> {
-    const { data, error } = await this.client.GET("/select_page/{session_id}", {
+    const { data, error } = await this.client.POST("/select_page/{session_id}/get_pages", {
       params: {
         path: { session_id: sessionId },
       },
       body: {
         document_output_path: documentContext.outputJsonPath,
+        image_base_path: documentContext.imageBasePath,
+        image_api_base_url: `/api/documents/${documentContext.documentId}/images/`, // TODO: 外部から受け取るように修正
       },
     });
 
@@ -222,6 +220,7 @@ export class APIAIModulePort implements AIModulePort {
     return data.pages.map((page) => ({
       pageNumber: page.page_number,
       pagePreview: page.image_path,
+      contentMarkdown: page.content_markdown || "",
     }));
   }
 }

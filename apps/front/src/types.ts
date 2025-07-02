@@ -1,6 +1,8 @@
-import { App } from "@repo/api/types";
+import { InferResponseType } from "hono";
+import { apiClient } from "./api-client";
 
 export type ChatMessage = {
+  role: "user" | "assistant";
   content: string;
   chat_finished: boolean;
   display_content: string;
@@ -19,4 +21,4 @@ export type DocumentSummary = {
   is_common?: boolean;
 }
 
-export type DocumentContentDetail = {}
+export type DocumentContentDetail = InferResponseType<typeof apiClient.api["select-page"][":document_id"]["$get"]>

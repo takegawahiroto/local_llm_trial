@@ -1,20 +1,17 @@
 import { useEffect, useState } from "react";
 import { apiClient } from "@/api-client";
 import type { DocumentContentDetail } from "@/types";
-import { fetchUserInfo } from "@/utils/localStorageUtils";
 
-export const useDocumentContent = (docId: string, sessionId: string, isCommon: boolean) => {
+export const useDocumentContent = (docId: string, isCommon: boolean) => {
   const [doc, setDoc] = useState<DocumentContentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const userInfo = fetchUserInfo();
 
   useEffect(() => {
-    if (!docId || !userInfo?.id) return;
     const fetchDoc = async () => {
-      const doc = await apiClient.api.chat[":session_id"]["selectable-pages"].$get({
+      const doc = await apiClient.api["select-page"][":document_id"].$get({
         param: {
-          session_id: sessionId,
+          document_id: docId,
         }
       });
       if (!doc.ok) {
@@ -26,7 +23,7 @@ export const useDocumentContent = (docId: string, sessionId: string, isCommon: b
     };
 
     fetchDoc();
-  }, [docId, userInfo?.id, isCommon]);
+  }, [docId, isCommon]);
 
   return { doc: doc, error };
 };

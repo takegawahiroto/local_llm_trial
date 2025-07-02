@@ -55,6 +55,8 @@ export const usePrepareChat = (docId: string, isCommon: boolean) => {
         if (data?.ready) {
           return;
         }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        remainingTime -= 500;
       }
     }
 
