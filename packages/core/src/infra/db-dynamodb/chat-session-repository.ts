@@ -5,6 +5,7 @@ import {
   type ChatSessionId,
   ChatSessionModel,
   type ChatSessionRepository,
+  type ChatSessionStatus,
   type ChatSessionSummary,
 } from "../../domain/chat/index.js";
 import { DocumentId } from "../../domain/document/index.js";
@@ -37,6 +38,8 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
         documentId: session.documentId as string,
         "userId#documentId": `${session.userId}#${session.documentId}`, // GSI用複合キー
         deleted: session.deleted,
+        status: session.status,
+        lastStatusUpdated: session.lastStatusUpdated.toISOString(),
         lastUpdatedAt,
         createdAt: session.createdAt.toISOString(),
       };
@@ -190,6 +193,35 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
     }
   }
 
+  async updateStatus(tx: Tx, sessionId: ChatSessionId, status: ChatSessionStatus): Promise<void> {
+    try {
+      const transaction = this.transactionAdapter.toNative(tx);
+      const now = new Date().toISOString();
+
+      transaction.addItem({
+        Update: {
+          TableName: this.tableName,
+          Key: {
+            id: sessionId as string,
+            SK: sessionId as string,
+          },
+          UpdateExpression:
+            "SET #status = :status, lastStatusUpdated = :lastStatusUpdated, lastUpdatedAt = :lastUpdatedAt",
+          ExpressionAttributeNames: {
+            "#status": "status",
+          },
+          ExpressionAttributeValues: {
+            ":status": status,
+            ":lastStatusUpdated": now,
+            ":lastUpdatedAt": now,
+          },
+        },
+      });
+    } catch (error) {
+      throw new Error("Failed to update chat session status", { cause: error });
+    }
+  }
+
   async deleteByUserIdAndSessionId(
     tx: Tx,
     userId: UserId,
@@ -262,6 +294,10 @@ export class DynamoDBChatSessionRepository implements ChatSessionRepository {
         userId: UserId.fromString(item.userId as string),
         documentId: DocumentId.fromString(item.documentId as string),
         deleted: item.deleted as boolean,
+        status: (item.status as ChatSessionStatus) || "READY",
+        lastStatusUpdated: new Date(
+          (item.lastStatusUpdated as string) || (item.createdAt as string),
+        ),
         lastUpdatedAt: new Date(item.lastUpdatedAt as string),
         createdAt: new Date(item.createdAt as string),
       });

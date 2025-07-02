@@ -18,7 +18,8 @@ export type DocumentSummary = {
   title: string;
   summary: string;
   status: "ready" | "error" | "processing";
-  is_common?: boolean;
+  sessionStatus: "READY" | "NONE" | "PROCESSING";
+  isCommon?: boolean;
 }
 
-export type DocumentContentDetail = InferResponseType<typeof apiClient.api["select-page"][":document_id"]["$get"]>
+export type DocumentContentDetail = InferResponseType<typeof apiClient.api["select-page"][":document_id"]["$get"]>;

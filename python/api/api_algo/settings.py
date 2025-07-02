@@ -16,6 +16,8 @@ class Settings(BaseSettings):
 
     SESSION_S3_BUCKET: str
 
+    INTERNAL_API_URL_BASE: str
+
     # for local development, you can set this to None
     S3_ENDPOINT_URL: str | None = None
 

@@ -409,5 +409,109 @@ describe("Chat.SessionUseCase", () => {
         DocumentNotFoundError,
       );
     });
+
+    test("updateChatSessionStatus でセッションステータスを更新できる", async () => {
+      // 準備
+      const userId = await userUseCase.upsertUser({
+        id: "status-update-user",
+        name: "ステータス更新ユーザー",
+        roles: ["expert"],
+      });
+
+      const uploadInput: UploadDocumentInput = {
+        ownerId: userId,
+        tempLocalFilePath: testFilePath,
+        title: "ステータス更新テストドキュメント",
+      };
+
+      const documentId = await documentUploadUseCase.uploadDocument(uploadInput);
+
+      // 対話セッション作成
+      const sessionId = await chatSessionUseCase.createChatSession({ userId, documentId });
+
+      // セッション取得（初期状態確認）
+      const initialSessions = await chatSessionUseCase.getChatSessions({ userId, documentId });
+      expect(initialSessions[0].status).toBe("READY");
+
+      // ステータスをPROCESSINGに更新
+      await chatSessionUseCase.updateChatSessionStatus({
+        sessionId,
+        status: "PROCESSING",
+      });
+
+      // 更新確認
+      const updatedSessions = await chatSessionUseCase.getChatSessions({ userId, documentId });
+      expect(updatedSessions[0].status).toBe("PROCESSING");
+      expect(updatedSessions[0].lastStatusUpdated.getTime()).toBeGreaterThan(
+        initialSessions[0].lastStatusUpdated.getTime(),
+      );
+    });
+
+    test("存在しないセッションのステータスを更新してもエラーにならない（システム内部用）", async () => {
+      // 存在しないセッションIDでステータス更新（システム内部用なのでエラーにならない）
+      await expect(
+        chatSessionUseCase.updateChatSessionStatus({
+          sessionId: "non-existent-session-id",
+          status: "PROCESSING",
+        }),
+      ).resolves.not.toThrow();
+    });
+
+    test("getUserActiveSessions でユーザーの有効セッション一覧を取得できる", async () => {
+      // 準備
+      const userId = await userUseCase.upsertUser({
+        id: "active-sessions-user",
+        name: "有効セッションテストユーザー",
+        roles: ["expert"],
+      });
+
+      const uploadInput1: UploadDocumentInput = {
+        ownerId: userId,
+        tempLocalFilePath: testFilePath,
+        title: "有効セッションテストドキュメント1",
+      };
+
+      const uploadInput2: UploadDocumentInput = {
+        ownerId: userId,
+        tempLocalFilePath: testFilePath,
+        title: "有効セッションテストドキュメント2",
+      };
+
+      const documentId1 = await documentUploadUseCase.uploadDocument(uploadInput1);
+      const documentId2 = await documentUploadUseCase.uploadDocument(uploadInput2);
+
+      // 複数のセッション作成
+      const sessionId1 = await chatSessionUseCase.createChatSession({
+        userId,
+        documentId: documentId1,
+      });
+      const sessionId2 = await chatSessionUseCase.createChatSession({
+        userId,
+        documentId: documentId2,
+      });
+
+      // 1つのセッションをPROCESSINGに変更
+      await chatSessionUseCase.updateChatSessionStatus({
+        sessionId: sessionId1,
+        status: "PROCESSING",
+      });
+
+      // 有効セッション一覧を取得
+      const activeSessions = await chatSessionUseCase.getUserActiveSessions({ userId });
+
+      expect(activeSessions).toHaveLength(2);
+
+      const processingSession = activeSessions.find((s) => s.id === sessionId1);
+      const readySession = activeSessions.find((s) => s.id === sessionId2);
+
+      expect(processingSession?.status).toBe("PROCESSING");
+      expect(readySession?.status).toBe("READY");
+    });
+
+    test("getUserActiveSessions で存在しないユーザーの場合はエラーになる", async () => {
+      await expect(
+        chatSessionUseCase.getUserActiveSessions({ userId: "non-existent-user-id" }),
+      ).rejects.toThrow(UserNotFoundError);
+    });
   });
 });

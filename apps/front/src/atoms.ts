@@ -22,14 +22,28 @@ export const useUserDocuments = () => {
         console.error((res as any).error);
         return;
       }
+      const sessionRes = await apiClient.api.sessions.$get({});
+      if (!sessionRes.ok) {
+        console.error((sessionRes as any).error);
+        return;
+      }
+      const sessions = await sessionRes.json();
+      const docIdToSessionStatus: Record<string, "READY" | "PROCESSING"> = {
+        ...Object.fromEntries(
+          sessions.sessions.map((s) => [s.documentId, s.status]),
+        ),
+      };
+
       const data = await res.json();
       setDocuments(data.documents.map(d => {
+        const sessionStatus = docIdToSessionStatus[d.id] ?? "NONE";
         if (d.analysisResult?.status === "COMPLETED") {
           return {
             id: d.id,
             title: d.title,
             summary: d.analysisResult.summary,
             status: "ready",
+            sessionStatus,
           };
         } else if (d.analysisResult?.status === "FAILED") {
           return {
@@ -37,6 +51,7 @@ export const useUserDocuments = () => {
             title: d.title,
             summary: "",
             status: "error",
+            sessionStatus,
           };
         }
         return {
@@ -44,6 +59,7 @@ export const useUserDocuments = () => {
           title: d.title,
           summary: "",
           status: "processing",
+          sessionStatus,
         };
       }));
     } catch (err) {

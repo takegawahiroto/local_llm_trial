@@ -1,6 +1,9 @@
 import json
 import boto3
 from urllib.parse import urlparse
+from typing import Literal
+
+import requests
 from openai import AzureOpenAI
 from anthropic import AnthropicBedrock
 
@@ -154,7 +157,19 @@ def _load_from_s3(s3_uri: str) -> DocumentUploadResult:
         # S3関連のエラーをチェック
         if (
             hasattr(e, "response")
-            and e.response.get("Error", {}).get("Code") == "NoSuchKey"
+            and e.response.get("Error", {}).get("Code") == "NoSuchKey"  # type: ignore
         ):
             raise FileNotFoundError(f"S3 object not found: {s3_uri}")
         raise
+
+
+def request_update_chat_session_status(
+    session_id: str, status: Literal["READY", "PROCESSING"]
+) -> None:
+    requests.post(
+        f"{settings.INTERNAL_API_URL_BASE}/internal/update-session-status",
+        json={
+            "sessionId": session_id,
+            "status": status,
+        },
+    )

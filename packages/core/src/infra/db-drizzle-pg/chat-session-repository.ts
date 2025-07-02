@@ -6,6 +6,7 @@ import {
   type ChatSessionId,
   ChatSessionModel,
   type ChatSessionRepository,
+  type ChatSessionStatus,
   type ChatSessionSummary,
 } from "../../domain/chat/index.js";
 import { DocumentId } from "../../domain/document/index.js";
@@ -31,6 +32,8 @@ export class DrizzleChatSessionRepository implements ChatSessionRepository {
           userId: session.userId as string,
           documentId: session.documentId as string,
           deleted: session.deleted,
+          status: session.status,
+          lastStatusUpdated: session.lastStatusUpdated,
           lastUpdatedAt: session.lastUpdatedAt,
           createdAt: session.createdAt,
         })
@@ -38,6 +41,8 @@ export class DrizzleChatSessionRepository implements ChatSessionRepository {
           target: chatSessions.id,
           set: {
             deleted: session.deleted,
+            status: session.status,
+            lastStatusUpdated: session.lastStatusUpdated,
             lastUpdatedAt: session.lastUpdatedAt,
           },
         });
@@ -139,6 +144,23 @@ export class DrizzleChatSessionRepository implements ChatSessionRepository {
     }
   }
 
+  async updateStatus(tx: Tx, sessionId: ChatSessionId, status: ChatSessionStatus): Promise<void> {
+    try {
+      const transaction = this.transactionAdapter.toNative(tx);
+      const now = new Date();
+      await transaction
+        .update(chatSessions)
+        .set({
+          status,
+          lastStatusUpdated: now,
+          lastUpdatedAt: now,
+        })
+        .where(eq(chatSessions.id, sessionId as string));
+    } catch (error) {
+      throw new Error("Failed to update chat session status", { cause: error });
+    }
+  }
+
   private mapRowToModel(row: ChatSessionRow): ChatSessionModel {
     try {
       return ChatSessionModel.fromObject({
@@ -146,6 +168,8 @@ export class DrizzleChatSessionRepository implements ChatSessionRepository {
         userId: UserId.fromString(row.userId),
         documentId: DocumentId.fromString(row.documentId),
         deleted: row.deleted,
+        status: row.status as ChatSessionStatus,
+        lastStatusUpdated: row.lastStatusUpdated,
         lastUpdatedAt: row.lastUpdatedAt,
         createdAt: row.createdAt,
       });

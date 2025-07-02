@@ -65,6 +65,11 @@ export const ChatSessionId = {
 export type MessageSender = "HUMAN" | "AI";
 
 /**
+ * チャットセッションステータス
+ */
+export type ChatSessionStatus = "READY" | "PROCESSING";
+
+/**
  * 対話メッセージモデル
  */
 export type ChatMessageModel = Readonly<z.infer<typeof chatMessageModelSchema>>;
@@ -252,6 +257,8 @@ const chatSessionModelSchema = z
     userId: z.string().transform((val) => UserId.fromString(val)),
     documentId: z.string().transform((val) => DocumentId.fromString(val)),
     deleted: z.boolean().default(false),
+    status: z.enum(["READY", "PROCESSING"]).default("READY"),
+    lastStatusUpdated: z.date(),
     lastUpdatedAt: z.date(),
     createdAt: z.date(),
   })
@@ -281,6 +288,8 @@ export const ChatSessionModel = {
       ...input,
       id: crypto.randomUUID(),
       deleted: false,
+      status: "READY" as const,
+      lastStatusUpdated: now,
       lastUpdatedAt: now,
       createdAt: now,
     };
@@ -308,6 +317,34 @@ export const ChatSessionModel = {
       lastUpdatedAt: new Date(),
     };
     return ChatSessionModel.fromObject(updatedData);
+  },
+
+  /**
+   * セッションステータスを更新
+   */
+  updateStatus: (session: ChatSessionModel, status: ChatSessionStatus): ChatSessionModel => {
+    const now = new Date();
+    const updatedData = {
+      ...session,
+      status,
+      lastStatusUpdated: now,
+      lastUpdatedAt: now,
+    };
+    return ChatSessionModel.fromObject(updatedData);
+  },
+
+  /**
+   * セッションをPROCESSING状態に変更
+   */
+  markAsProcessing: (session: ChatSessionModel): ChatSessionModel => {
+    return ChatSessionModel.updateStatus(session, "PROCESSING");
+  },
+
+  /**
+   * セッションをREADY状態に変更
+   */
+  markAsReady: (session: ChatSessionModel): ChatSessionModel => {
+    return ChatSessionModel.updateStatus(session, "READY");
   },
 };
 

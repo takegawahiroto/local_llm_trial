@@ -33,6 +33,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: UserId.fromString("user-1"),
         documentId: DocumentId.fromString("doc-1"),
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -56,6 +58,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: UserId.fromString("user-2"),
         documentId: DocumentId.fromString("doc-2"),
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -92,6 +96,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: user1,
         documentId: doc1,
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -101,6 +107,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: user1,
         documentId: doc1,
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -110,6 +118,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: user1,
         documentId: doc2,
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -141,6 +151,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: user1,
         documentId: DocumentId.fromString("doc-1"),
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -150,6 +162,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: user1,
         documentId: DocumentId.fromString("doc-2"),
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -159,6 +173,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: user2,
         documentId: DocumentId.fromString("doc-3"),
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -187,6 +203,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: UserId.fromString("user-delete"),
         documentId: DocumentId.fromString("doc-delete"),
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -224,6 +242,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: user1,
         documentId: doc1,
         deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -233,6 +253,8 @@ describe("DynamoDB.ChatSession", () => {
         userId: user1,
         documentId: doc1,
         deleted: true,
+        status: "READY",
+        lastStatusUpdated: now,
         lastUpdatedAt: now,
         createdAt: now,
       });
@@ -250,6 +272,99 @@ describe("DynamoDB.ChatSession", () => {
 
       expect(userDocSessions).toHaveLength(1);
       expect(userDocSessions[0].id as string).toBe("active-session");
+    });
+
+    test("updateStatus でセッションステータスを更新できる", async () => {
+      const now = new Date();
+      const session = ChatSessionModel.fromObject({
+        id: "status-update-session",
+        userId: UserId.fromString("user-status"),
+        documentId: DocumentId.fromString("doc-status"),
+        deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
+        lastUpdatedAt: now,
+        createdAt: now,
+      });
+
+      // セッションを保存
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.save(tx, session);
+      });
+
+      // ステータスをPROCESSINGに更新
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.updateStatus(
+          tx,
+          ChatSessionId.fromString("status-update-session"),
+          "PROCESSING",
+        );
+      });
+
+      // 更新されたセッションを取得
+      const updatedSession = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findById(
+          tx,
+          ChatSessionId.fromString("status-update-session"),
+        );
+      });
+
+      expect(updatedSession).not.toBeNull();
+      expect(updatedSession?.status).toBe("PROCESSING");
+      expect(updatedSession?.lastStatusUpdated.getTime()).toBeGreaterThan(now.getTime());
+      expect(updatedSession?.lastUpdatedAt.getTime()).toBeGreaterThan(now.getTime());
+    });
+
+    test("updateStatus でREADYからPROCESSINGに更新後、READYに戻せる", async () => {
+      const now = new Date();
+      const session = ChatSessionModel.fromObject({
+        id: "status-cycle-session",
+        userId: UserId.fromString("user-cycle"),
+        documentId: DocumentId.fromString("doc-cycle"),
+        deleted: false,
+        status: "READY",
+        lastStatusUpdated: now,
+        lastUpdatedAt: now,
+        createdAt: now,
+      });
+
+      // セッションを保存
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.save(tx, session);
+      });
+
+      // READY -> PROCESSING
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.updateStatus(
+          tx,
+          ChatSessionId.fromString("status-cycle-session"),
+          "PROCESSING",
+        );
+      });
+
+      const processingSession = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findById(tx, ChatSessionId.fromString("status-cycle-session"));
+      });
+
+      expect(processingSession?.status).toBe("PROCESSING");
+
+      // PROCESSING -> READY
+      await txManager.executeInTx(async (tx) => {
+        await chatSessionRepo.updateStatus(
+          tx,
+          ChatSessionId.fromString("status-cycle-session"),
+          "READY",
+        );
+      });
+
+      const readySession = await txManager.executeInTx(async (tx) => {
+        return await chatSessionRepo.findById(tx, ChatSessionId.fromString("status-cycle-session"));
+      });
+
+      expect(readySession?.status).toBe("READY");
+      expect(readySession?.lastStatusUpdated.getTime()).toBeGreaterThan(
+        processingSession?.lastStatusUpdated.getTime() ?? 0,
+      );
     });
   });
 });

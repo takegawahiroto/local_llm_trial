@@ -5,6 +5,7 @@ import type {
   ChatMessageModel,
   ChatSessionId,
   ChatSessionModel,
+  ChatSessionStatus,
   ChatSessionSummary,
 } from "./model.js";
 
@@ -40,6 +41,11 @@ export interface ChatSessionRepository {
    * 指定されたIDの対話セッションを削除
    */
   delete: (tx: Tx, sessionId: ChatSessionId) => Promise<void>;
+
+  /**
+   * 指定されたIDの対話セッションのステータスを更新
+   */
+  updateStatus: (tx: Tx, sessionId: ChatSessionId, status: ChatSessionStatus) => Promise<void>;
 }
 
 /**

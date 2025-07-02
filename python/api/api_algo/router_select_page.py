@@ -7,6 +7,7 @@ from .adapters import (
     create_session_data_service,
     dialogue_planner,
     load_document_upload_result,
+    request_update_chat_session_status,
 )
 
 
@@ -124,10 +125,14 @@ def _run_update_dialogue_plan(
         user_name=user_name,
         user_department=user_department,
     )
-    dialogue_planner.update_dialogue_plan(
-        session_data_service=session_data_service,
-        start_page=start_page,
-    )
+    request_update_chat_session_status(session_id, "PROCESSING")
+    try:
+        dialogue_planner.update_dialogue_plan(
+            session_data_service=session_data_service,
+            start_page=start_page,
+        )
+    finally:
+        request_update_chat_session_status(session_id, "READY")
 
 
 class ChatReadyRequest(BaseModel):

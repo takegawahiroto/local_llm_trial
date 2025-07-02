@@ -28,8 +28,6 @@ export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps)
   const [_, setIsDropdownOpen] = useState(false);
   const { deleteDocument, isDeleting, error } = useDeleteDocument();
 
-  const isSessionInReplanning = doc.status === "processing";
-
   const handleDelete = async (docId: string) => {
     const success = await deleteDocument(docId);
     if (success === true) {
@@ -61,20 +59,20 @@ export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps)
             </DropdownMenuTrigger>
 
             <DropdownMenuContent>
-              {doc.status === "ready" && !isSessionInReplanning && (
+              {doc.status === "ready" && doc.sessionStatus !== "PROCESSING" && (
                 <DropdownMenuItem
                   onClick={() => {
                     navigate({
                       path: "/contents",
                       docId: doc.id,
-                      isCommon: doc.is_common ?? false,
+                      isCommon: doc.isCommon ?? false,
                     });
                   }}
                 >
                   対話開始ページを選択
                 </DropdownMenuItem>
               )}
-              {!doc.is_common && (
+              {!doc.isCommon && (
                 <DropdownMenuItem
                   className="text-red-500 focus:text-red-500"
                   onClick={() => {
@@ -94,7 +92,7 @@ export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps)
               navigate({
                 path: "/chat",
                 docId: doc.id,
-                isCommon: doc.is_common ?? false,
+                isCommon: doc.isCommon ?? false,
               });
             } else {
               toast("現在このドキュメントはご利用いただけません");
@@ -117,7 +115,7 @@ export function DocumentCard({ doc, index, onDeleteSuccess }: DocumentCardProps)
             </p>
           </CardContent>
         </div>
-        {(doc.status === "processing" || isSessionInReplanning) && (
+        {(doc.status === "processing" || doc.sessionStatus === "PROCESSING") && (
           <div className="absolute inset-0 flex items-center justify-center bg-white bg-opacity-70 z-20">
             <Loader2 className="animate-spin h-8 w-8 text-gray-500" />
           </div>

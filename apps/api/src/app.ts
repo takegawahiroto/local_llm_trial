@@ -18,6 +18,7 @@ import {
   documentMaxSize,
   SelectPageInputSchema,
   SendMessageInputSchema,
+  UpdateChatSessionStatusInputSchema,
   UpdateUserInputSchema,
   type UserProfileUseCase,
 } from "@repo/core";
@@ -105,6 +106,7 @@ export const createApp = async (
           region: azureSpeachCondig.region,
         });
       })
+
       // user route
       .post(
         "/api/user/register",
@@ -208,6 +210,7 @@ export const createApp = async (
         "/api/select-page/:document_id",
         zValidator("json", SelectPageInputSchema.omit({ sessionId: true, userId: true })),
         async (c) => {
+          // TODO: domain serviceに切り出してusecaseを1つにまとめる
           const sessionId = await chatSessionUseCase.getOrCreateChatSession({
             userId: c.get(basicAuthUserIdKey),
             documentId: c.req.param("document_id"),
@@ -217,7 +220,10 @@ export const createApp = async (
             userId: c.get(basicAuthUserIdKey),
             pageNumber: c.req.valid("json").pageNumber,
           });
-
+          await chatSessionUseCase.updateChatSessionStatus({
+            sessionId: sessionId,
+            status: "PROCESSING",
+          });
           return c.json({ success: true });
         },
       )
@@ -242,6 +248,12 @@ export const createApp = async (
           userId: c.get(basicAuthUserIdKey),
         });
         return c.json(res);
+      })
+      // session routes
+      .get("/api/sessions", async (c) => {
+        const userId = c.get(basicAuthUserIdKey);
+        const sessions = await chatSessionUseCase.getUserActiveSessions({ userId });
+        return c.json({ sessions });
       })
 
       // Document routes
@@ -371,6 +383,17 @@ export const createApp = async (
           const input = c.req.valid("json");
           await documentManagementUseCase.updateAnalysisResult(input);
           return c.json({ success: true });
+        },
+      )
+      .post(
+        "/internal/update-session-status",
+        zValidator("json", UpdateChatSessionStatusInputSchema),
+        async (c) => {
+          const input = c.req.valid("json");
+          await chatSessionUseCase.updateChatSessionStatus({
+            sessionId: input.sessionId,
+            status: input.status,
+          });
         },
       )
 

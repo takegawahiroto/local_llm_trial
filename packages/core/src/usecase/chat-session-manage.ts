@@ -68,6 +68,31 @@ export const DeleteChatSessionInputSchema = z.object({
 export type DeleteChatSessionInput = z.infer<typeof DeleteChatSessionInputSchema>;
 
 /**
+ * 対話セッションステータス更新用入力データのzodスキーマ
+ */
+export const UpdateChatSessionStatusInputSchema = z.object({
+  sessionId: z.string().min(1, "Session ID is required"),
+  status: z.enum(["READY", "PROCESSING"]),
+});
+
+/**
+ * 対話セッションステータス更新用入力データ
+ */
+export type UpdateChatSessionStatusInput = z.infer<typeof UpdateChatSessionStatusInputSchema>;
+
+/**
+ * ユーザーの有効セッション一覧取得用入力データのzodスキーマ
+ */
+export const GetUserActiveSessionsInputSchema = z.object({
+  userId: z.string().min(1, "User ID is required"),
+});
+
+/**
+ * ユーザーの有効セッション一覧取得用入力データ
+ */
+export type GetUserActiveSessionsInput = z.infer<typeof GetUserActiveSessionsInputSchema>;
+
+/**
  * 対話セッション管理ユースケース
  */
 export class ChatSessionUseCase {
@@ -223,6 +248,53 @@ export class ChatSessionUseCase {
     } catch (error) {
       throwIfCustomError(error);
       throw new Error("Failed to delete chat session", { cause: error });
+    }
+  }
+
+  async updateChatSessionStatus(input: UpdateChatSessionStatusInput): Promise<void> {
+    try {
+      const validatedInput = UpdateChatSessionStatusInputSchema.parse(input);
+      const sessionIdObj = ChatSessionId.fromString(validatedInput.sessionId);
+
+      await this.transactionManager.executeInTx(async (tx) => {
+        await this.chatSessionRepository.updateStatus(tx, sessionIdObj, validatedInput.status);
+      });
+    } catch (error) {
+      throwIfCustomError(error);
+      throw new Error("Failed to update chat session status", { cause: error });
+    }
+  }
+
+  async getUserActiveSessions(input: GetUserActiveSessionsInput): Promise<ChatSessionModel[]> {
+    try {
+      const validatedInput = GetUserActiveSessionsInputSchema.parse(input);
+      const userIdObj = UserId.fromString(validatedInput.userId);
+
+      return await this.transactionManager.executeInTx(async (tx) => {
+        // ユーザーの存在確認
+        const user = await this.userRepository.getUserById(tx, userIdObj);
+        if (!user) {
+          throw new UserNotFoundError(`User not found: ${validatedInput.userId}`);
+        }
+
+        // 全ての対話セッション概要を取得
+        const summaries = await this.chatSessionRepository.findSummariesByUserId(tx, userIdObj);
+
+        // 各セッションの詳細情報を取得（statusを含む）
+        const sessions: ChatSessionModel[] = [];
+        for (const summary of summaries) {
+          const sessionId = ChatSessionId.fromString(summary.id);
+          const session = await this.chatSessionRepository.findById(tx, sessionId);
+          if (session && !session.deleted) {
+            sessions.push(session);
+          }
+        }
+
+        return sessions;
+      });
+    } catch (error) {
+      throwIfCustomError(error);
+      throw new Error("Failed to get user active sessions", { cause: error });
     }
   }
 }

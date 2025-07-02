@@ -22,6 +22,8 @@ export const chatSessions = pgTable("chat_sessions", {
     .notNull()
     .references(() => documents.id, { onDelete: "cascade" }),
   deleted: boolean("deleted").default(false).notNull(),
+  status: text("status").default("READY").notNull(), // "READY" | "PROCESSING"
+  lastStatusUpdated: timestamp("last_status_updated").defaultNow().notNull(),
   lastUpdatedAt: timestamp("last_updated_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
