@@ -11,14 +11,14 @@ export const testConfig: APIAIModulePortConfig = {
   azureOpenAIModelGPT4O: "gpt-4o",
   azureOpenAIModelGPT4OMini: "gpt-4o-mini",
   azureOpenAIModelGPT41: "gpt-4-turbo",
-  
+
   awsBedrockRegion: "us-east-1",
   awsBedrockModelId: "anthropic.claude-3-sonnet",
-  
+
   sessionS3Bucket: "test-session-bucket",
   internalApiUrlBase: "http://localhost:3001",
   s3EndpointUrl: "http://localhost:4566", // LocalStack
-  
+
   // テストモード設定
   testMode: true,
   testPort: "18001", // 本番用(18000)と異なるポートを使用

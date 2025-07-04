@@ -185,6 +185,9 @@ export const getDocumentImage = async ({
 }): Promise<ImageStreamResult | null> => {
   try {
     const validatedInput = GetDocumentImageInputSchema.parse(input);
+
+    //  画像は大量にアクセスが来るので都度DBにアクセスし、権限判定は行わない
+
     return await documentStorage.getImageStream(
       validatedInput.documentId,
       validatedInput.imagePath,

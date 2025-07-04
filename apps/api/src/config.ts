@@ -265,6 +265,7 @@ export const createLocalEnvDependencies = async (
     },
     basicAuthTableName: "dev-basic-auth-info",
     ...ddbConfig,
+    ...config,
   } satisfies z.input<typeof apiConfigSchema>);
 
   const diContainer = new DIContainer();

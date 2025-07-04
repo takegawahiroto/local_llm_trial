@@ -319,13 +319,23 @@ export const createApp = async (deps: AllDeps, speechConfig: AzureSpeachConfig) 
           return c.body(imageResult.stream, { headers });
         } catch (error: unknown) {
           const errorMessage = error instanceof Error ? error.message : String(error);
+          const errorName = error instanceof Error ? error.name : undefined;
+
           if (errorMessage.includes("Document not found")) {
             return c.json({ error: "Document not found" }, 404);
           }
-          if (errorMessage.includes("Image not found")) {
+          if (errorMessage.includes("Image not found") || errorName === "ImageNotFoundError") {
             return c.json({ error: "Image not found" }, 404);
           }
-          logger.error("Error serving image:", { context: { documentId, imagePath }, error });
+
+          logger.error("Error serving image:", {
+            context: { documentId, imagePath },
+            error: {
+              message: errorMessage,
+              name: errorName,
+              stack: error instanceof Error ? error.stack : undefined,
+            },
+          });
           return c.json({ error: "Internal server error" }, 500);
         }
       })

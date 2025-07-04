@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
+import { join } from "node:path";
 import { UpdateAnalysisResultInputSchema, type updateAnalysisResult } from "@repo/core";
 import { type BoundedUsecase, createLogger } from "@repo/shared";
 import z from "zod";
-import { join } from "node:path";
 
 const logger = createLogger("DocumentParserRunner");
 

@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { join } from "node:path";
 import type {
   AIModulePort,
   ChatMessage,
@@ -9,7 +10,6 @@ import type {
 import { createLogger } from "@repo/shared";
 import createClient from "openapi-fetch";
 import type { paths } from "./api_schema.gen.js";
-import { join } from "node:path";
 import { InternalAPIServer } from "./internal-server.js";
 
 const logger = createLogger("APIAIModulePort");

@@ -92,7 +92,6 @@ export class MockAIChatModule implements AIModulePort {
     return this.chatPrepared;
   }
 
-
   async selectPage(
     _sessionId: string,
     _userData: UserData,

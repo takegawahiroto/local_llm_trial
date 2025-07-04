@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { APIAIModulePort } from "../python-api-ai-module.js";
-import { testConfig, testUserData, testDocumentData, testSessionId } from "./test-config.js";
+import { testConfig, testDocumentData, testSessionId, testUserData } from "./test-config.js";
 
 describe("APIAIModulePort Integration Tests", () => {
   let apiModule: APIAIModulePort;
@@ -8,9 +8,9 @@ describe("APIAIModulePort Integration Tests", () => {
   beforeAll(async () => {
     // テストモードでAPIAIModulePortを初期化
     apiModule = new APIAIModulePort(testConfig);
-    
+
     // サーバーが起動するまで少し待機
-    await new Promise(resolve => setTimeout(resolve, 5000));
+    await new Promise((resolve) => setTimeout(resolve, 5000));
   });
 
   afterAll(async () => {
@@ -22,7 +22,7 @@ describe("APIAIModulePort Integration Tests", () => {
 
   beforeEach(async () => {
     // 各テスト前に少し待機
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 100));
   });
 
   describe("Server Lifecycle", () => {
@@ -33,7 +33,7 @@ describe("APIAIModulePort Integration Tests", () => {
         testUserData,
         testSessionId,
         "テスト用メッセージ",
-        false
+        false,
       );
 
       expect(result).toBeDefined();
@@ -44,12 +44,7 @@ describe("APIAIModulePort Integration Tests", () => {
 
   describe("sendMessage", () => {
     it("should send message and receive mock response", async () => {
-      const result = await apiModule.sendMessage(
-        testUserData,
-        testSessionId,
-        "こんにちは",
-        false
-      );
+      const result = await apiModule.sendMessage(testUserData, testSessionId, "こんにちは", false);
 
       expect(result).toEqual({
         content: "モックレスポンス",
@@ -59,18 +54,14 @@ describe("APIAIModulePort Integration Tests", () => {
     });
 
     it("should handle different user messages", async () => {
-      const testMessages = [
-        "質問があります",
-        "要約してください", 
-        "詳細を教えて"
-      ];
+      const testMessages = ["質問があります", "要約してください", "詳細を教えて"];
 
       for (const message of testMessages) {
         const result = await apiModule.sendMessage(
           testUserData,
           `${testSessionId}-${message}`,
           message,
-          false
+          false,
         );
 
         expect(result.content).toBe("モックレスポンス");
@@ -84,7 +75,7 @@ describe("APIAIModulePort Integration Tests", () => {
         testUserData,
         testSessionId,
         "リロードテスト",
-        true // is_reloaded = true
+        true, // is_reloaded = true
       );
 
       expect(result).toBeDefined();
@@ -95,11 +86,7 @@ describe("APIAIModulePort Integration Tests", () => {
   describe("prepareChatSession", () => {
     it("should prepare chat session", async () => {
       await expect(
-        apiModule.prepareChatSession(
-          testUserData,
-          testSessionId,
-          testDocumentData
-        )
+        apiModule.prepareChatSession(testUserData, testSessionId, testDocumentData),
       ).resolves.not.toThrow();
     });
 
@@ -107,7 +94,7 @@ describe("APIAIModulePort Integration Tests", () => {
       const isReady = await apiModule.checkChatPreparationStatus(
         testUserData,
         testSessionId,
-        testDocumentData
+        testDocumentData,
       );
 
       expect(typeof isReady).toBe("boolean");
@@ -120,7 +107,7 @@ describe("APIAIModulePort Integration Tests", () => {
       const markdown = await apiModule.getPageContent(
         testUserData,
         testSessionId,
-        testDocumentData
+        testDocumentData,
       );
 
       expect(typeof markdown).toBe("string");
@@ -130,11 +117,7 @@ describe("APIAIModulePort Integration Tests", () => {
 
   describe("getChatSummary", () => {
     it("should get chat summary", async () => {
-      const summary = await apiModule.getChatSummary(
-        testUserData,
-        testSessionId,
-        testDocumentData
-      );
+      const summary = await apiModule.getChatSummary(testUserData, testSessionId, testDocumentData);
 
       expect(typeof summary).toBe("string");
       expect(summary).toContain("page,question,answer"); // CSV形式のヘッダーを含む
@@ -144,7 +127,7 @@ describe("APIAIModulePort Integration Tests", () => {
   describe("selectPage", () => {
     it("should select page without error", async () => {
       await expect(
-        apiModule.selectPage(testSessionId, testUserData, testDocumentData, 1)
+        apiModule.selectPage(testSessionId, testUserData, testDocumentData, 1),
       ).resolves.not.toThrow();
     });
   });
@@ -154,7 +137,7 @@ describe("APIAIModulePort Integration Tests", () => {
       const pages = await apiModule.getSelectablePages(testSessionId, testDocumentData);
 
       expect(Array.isArray(pages)).toBe(true);
-      
+
       if (pages.length > 0) {
         const page = pages[0];
         expect(page).toHaveProperty("pageNumber");
@@ -167,7 +150,6 @@ describe("APIAIModulePort Integration Tests", () => {
     });
   });
 
-
   describe("Error Handling", () => {
     it("should handle invalid session ID gracefully", async () => {
       // 有効だが存在しないセッションIDでテスト
@@ -175,7 +157,7 @@ describe("APIAIModulePort Integration Tests", () => {
         testUserData,
         "nonexistent-session-id",
         "テストメッセージ",
-        false
+        false,
       );
 
       expect(result).toBeDefined();
@@ -192,7 +174,7 @@ describe("APIAIModulePort Integration Tests", () => {
         invalidUserData,
         testSessionId,
         "テストメッセージ",
-        false
+        false,
       );
 
       expect(result).toBeDefined();
@@ -206,8 +188,8 @@ describe("APIAIModulePort Integration Tests", () => {
           testUserData,
           `${testSessionId}-concurrent-${i}`,
           `並行リクエスト ${i + 1}`,
-          false
-        )
+          false,
+        ),
       );
 
       const results = await Promise.all(promises);

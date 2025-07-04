@@ -8,6 +8,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import type { AwsSdkSigV4AuthInputConfig } from "@aws-sdk/core";
+import { ImageNotFoundError } from "../../../domain/document/index.js";
 import type { UserId } from "../../../domain/user/index.js";
 import type { DocumentStorage, ImageStreamResult } from "../../../usecase/ports/index.js";
 
@@ -133,8 +134,8 @@ export class S3DocumentStorage implements DocumentStorage {
         etag: serverETag,
       };
     } catch (error: unknown) {
-      if (error instanceof Error && error.name === "NoSuchKey") {
-        throw new Error(`Image not found: ${documentId}/${imagePath}`);
+      if (error instanceof Error && (error.name === "NoSuchKey" || error.name === "NotFound")) {
+        throw new ImageNotFoundError(documentId, imagePath);
       }
       throw error;
     }

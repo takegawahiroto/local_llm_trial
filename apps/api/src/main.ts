@@ -49,7 +49,9 @@ const main = async () => {
         },
         ...registry,
       });
-    } catch (error) {}
+    } catch {
+      logger.warn("User 'pksha' already exists or registration failed.");
+    }
   }
 
   const apiConfig = await parseConfigFromEnv();
