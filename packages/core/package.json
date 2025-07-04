@@ -6,8 +6,7 @@
   "scripts": {
     "test": "vitest run",
     "dev": "tsc --watch",
-    "build:clean": "node -e 'fs.rmSync(\"dist\", { recursive: true, force: true })'",
-    "build": "pnpm build:clean && tsc",
+    "build": "rm -fr dist && tsc",
     "check-types": "tsc --noEmit --skipLibCheck"
   },
   "imports": {},

@@ -27,8 +27,8 @@ import { ChatMessageTable, ChatSessionTable, DocumentTable, UserTable } from "@r
 import { bindPartial } from "@repo/shared";
 import PDFDocument from "pdfkit";
 import { MockDocumentAnalysisQueue } from "@repo/core/infra/ports/document-analyzer/mock-document-analyzer";
-import { type App, createApp } from "../../../src/app.js";
-import { createLocalEnvDependencies } from "../../../src/config.js";
+import { type App, createApp } from "../../../app.js";
+import { createLocalEnvDependencies } from "../../../config.js";
 
 // テスト専用S3バケット設定
 export const testS3Buckets = {

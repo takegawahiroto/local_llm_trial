@@ -1,7 +1,7 @@
 /** Global setup for integration tests */
 
 import dotenv from "dotenv";
-import { type App } from "../../../src/app.js";
+import type { App } from "../../../app.js";
 import { cleanupIntegrationTest, setupIntegrationTest } from "./test-setup.js";
 
 // グローバル状態
@@ -17,7 +17,7 @@ export async function getTestEnvironment(): Promise<{
     setupPromise = (async () => {
       console.log("🌟 Initializing global test environment...");
       dotenv.config({ path: ".env.local" });
-      
+
       const setup = await setupIntegrationTest();
       globalTestApp = setup.testApp;
       globalDeleteTables = setup.deleteTables;

@@ -43,10 +43,19 @@
   "scripts": {
     "test": "pnpm setup-localstack && cross-env NODE_ENV=development vitest run",
     "build": "tsup-node --clean",
-    "dev": "pnpm setup-localstack && concurrently 'pnpm dev:server' 'pnpm dev:build'",
-    "dev:server": "cross-env NODE_ENV=development cross-env LOG_FORMAT=dev cross-env LOG_LEVEL=debug node --watch dist/main.js",
-    "dev:build": "tsup-node --watch",
-    "check-types": "tsc --noEmit",
+    "dev": "pnpm setup-localstack && cross-env NODE_ENV=development cross-env LOG_FORMAT=dev cross-env LOG_LEVEL=debug tsx --watch src/main.ts",
     "setup-localstack": "bash ../../scripts/ensure-localstack.sh && tsx scripts/setup-localstack-resources.js"
+  },
+  "tsup": {
+    "entry": [
+      "src/main.ts"
+    ],
+    "format": [
+      "esm"
+    ],
+    "platform": "node",
+    "sourcemap": true,
+    "clean": true,
+    "target": "es2022"
   }
 }

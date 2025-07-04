@@ -4,9 +4,8 @@
   "type": "module",
   "scripts": {
     "postinstall": "cd python && uv sync --all-groups",
-    "build:clean": "node -e 'fs.rmSync(\"dist\", { recursive: true, force: true })'",
     "build:schema": "export ENVIRONMENT=dummy && python $(pnpm -w exec pwd)/scripts/fastapi-to-ts.py --pyproj ./python --app api_algo.app.app --output ./src/api_schema.gen.d.ts",
-    "build": "pnpm build:clean && pnpm build:schema && tsc",
+    "build": "rm -fr dist && pnpm build:schema && tsc",
     "check-types": "pnpm build:schema && tsc --noEmit --skipLibCheck",
     "lint": "cd python && uv run ruff check",
     "test": "vitest run src/**/*.test.ts"

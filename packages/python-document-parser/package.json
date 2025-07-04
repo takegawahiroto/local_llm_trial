@@ -5,8 +5,7 @@
   "scripts": {
     "postinstall": "cd python && uv sync --all-groups",
     "lint": "cd python && uv run ruff check",
-    "build:clean": "node -e 'fs.rmSync(\"dist\", { recursive: true, force: true })'",
-    "build": "pnpm build:clean && tsc"
+    "build": "rm -fr dist && tsc"
   },
   "exports": {
     ".": {

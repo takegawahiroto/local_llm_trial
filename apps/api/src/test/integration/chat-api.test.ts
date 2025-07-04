@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type App } from "../../src/app.js";
+import type { App } from "../../app.js";
 import { cleanupTestEnvironment, getTestEnvironment } from "./setup/global-setup.js";
 import { getAuthenticatedClient, testData } from "./setup/test-setup.js";
 
@@ -39,7 +39,7 @@ describe("Chat API Integration Tests", () => {
       }
 
       const client = await getAuthenticatedClient(testApp);
-      
+
       // セッション準備
       const prepareResponse = await client.api.chat[":session_id"].prepare.$post({
         param: {
@@ -133,7 +133,7 @@ describe("Chat API Integration Tests", () => {
       }
 
       const client = await getAuthenticatedClient(testApp);
-      
+
       // まずメッセージを送信してサマリー対象を作成
       await client.api.chat[":session_id"].$post({
         param: {

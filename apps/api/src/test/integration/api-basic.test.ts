@@ -1,8 +1,8 @@
 import { testClient } from "hono/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type App } from "../../src/app.js";
+import type { App } from "../../app.js";
 import { cleanupTestEnvironment, getTestEnvironment } from "./setup/global-setup.js";
-import { authHeader, getAuthenticatedClient } from "./setup/test-setup.js";
+import { getAuthenticatedClient } from "./setup/test-setup.js";
 
 describe("API Basic Integration Tests", () => {
   let testApp: App;
