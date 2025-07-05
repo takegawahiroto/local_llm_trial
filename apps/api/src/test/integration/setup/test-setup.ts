@@ -98,7 +98,7 @@ export async function createTestS3Buckets() {
   const s3Client = createTestS3Client();
 
   console.log("📦 Creating test S3 buckets...");
-  for (const [key, bucketName] of Object.entries(testS3Buckets)) {
+  for (const [_key, bucketName] of Object.entries(testS3Buckets)) {
     try {
       await s3Client.send(
         new CreateBucketCommand({

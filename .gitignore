@@ -20,4 +20,4 @@ dist/
 
 # turborepo
 .turbo/
-/out/
+**/docker

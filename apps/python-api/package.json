@@ -6,6 +6,10 @@
     "dev": "uv run fastapi dev api_algo/app.py",
     "start": "uv run fastapi run api_algo/app.py",
     "test": "uv run pytest",
-    "install": "uv sync"
+    "install": "uv sync",
+    "schema": "export ENVIRONMENT=dummy && python $(pnpm -w exec pwd)/scripts/fastapi-to-ts.py --pyproj .--app api_algo.app.app --output $(pnpm -w exec pwd)/packages/core/src/infra/ai-module/python_api_schema.gen.d.ts"
+  },
+  "dependencies": {
+    "@repo/python-algo": "workspace:*"
   }
 }

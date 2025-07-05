@@ -17,7 +17,7 @@ args_parser.add_argument(
     "--app",
     type=str,
     required=True,
-    help="FastAPI instance path (e.g., pkg.api.app)",
+    help="FastAPI instance path (e.g., pkg.api.app:app)",
 )
 args_parser.add_argument(
     "--output",
@@ -70,7 +70,7 @@ else:
     # Add current directory to Python path
     sys.path.insert(0, os.getcwd())
 
-    app_module, app_instance = args.app.rsplit(".", 1)
+    app_module, app_instance = args.app.split(":", 1)
     app = importlib.import_module(app_module).__dict__[app_instance]
 
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as temp_file:

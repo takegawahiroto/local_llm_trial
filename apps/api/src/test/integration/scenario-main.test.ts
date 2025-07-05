@@ -5,12 +5,12 @@ import { getAuthenticatedClient, testData } from "./setup/test-setup.js";
 
 describe("Main Scenario Integration Tests", () => {
   let testApp: App;
-  let deleteTables: (() => Promise<void>)[];
+  let _deleteTables: (() => Promise<void>)[];
 
   beforeAll(async () => {
     const testEnv = await getTestEnvironment();
     testApp = testEnv.testApp;
-    deleteTables = testEnv.deleteTables;
+    _deleteTables = testEnv.deleteTables;
   });
 
   afterAll(async () => {
@@ -323,7 +323,7 @@ describe("Main Scenario Integration Tests", () => {
         console.log(`  - Session ID: ${sessionId}`);
         console.log(`  - Total messages: ${chatMessages.length}`);
         console.log(`  - Summary size: ${summaryContent.length} characters`);
-      } catch (error) {
+      } catch (_error) {
         console.warn("⚠️ Summary download failed, but session completed successfully");
       }
     });

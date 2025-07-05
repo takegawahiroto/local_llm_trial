@@ -14,8 +14,15 @@ RUN pnpm install --frozen-lockfile
 # Copy source code
 COPY . .
 
-# Expose port
-EXPOSE 5173
+# Build the application
+RUN pnpm build
 
-# Run the development server
-CMD ["pnpm", "dev", "--host", "0.0.0.0"]
+# Expose port
+EXPOSE 3000
+
+# Health check endpoint
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:3000/health || exit 1
+
+# Run the application
+CMD ["node", "dist/main.js"]

@@ -21,6 +21,10 @@
         "build"
       ]
     },
+    "schema": {},
+    "docker": {
+      "cache": false
+    },
     "build": {
       "dependsOn": [
         "^build"
@@ -54,34 +58,11 @@
         "__dep-graph"
       ]
     },
-    "generate-openapi": {
-      "dependsOn": [
-        "build"
-      ],
-      "outputs": [
-        "../../specs/**"
-      ]
-    },
     "install": {
       "cache": false
     },
-    "generate-env": {
-      "dependsOn": ["//#generate-env"]
-    },
-    "generate-python-types": {
-      "dependsOn": ["//#generate-python-types"],
-      "outputs": [
-        "packages/core/src/infra/ports/*-types.gen.ts"
-      ]
-    },
     "//#biome-check": {},
     "//#biome-check:fix": {
-      "cache": false
-    },
-    "//#generate-env": {
-      "cache": false
-    },
-    "//#generate-python-types": {
       "cache": false
     },
     "__dep-graph": {

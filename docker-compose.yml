@@ -2,30 +2,19 @@ services:
   # Infrastructure services
   localstack:
     image: localstack/localstack:3.0
-    container_name: localstack-dev
     ports:
       - "4566:4566"
     environment:
       - SERVICES=dynamodb,s3,batch
-      - DEBUG=1
-      - DOCKER_HOST=unix:///var/run/docker.sock
-      - DEFAULT_REGION=ap-northeast-1
-      - AWS_DEFAULT_REGION=ap-northeast-1
-      - AWS_ACCESS_KEY_ID=test
-      - AWS_SECRET_ACCESS_KEY=test
       - PERSISTENCE=0
+      - DYNAMODB_IN_MEMORY=1
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
 
   dynamodb-admin:
     image: aaronshaf/dynamodb-admin
-    container_name: dynamodb-admin
     ports:
       - "8001:8001"
     environment:
@@ -33,86 +22,39 @@ services:
       AWS_ACCESS_KEY_ID: "test"
       AWS_SECRET_ACCESS_KEY: "test"
       DYNAMO_ENDPOINT: "http://localstack:4566"
-    depends_on:
-      - localstack
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
 
   # Application services
   python-api:
     build:
-      context: ./apps/python-api
-      dockerfile: Dockerfile
-    container_name: python-api-dev
+      context: ./apps/python-api/docker
+      dockerfile: ../Dockerfile
     ports:
       - "8002:8000"
-    environment:
-      - AWS_ENDPOINT_URL=http://localstack:4566
-      - AWS_REGION=ap-northeast-1
-      - AWS_ACCESS_KEY_ID=test
-      - AWS_SECRET_ACCESS_KEY=test
-    depends_on:
-      localstack:
-        condition: service_healthy
+    env_file:
+      - .env.gen
+      - .env.local
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
-  document-parser:
-    build:
-      context: ./apps/document-parser
-      dockerfile: Dockerfile
-    container_name: document-parser-dev
-    environment:
-      - AWS_ENDPOINT_URL=http://localstack:4566
-      - AWS_REGION=ap-northeast-1
-      - AWS_ACCESS_KEY_ID=test
-      - AWS_SECRET_ACCESS_KEY=test
-    depends_on:
-      localstack:
-        condition: service_healthy
 
   api:
     build:
-      context: ./apps/api
-      dockerfile: Dockerfile
+      context: ./apps/api/docker
+      dockerfile: ../Dockerfile
     container_name: api-dev
     ports:
       - "3000:3000"
-    environment:
-      - AWS_ENDPOINT_URL=http://localstack:4566
-      - AWS_REGION=ap-northeast-1
-      - AWS_ACCESS_KEY_ID=test
-      - AWS_SECRET_ACCESS_KEY=test
-      - PYTHON_API_URL=http://python-api:8000
-    depends_on:
-      localstack:
-        condition: service_healthy
-      python-api:
-        condition: service_healthy
+    env_file:
+      - .env.gen
+      - .env.local
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
 
-  front:
+  document-parser:
     build:
-      context: ./apps/front
-      dockerfile: Dockerfile
-    container_name: front-dev
-    ports:
-      - "5173:5173"
-    environment:
-      - VITE_API_URL=http://localhost:3000
-    depends_on:
-      api:
-        condition: service_healthy
+      context: ./apps/document-parser/docker
+      dockerfile: ../Dockerfile
+    env_file:
+      - .env.gen
+      - .env.local

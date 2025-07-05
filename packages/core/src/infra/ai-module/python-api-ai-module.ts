@@ -7,10 +7,10 @@ import type {
 } from "@repo/core";
 import { createLogger } from "@repo/shared";
 import createClient from "openapi-fetch";
-import type { paths } from "./python-api-types.gen.js";
 import { InternalAPIServer } from "./internal-server.js";
+import type { paths } from "./python-api-types.gen.js";
 
-const logger = createLogger("APIAIModulePort");
+const _logger = createLogger("APIAIModulePort");
 
 /**
  * 対話処理ポートの設定

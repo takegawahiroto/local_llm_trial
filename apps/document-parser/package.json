@@ -6,6 +6,10 @@
     "dev": "uv run python main.py",
     "start": "uv run python main.py",
     "test": "uv run pytest",
-    "install": "uv sync"
+    "install": "uv sync",
+    "docker": "turbo prune --docker --scope=@repo/document-parser --out-dir=apps/document-parser/docker"
+  },
+  "dependencies": {
+    "@repo/python-algo": "workspace:*"
   }
 }

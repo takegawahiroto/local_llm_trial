@@ -3,12 +3,7 @@
   "scripts": {
     "biome-check": "biome check",
     "biome-check:fix": "biome check --write",
-    "ensure-localstack": "bash scripts/ensure-localstack.sh",
-    "generate-env": "tsx scripts/generate-env.ts",
-    "generate-env:all": "tsx scripts/generate-env.ts all",
-    "generate-env:docker": "tsx scripts/generate-env.ts docker",
-    "generate-python-types": "tsx scripts/generate-python-types.ts",
-    "generate-python-types:all": "tsx scripts/generate-python-types.ts all"
+    "ensure-localstack": "bash scripts/ensure-localstack.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "~2.0.4",
