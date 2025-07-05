@@ -1,8 +1,8 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 
-import type { UserId } from "../../../domain/user/index.js";
-import type { DocumentStorage, ImageStreamResult } from "../../../usecase/ports/index.js";
+import type { UserId } from "../../domain/user/index.js";
+import type { DocumentStorage, ImageStreamResult } from "../../usecase/ports/index.js";
 
 export class LocalDocumentStorage implements DocumentStorage {
   private baseDir: string;

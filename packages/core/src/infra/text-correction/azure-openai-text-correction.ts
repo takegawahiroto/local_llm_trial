@@ -6,7 +6,7 @@ import { createLogger } from "@repo/shared";
 import { AzureOpenAI } from "openai";
 import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
-import type { TextCorrectionPort } from "../../../usecase/ports/index.js";
+import type { TextCorrectionPort } from "../../usecase/ports/index.js";
 
 const logger = createLogger("AzureOpenAIMessageCorrection");
 

@@ -4,7 +4,7 @@ import type {
   DocumentData,
   SelectablePageInfo,
   UserData,
-} from "../../../usecase/ports/index.js";
+} from "../../usecase/ports/index.js";
 
 /**
  * AIModulePortのモック実装

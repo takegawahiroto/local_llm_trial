@@ -1,4 +1,4 @@
-import type { TextCorrectionPort } from "../../../usecase/ports/index.js";
+import type { TextCorrectionPort } from "../../usecase/ports/index.js";
 
 export class MockTextCorrectionPort implements TextCorrectionPort {
   private shouldFail = false;

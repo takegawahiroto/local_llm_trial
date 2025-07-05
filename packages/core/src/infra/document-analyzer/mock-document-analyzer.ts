@@ -1,6 +1,6 @@
 import { createLogger } from "@repo/shared";
-import type { DocumentId } from "../../../domain/document/index.js";
-import type { DocumentAnalysisQueue } from "../../../usecase/ports/index.js";
+import type { DocumentId } from "../../domain/document/index.js";
+import type { DocumentAnalysisQueue } from "../../usecase/ports/index.js";
 
 const logger = createLogger("MockDocumentAnalysisQueue");
 

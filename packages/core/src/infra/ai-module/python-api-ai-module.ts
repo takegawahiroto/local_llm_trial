@@ -7,7 +7,7 @@ import type {
 } from "@repo/core";
 import { createLogger } from "@repo/shared";
 import createClient from "openapi-fetch";
-import { InternalAPIServer } from "./internal-server.js";
+// Internal API server is managed by the main API app
 import type { paths } from "./python-api-types.gen.js";
 
 const _logger = createLogger("APIAIModulePort");
@@ -26,24 +26,10 @@ export interface APIAIModulePortConfig {
 export class APIAIModulePort implements AIModulePort {
   private config: APIAIModulePortConfig;
   private client: ReturnType<typeof createClient<paths>>;
-  private internalServer: InternalAPIServer | null = null;
 
   constructor(config: APIAIModulePortConfig) {
     this.config = config;
     this.client = createClient<paths>({ baseUrl: config.pythonApiUrl });
-
-    this.ensureInternalServer();
-    process.on("exit", () => {
-      this.cleanup();
-    });
-  }
-
-  private async ensureInternalServer() {
-    // Internal APIサーバーを起動（常時）
-    if (!this.internalServer) {
-      this.internalServer = new InternalAPIServer(3001);
-      await this.internalServer.start();
-    }
   }
 
   async sendMessage(
@@ -221,15 +207,5 @@ export class APIAIModulePort implements AIModulePort {
       pagePreview: page.image_path,
       contentMarkdown: page.content_markdown || "",
     }));
-  }
-
-  /**
-   * Internal APIサーバーをクリーンアップ
-   */
-  async cleanup(): Promise<void> {
-    if (this.internalServer) {
-      await this.internalServer.stop();
-      this.internalServer = null;
-    }
   }
 }
