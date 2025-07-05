@@ -21,9 +21,9 @@ import {
   uploadDocument,
   upsertUser,
 } from "@repo/core";
-import { MockAIChatModule } from "@repo/core/infra/ports/ai-module/mock-ai-module";
-import { MockDocumentAnalysisQueue } from "@repo/core/infra/ports/document-analyzer/mock-document-analyzer";
-import { MockTextCorrectionPort } from "@repo/core/infra/ports/text-correction/mock-text-correction";
+import { MockAIChatModule } from "@repo/core/infra/ai-module/mock-ai-module";
+import { MockDocumentAnalysisQueue } from "@repo/core/infra/document-analyzer/mock-document-analyzer";
+import { MockTextCorrectionPort } from "@repo/core/infra/text-correction/mock-text-correction";
 import { ChatMessageTable, ChatSessionTable, DocumentTable, UserTable } from "@repo/core/schema";
 import { bindPartial } from "@repo/shared";
 import PDFDocument from "pdfkit";

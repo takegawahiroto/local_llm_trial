@@ -76,9 +76,15 @@ export const registerDynamoDbDependencies = (
 ) => {
   const config = dynamodbConfig.parse(configInput);
 
-  const awsCreds = createCredentialChain(fromEnv(), fromIni(), fromInstanceMetadata());
+  // LocalStackの場合は固定のテストクレデンシャルを使用
+  const isLocalStack = config.dynamoDBEndpointUrl?.includes('localhost') || config.dynamoDBEndpointUrl?.includes('localstack');
+  const awsCreds = isLocalStack 
+    ? { accessKeyId: "test", secretAccessKey: "test" }
+    : createCredentialChain(fromEnv(), fromIni(), fromInstanceMetadata());
+  
   const ddb = DynamoDBDocumentClient.from(
     new DynamoDBClient({
+      region: "ap-northeast-1",
       credentials: awsCreds,
       endpoint: config.dynamoDBEndpointUrl,
     }),

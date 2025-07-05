@@ -19,14 +19,12 @@ import {
   type TextCorrectionPort,
   updateAnalysisResult,
 } from "@repo/core";
-import { PdfjsMetadataExtractorProcessorImpl } from "@repo/core/infra/ports/document-metadata/pdfjs-document-metadata";
-import { S3DocumentStorage } from "@repo/core/infra/ports/document-storage/s3-document-storage";
-import { AzureOpenAIMessageCorrection } from "@repo/core/infra/ports/text-correction/azure-openai-text-correction";
-import { APIAIModulePort } from "@repo/python-api-ai-module";
-import {
-  AwsBatchDocumentAnalysisQueue,
-  LocalDocumentAnalysisQueue,
-} from "@repo/python-document-parser";
+import { APIAIModulePort } from "@repo/core/infra/ai-module/python-api-ai-module";
+import { AwsBatchDocumentAnalysisQueue } from "@repo/core/infra/document-analyzer/aws-batch-document-analyzer";
+import { DockerDocumentAnalysisQueue } from "@repo/core/infra/document-analyzer/docker-document-analyzer";
+import { PdfjsMetadataExtractorProcessorImpl } from "@repo/core/infra/document-metadata/pdfjs-document-metadata";
+import { S3DocumentStorage } from "@repo/core/infra/document-storage/s3-document-storage";
+import { AzureOpenAIMessageCorrection } from "@repo/core/infra/text-correction/azure-openai-text-correction";
 import { bindPartial, type DependencyToken, DIContainer, resolveAll } from "@repo/shared";
 import { LRUCache } from "lru-cache";
 import { z } from "zod";
@@ -102,18 +100,8 @@ export const registerDependencies = (
 
   const aiModulePort = registerPort<AIModulePort>()(APIAIModulePort, [
     {
-      azureOpenAIApiKey: process.env.AZURE_OPENAI_API_KEY || "",
-      azureOpenAIEndpoint: config.aiModule.azureOpenAIEndpoint,
-      azureOpenAIAPIVersion: config.aiModule.azureOpenAIApiVersion,
-      azureOpenAIModelGPT4O: config.aiModule.azureOpenAIModelGPT4O,
-      azureOpenAIModelGPT4OMini: config.aiModule.azureOpenAIModelGPT4OMini,
-      azureOpenAIModelGPT41: config.aiModule.azureOpenAIModelGPT41,
-      awsBedrockRegion: config.aiModule.awsBedrockRegion,
-      awsBedrockModelId: config.aiModule.awsBedrockModelId,
-      sessionS3Bucket: config.aiModule.sessionS3Bucket,
-
+      pythonApiUrl: config.aiModule.baseUrl,
       internalApiUrlBase: config.internalApiBaseUrl,
-      s3EndpointUrl: config.s3EndpointUrl,
     },
   ]);
   const documentMetadataExtractor = registerPort<DocumentMetadataExtractor>()(
@@ -276,8 +264,8 @@ export const createLocalEnvDependencies = async (
       transactionManager: deps.transactionManager,
     },
     factory: async (deps) => {
-      return new LocalDocumentAnalysisQueue({
-        updateAnalysisResultUsecese: bindPartial(updateAnalysisResult, deps),
+      return new DockerDocumentAnalysisQueue({
+        updateAnalysisResultUsecase: bindPartial(updateAnalysisResult, deps),
         bedrockModelId: "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
         bedrockRegion: "us-east-1",
         s3Endpoint: parsedConfig.s3EndpointUrl,

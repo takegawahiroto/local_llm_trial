@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/client-ssm": "catalog:",
     "@aws-sdk/credential-providers": "catalog:",
     "@aws-sdk/lib-dynamodb": "catalog:",
     "@hono/node-server": "^1.14.4",
@@ -44,7 +45,8 @@
     "build": "tsup-node --clean",
     "dev": "pnpm setup-localstack && cross-env NODE_ENV=development cross-env LOG_FORMAT=dev cross-env LOG_LEVEL=debug tsx --watch src/main.ts",
     "setup-localstack": "bash ../../scripts/ensure-localstack.sh && tsx scripts/setup-localstack-resources.js",
-    "generate-openapi": "tsx scripts/generate-openapi.ts"
+    "generate-openapi": "tsx scripts/generate-openapi.ts",
+    "check-types": "tsc --noEmit --skipLibCheck"
   },
   "tsup": {
     "entry": [
