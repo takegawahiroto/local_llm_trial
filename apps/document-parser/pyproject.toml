@@ -10,4 +10,4 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-toyota-knowledge-transfer = { path = "../../python-algo/ags-only-toyota-knowledge-transfer-algo/" }
+toyota-knowledge-transfer = { path = "../../packages/python-algo/ags-only-toyota-knowledge-transfer-algo/" }

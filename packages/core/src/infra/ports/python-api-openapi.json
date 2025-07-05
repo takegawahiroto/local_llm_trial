@@ -1,0 +1,786 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FastAPI",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health Check",
+        "description": "Health check endpoint to verify the service is running.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/{session_id}/prepare": {
+      "post": {
+        "summary": "Chat Prepare",
+        "description": "Endpoint to handle chat interactions with a document based on the session ID.",
+        "operationId": "chat_prepare_chat__session_id__prepare_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatPrepareRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatPrepareResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/{session_id}/get_document": {
+      "post": {
+        "summary": "Get Document For Chat",
+        "description": "Endpoint to retrieve a document for chat based on the document ID.",
+        "operationId": "get_document_for_chat_chat__session_id__get_document_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatDocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatDocumentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/{session_id}/completion": {
+      "post": {
+        "summary": "Chat With Document",
+        "description": "Endpoint to handle chat interactions with a document based on the session ID.",
+        "operationId": "chat_with_document_chat__session_id__completion_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatWithDocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatWithDocumentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/{session_id}/summary": {
+      "post": {
+        "summary": "Export Sumarry",
+        "description": "Endpoint to handle chat interactions with a document based on the session ID.",
+        "operationId": "export_sumarry_chat__session_id__summary_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatExportSummaryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/select_page/{session_id}/get_pages": {
+      "post": {
+        "summary": "Get Selectable Pages",
+        "description": "Endpoint to retrieve selectable pages for a document by its ID.",
+        "operationId": "get_selectable_pages_select_page__session_id__get_pages_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSelectablePagesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSelectablePagesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/select_page/{session_id}": {
+      "post": {
+        "summary": "Select Page For Chat",
+        "description": "Endpoint to select a page for chat based on the document ID.",
+        "operationId": "select_page_for_chat_select_page__session_id__post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectPageForChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/select_page/{session_id}/is-chat-ready": {
+      "post": {
+        "summary": "Is Chat Ready",
+        "description": "Endpoint to check if chat is ready for a session using dialogue_planner.",
+        "operationId": "is_chat_ready_select_page__session_id__is_chat_ready_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatReadyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatReadyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ChatDocumentRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "user_department": {
+            "type": "string",
+            "title": "User Department"
+          },
+          "document_output_path": {
+            "type": "string",
+            "title": "Document Output Path"
+          },
+          "image_base_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Base Path"
+          },
+          "image_api_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Api Base Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "user_name",
+          "user_department",
+          "document_output_path"
+        ],
+        "title": "ChatDocumentRequest"
+      },
+      "ChatDocumentResponse": {
+        "properties": {
+          "document_markdown": {
+            "type": "string",
+            "title": "Document Markdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_markdown"
+        ],
+        "title": "ChatDocumentResponse"
+      },
+      "ChatExportSummary": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary"
+        ],
+        "title": "ChatExportSummary"
+      },
+      "ChatExportSummaryRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "user_department": {
+            "type": "string",
+            "title": "User Department"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "user_name",
+          "user_department"
+        ],
+        "title": "ChatExportSummaryRequest"
+      },
+      "ChatPrepareRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "user_department": {
+            "type": "string",
+            "title": "User Department"
+          },
+          "init_session": {
+            "type": "boolean",
+            "title": "Init Session"
+          },
+          "document_output_path": {
+            "type": "string",
+            "title": "Document Output Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "user_name",
+          "user_department",
+          "init_session",
+          "document_output_path"
+        ],
+        "title": "ChatPrepareRequest"
+      },
+      "ChatPrepareResponse": {
+        "properties": {
+          "is_chat_ready": {
+            "type": "boolean",
+            "title": "Is Chat Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_chat_ready"
+        ],
+        "title": "ChatPrepareResponse"
+      },
+      "ChatReadyRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "user_department": {
+            "type": "string",
+            "title": "User Department"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "user_name",
+          "user_department"
+        ],
+        "title": "ChatReadyRequest"
+      },
+      "ChatReadyResponse": {
+        "properties": {
+          "is_chat_ready": {
+            "type": "boolean",
+            "title": "Is Chat Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_chat_ready"
+        ],
+        "title": "ChatReadyResponse"
+      },
+      "ChatWithDocumentMessage": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "display_text": {
+            "type": "string",
+            "title": "Display Text",
+            "default": ""
+          },
+          "chat_finished": {
+            "type": "boolean",
+            "title": "Chat Finished",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatWithDocumentMessage"
+      },
+      "ChatWithDocumentRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "user_department": {
+            "type": "string",
+            "title": "User Department"
+          },
+          "user_message": {
+            "type": "string",
+            "title": "User Message"
+          },
+          "is_reloaded": {
+            "type": "boolean",
+            "title": "Is Reloaded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "user_name",
+          "user_department",
+          "user_message",
+          "is_reloaded"
+        ],
+        "title": "ChatWithDocumentRequest"
+      },
+      "ChatWithDocumentResponse": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatWithDocumentMessage"
+            },
+            "type": "array",
+            "title": "Messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "ChatWithDocumentResponse"
+      },
+      "DocumentContentPage": {
+        "properties": {
+          "page_number": {
+            "type": "integer",
+            "title": "Page Number"
+          },
+          "image_path": {
+            "type": "string",
+            "title": "Image Path"
+          },
+          "content_markdown": {
+            "type": "string",
+            "title": "Content Markdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_number",
+          "image_path",
+          "content_markdown"
+        ],
+        "title": "DocumentContentPage"
+      },
+      "DocumentSelectablePagesRequest": {
+        "properties": {
+          "document_output_path": {
+            "type": "string",
+            "title": "Document Output Path"
+          },
+          "image_base_path": {
+            "type": "string",
+            "title": "Image Base Path"
+          },
+          "image_api_base_url": {
+            "type": "string",
+            "title": "Image Api Base Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_output_path",
+          "image_base_path",
+          "image_api_base_url"
+        ],
+        "title": "DocumentSelectablePagesRequest"
+      },
+      "DocumentSelectablePagesResponse": {
+        "properties": {
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentContentPage"
+            },
+            "type": "array",
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages"
+        ],
+        "title": "DocumentSelectablePagesResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "SelectPageForChatRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "user_department": {
+            "type": "string",
+            "title": "User Department"
+          },
+          "chat_session_id": {
+            "type": "string",
+            "title": "Chat Session Id"
+          },
+          "document_output_path": {
+            "type": "string",
+            "title": "Document Output Path"
+          },
+          "start_page": {
+            "type": "integer",
+            "title": "Start Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "user_name",
+          "user_department",
+          "chat_session_id",
+          "document_output_path",
+          "start_page"
+        ],
+        "title": "SelectPageForChatRequest"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

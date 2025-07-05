@@ -13,11 +13,10 @@
     "@aws-sdk/credential-providers": "catalog:",
     "@aws-sdk/lib-dynamodb": "catalog:",
     "@hono/node-server": "^1.14.4",
+    "@hono/zod-openapi": "^0.19.9",
     "@hono/zod-validator": "^0.7.0",
     "@repo/basic-auth": "workspace:^",
     "@repo/core": "workspace:^",
-    "@repo/python-api-ai-module": "workspace:^",
-    "@repo/python-document-parser": "workspace:^",
     "@repo/shared": "workspace:^",
     "dotenv": "^16.5.0",
     "dotenv-expand": "^12.0.2",
@@ -44,7 +43,8 @@
     "test": "pnpm setup-localstack && cross-env NODE_ENV=development vitest run",
     "build": "tsup-node --clean",
     "dev": "pnpm setup-localstack && cross-env NODE_ENV=development cross-env LOG_FORMAT=dev cross-env LOG_LEVEL=debug tsx --watch src/main.ts",
-    "setup-localstack": "bash ../../scripts/ensure-localstack.sh && tsx scripts/setup-localstack-resources.js"
+    "setup-localstack": "bash ../../scripts/ensure-localstack.sh && tsx scripts/setup-localstack-resources.js",
+    "generate-openapi": "tsx scripts/generate-openapi.ts"
   },
   "tsup": {
     "entry": [

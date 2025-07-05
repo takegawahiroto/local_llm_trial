@@ -1,0 +1,11 @@
+{
+  "name": "@repo/python-api",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "uv run fastapi dev api_algo/app.py",
+    "start": "uv run fastapi run api_algo/app.py",
+    "test": "uv run pytest",
+    "install": "uv sync"
+  }
+}
