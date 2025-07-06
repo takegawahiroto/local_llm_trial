@@ -37,7 +37,7 @@ if not is_child:
     args_parser.add_argument(
         "--pyproj",
         type=str,
-        required=True,
+        default=".",
         help="Path to the Python project root (e.g., ./app/python/api)",
     )
     args_parser.add_argument(

@@ -1,8 +1,12 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "ui": "tui",
+  "envMode": "strict",
   "globalEnv": [
     "PROJECT_ROOT",
-    "LOCALSTACK_HOST",
+    "LOCALSTACK_HOST"
+  ],
+  "globalPassThroughEnv": [
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
     "AWS_REGION",
@@ -11,7 +15,8 @@
   "tasks": {
     "dev": {
       "dependsOn": [
-        "build"
+        "//#prepare-dev",
+        "gen"
       ],
       "persistent": true,
       "cache": false
@@ -21,20 +26,17 @@
         "build"
       ]
     },
-    "schema": {},
-    "docker": {
-      "cache": false
-    },
     "build": {
       "dependsOn": [
         "^build"
       ],
       "outputs": [
         "dist/**"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!README.md"
+      ]
+    },
+    "gen": {
+      "dependsOn": [
+        "@repo/shared#build"
       ]
     },
     "check": {
@@ -58,8 +60,12 @@
         "__dep-graph"
       ]
     },
-    "install": {
-      "cache": false
+    "//#prepare-dev": {
+      "cache": false,
+      "env": [
+        "AZURE_OPENAI_API_KEY",
+        "AZURE_SPEECH_API_KEY"
+      ]
     },
     "//#biome-check": {},
     "//#biome-check:fix": {

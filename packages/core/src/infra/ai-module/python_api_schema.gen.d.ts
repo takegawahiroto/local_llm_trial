@@ -11,10 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Health Check
-         * @description Health check endpoint to verify the service is running.
-         */
+        /** Health Check */
         get: operations["health_check_health_get"];
         put?: never;
         post?: never;

@@ -4,7 +4,6 @@
   "packageManager": "pnpm@10.11.0",
   "type": "module",
   "bin": {
-    "zod-to-pydantic-settings": "./dist/config/cli-pydantic.js",
     "fastapi-to-ts": "./scripts/fastapi-to-ts.py"
   },
   "imports": {
@@ -19,14 +18,22 @@
     "./infra/*": {
       "types": "./src/infra/*.ts",
       "default": "./dist/infra/*.js"
+    },
+    "./config": {
+      "types": "./src/config/index.ts",
+      "default": "./dist/config/index.js"
+    },
+    "./typed-api": {
+      "types": "./src/typed-api/index.ts",
+      "default": "./dist/typed-api/index.js"
     }
   },
   "scripts": {
     "test": "vitest run",
+    "build": "rm -fr dist/ && tsc",
     "dev": "tsc --watch",
-    "build:clean": "node -e 'fs.rmSync(\"dist\", { recursive: true, force: true })'",
-    "build": "pnpm build:clean && tsc",
-    "check-types": "tsc --noEmit --skipLibCheck"
+    "check-types": "tsc --noEmit --skipLibCheck",
+    "postinstall": "pnpm build"
   },
   "dependencies": {
     "lru-cache": "catalog:",
@@ -34,17 +41,29 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@aws-sdk/lib-dynamodb": "catalog:",
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/client-ssm": "catalog:",
     "@types/node": "catalog:",
+    "hono": "catalog:",
     "pino": "^9.7.0",
     "typescript": "catalog:",
-    "vitest": "catalog:"
-  },
-  "peerDependencies": {
-    "@aws-sdk/client-dynamodb": "^3.0.0",
-    "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "vitest": "catalog:",
+    "zod-to-json-schema": "^3.24.6",
     "drizzle-orm": "^0.43.0"
   },
-  "peerDependenciesMeta": {
+  "DISABLED:peerDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/client-ssm": "^3.0.0",
+    "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "drizzle-orm": "^0.43.0",
+    "hono": "catalog:",
+    "zod-to-json-schema": "^3.24.6"
+  },
+  "DISABLED:peerDependenciesMeta": {
+    "@aws-sdk/client-ssm": {
+      "optional": true
+    },
     "drizzle-orm": {
       "optional": true
     },
@@ -52,6 +71,12 @@
       "optional": true
     },
     "@aws-sdk/lib-dynamodb": {
+      "optional": true
+    },
+    "hono": {
+      "optional": true
+    },
+    "zod-to-json-schema": {
       "optional": true
     }
   }

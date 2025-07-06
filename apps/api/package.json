@@ -4,62 +4,38 @@
   "packageManager": "pnpm@10.11.0",
   "type": "module",
   "exports": {
-    "./types": {
-      "types": "./src/types.ts"
+    ".": {
+      "types": "./src/app.ts"
     }
   },
+  "scripts": {
+    "dev": "tsx watch --env-file ../../.env.gen src/main.ts",
+    "test": "vitest run",
+    "build": "rm -fr dist/ && tsc",
+    "check-types": "tsc --noEmit --skipLibCheck",
+    "gen": "tsx src/internal-api.ts"
+  },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "catalog:",
-    "@aws-sdk/client-ssm": "catalog:",
-    "@aws-sdk/credential-providers": "catalog:",
-    "@aws-sdk/lib-dynamodb": "catalog:",
     "@hono/node-server": "^1.14.4",
     "@hono/zod-openapi": "^0.19.9",
     "@hono/zod-validator": "^0.7.0",
     "@repo/basic-auth": "workspace:^",
     "@repo/core": "workspace:^",
     "@repo/shared": "workspace:^",
-    "@repo/typed-api": "workspace:^",
-    "dotenv": "^16.5.0",
-    "dotenv-expand": "^12.0.2",
     "hono": "catalog:",
-    "lru-cache": "catalog:",
     "source-map-support": "^0.5.21",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@aws-sdk/client-dynamodb": "catalog:",
     "@aws-sdk/client-s3": "catalog:",
-    "@electric-sql/pglite": "^0.3.2",
-    "@types/node": "catalog:",
+    "@aws-sdk/client-ssm": "catalog:",
+    "@aws-sdk/credential-providers": "catalog:",
+    "@aws-sdk/lib-dynamodb": "catalog:",
     "@types/pdfkit": "^0.14.0",
-    "@types/pg": "^8.15.4",
-    "concurrently": "^9.2.0",
-    "cross-env": "^7.0.3",
+    "add": "^2.0.6",
     "pdfkit": "^0.17.1",
-    "tsup": "^8.5.0",
-    "tsx": "^4.20.3",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "scripts": {
-    "test": "pnpm setup-localstack && cross-env NODE_ENV=development vitest run",
-    "build": "tsup-node --clean",
-    "dev": "pnpm setup-localstack && cross-env NODE_ENV=development cross-env LOG_FORMAT=dev cross-env LOG_LEVEL=debug tsx --watch src/main.ts",
-    "setup-localstack": "bash ../../scripts/ensure-localstack.sh && tsx scripts/setup-localstack-resources.js",
-    "generate-openapi": "tsx scripts/generate-openapi.ts",
-    "check-types": "tsc --noEmit --skipLibCheck",
-    "schema": "shared-config-gen --schema ./src/config-schema.ts --app api"
-  },
-  "tsup": {
-    "entry": [
-      "src/main.ts"
-    ],
-    "format": [
-      "esm"
-    ],
-    "platform": "node",
-    "sourcemap": true,
-    "clean": true,
-    "target": "es2022"
   }
 }

@@ -7,11 +7,22 @@ import shutil
 import traceback
 import unicodedata
 import tempfile
+
 import requests
+import dotenv
+
 from knowledge_transfer import DocumentUploadResult, DocumentUploader, LLMServiceAdapter
 from anthropic import AnthropicBedrock
+from pydantic import BaseModel
 
-from document_parser.settings import Settings
+from .settings import Settings
+from .internal_api_client import InternalAPIHttpClient, UpdateDocumentStatusInput
+
+
+class Args(BaseModel):
+    pdf_s3_uri: str
+    output_s3_uri: str
+    document_id: str
 
 
 logging.basicConfig(level=logging.INFO)
@@ -19,6 +30,11 @@ log = logging.getLogger(__name__)
 
 
 def main():
+    if os.getenv("ENVIRONMENT") == "development":
+        dirname = os.path.dirname(__file__)
+        env_path = os.path.join(dirname, "..", "..", "..", ".env.gen")
+        dotenv.load_dotenv(path=env_path, override=True)
+
     settings = Settings()  # type: ignore
     s3_client = boto3.client(
         "s3",
@@ -27,19 +43,21 @@ def main():
         aws_secret_access_key="dummy" if settings.S3_ENDPOINT_URL else None,
     )
 
-    intput_s3_uri = settings.PDF_S3_PATH
+    arg1 = sys.argv[1]
+    args = Args.model_validate_json(arg1)
+    intput_s3_uri = args.pdf_s3_uri
     if not intput_s3_uri.startswith("s3://"):
         log.error("The file path must start with 's3://'.")
         sys.exit(1)
 
-    output_s3_uri = settings.OUTPUT_S3_PATH
+    output_s3_uri = args.output_s3_uri
     if not output_s3_uri.startswith("s3://"):
         log.error("The output path must start with 's3://'.")
         sys.exit(1)
     if output_s3_uri.endswith("/"):
         output_s3_uri = output_s3_uri[:-1]
 
-    document_id = settings.DOCUMENT_ID
+    document_id = args.document_id
 
     try:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -54,11 +72,11 @@ def main():
 
             local_json_path = os.path.join(tmpdir, "document_upload_result.json")
 
-            client = AnthropicBedrock(aws_region=settings.AWS_CLAUDE_REGION)
+            client = AnthropicBedrock(aws_region=settings.AWS_BEDROCK_REGION)
             llm_service = LLMServiceAdapter(client)
             document_uploader = DocumentUploader(
                 llm_service=llm_service,
-                model_name=settings.AWS_CLAUDE_MODEL_SONNET,
+                model_name=settings.AWS_BEDROCK_MODEL_ID_SONNET,
                 batch_size=40,
                 max_workers=40,
             )
@@ -187,11 +205,14 @@ def content_summary_from_result(result: DocumentUploadResult) -> str:
 
 def update_document_analysis_status(api_base_url: str, document_id: str, result: dict):
     """Call internal API to update document analysis status"""
-    payload = {"documentId": document_id, "result": result}
-
+    client = InternalAPIHttpClient(api_base_url + "/internal-api")
     try:
-        response = requests.post(api_base_url, json=payload, timeout=30)
-        response.raise_for_status()
+        client.update_document_status(
+            UpdateDocumentStatusInput(
+                documentId=document_id,
+                result=result,
+            )
+        )
         log.info(f"Successfully updated document status for {document_id}")
     except requests.exceptions.RequestException as e:
         log.error(f"Failed to update document status: {e}")

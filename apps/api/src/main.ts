@@ -1,38 +1,27 @@
 import "source-map-support/register.js";
 
 import { serve } from "@hono/node-server";
-import { registerUserAuthInfo } from "@repo/basic-auth";
 import { createLogger, DIContainer } from "@repo/shared";
 import { createApp } from "./app.js";
 
-import { loadConfig, overrideLocalEnvDependencies, registerProdDependencies } from "./config.js";
+import { loadApiConfig, overrideApiLocalDependencies, registerApiDependencies } from "./config.js";
+import { setupLocalstack } from "./setup-localstack.js";
 
 const logger = createLogger("main");
 
 const main = async () => {
   const isDev = process.env.NODE_ENV === "development";
   const container = new DIContainer();
-  const config = await loadConfig(isDev ? "env" : "ssm", process.env.SSM_ENDPOINT);
-  const deps = registerProdDependencies(container, config);
+  const config = await loadApiConfig(isDev);
+  const deps = registerApiDependencies(container, config);
   if (isDev) {
-    overrideLocalEnvDependencies(container, deps);
+    overrideApiLocalDependencies(container, deps);
   }
 
   const registry = await container.resolveAll(deps);
 
   if (isDev) {
-    try {
-      await registerUserAuthInfo({
-        input: {
-          userId: "pksha",
-          username: "pksha",
-          password: "pksha1234",
-        },
-        ...registry,
-      });
-    } catch {
-      logger.warn("User 'pksha' already exists or registration failed.");
-    }
+    await setupLocalstack(registry);
   }
 
   const app = await createApp(registry);
@@ -47,4 +36,9 @@ const main = async () => {
   );
 };
 
-main();
+if ((import.meta as unknown as { main: boolean }).main) {
+  main().catch((error) => {
+    logger.error("Error starting the server:", error);
+    process.exit(1);
+  });
+}

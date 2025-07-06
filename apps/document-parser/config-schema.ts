@@ -8,11 +8,10 @@ export const configSchema = z.object({
 
   internalApiBaseUrl: z.string().url(),
 
-  args: z.object({
-    pdfS3Path: z.string().min(1),
-    outputS3Path: z.string().min(1),
-    documentId: z.string().min(1),
-  }),
-
   s3EndpointUrl: z.string().optional(),
 });
+
+if ((import.meta as unknown as { main: boolean }).main) {
+  const { zodToPydanticSettings } = await import("@repo/shared")
+  zodToPydanticSettings(configSchema, { outputFile: "./document_parser/settings.py", });
+}

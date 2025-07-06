@@ -13,17 +13,17 @@ import { CLIRunner, createApp, type SimpleHttpServer } from "./index.js";
 const schemas = {
   add: {
     input: z.object({ a: z.number(), b: z.number() }),
-    output: z.number(),
+    output: z.object({ result: z.number() }),
   },
   hello: {
-    input: z.string(),
+    input: z.object({ name: z.string() }),
     output: z.object({ msg: z.string() }),
   },
 } as const;
 
 const handlers = {
-  add: ({ a, b }: { a: number; b: number }) => a + b,
-  hello: (name: string) => ({ msg: `hello ${name}` }),
+  add: ({ a, b }: { a: number; b: number }) => ({ result: a + b }),
+  hello: ({ name }: { name: string }) => ({ msg: `hello ${name}` }),
 } as const;
 
 /* ───────────────────────
@@ -34,7 +34,7 @@ describe("TypedAPI.handle", () => {
 
   it("正常系: 型安全に呼び出せる", async () => {
     const res = await api.handle("add", { a: 1, b: 2 });
-    expect(res).toBe(3);
+    expect(res.result).toBe(3);
   });
 
   it("バリデーション失敗時に例外が投げられる", async () => {
@@ -87,7 +87,9 @@ describe("SimpleHttpServer", () => {
   it("200 が返り、結果が JSON で取得できる", async () => {
     const res = await request({ type: "add", data: { a: 5, b: 7 } });
     expect(res.statusCode).toBe(200);
-    expect((res.body as { data: number }).data).toBe(12);
+    console.log("BODY:", res.body);
+    const data = schemas.add.output.parse((res.body as { data: unknown }).data);
+    expect(data.result).toBe(12);
   });
 
   it("バリデーションエラーで 400", async () => {
@@ -115,13 +117,13 @@ describe("SimpleHttpServer", () => {
    ─────────────────────── */
 describe("CLIRunner", () => {
   it("標準出力に JSON が出る (成功)", async () => {
-    const spyLog = vi.spyOn(console, "log").mockImplementation(() => {});
-    const spyErr = vi.spyOn(console, "error").mockImplementation(() => {});
+    const spyLog = vi.spyOn(console, "log").mockImplementation(() => { });
+    const spyErr = vi.spyOn(console, "error").mockImplementation(() => { });
     const exitSpy = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
       throw new Error(`process.exit: ${code}`); // exit を例外化
     }) as never);
 
-    const env = JSON.stringify({ type: "hello", data: "bob" });
+    const env = JSON.stringify({ type: "hello", data: { name: "bob" } });
     process.argv[2] = env;
     const runner = new CLIRunner(schemas, handlers);
 
@@ -137,7 +139,7 @@ describe("CLIRunner", () => {
   });
 
   it("エラー時は exit 1 になる", async () => {
-    const spyErr = vi.spyOn(console, "error").mockImplementation(() => {});
+    const spyErr = vi.spyOn(console, "error").mockImplementation(() => { });
     const exitSpy = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
       throw new Error(`process.exit: ${code}`); // exit を例外化
     }) as never);
@@ -172,7 +174,7 @@ describe("Python Client Generation", () => {
   it("generatePythonClient がファイルを生成する", async () => {
     const app = createApp(schemas);
 
-    await app.generatePythonClient(pythonFilePath, { clientName: "TestAPI" });
+    await app.generatePythonClient({ outputPath: pythonFilePath, clientName: "TestAPI" });
 
     // ファイルが生成されているか確認
     const stats = await fs.stat(pythonFilePath);
@@ -190,7 +192,7 @@ describe("Python Client Generation", () => {
   it("生成されたPythonコードの構文チェック", async () => {
     const app = createApp(schemas);
 
-    await app.generatePythonClient(pythonFilePath, { clientName: "TestAPI" });
+    await app.generatePythonClient({ outputPath: pythonFilePath, clientName: "TestAPI" });
 
     // Python構文チェック
     const { execSync } = await import("node:child_process");
@@ -205,7 +207,7 @@ describe("Python Client Generation", () => {
     const app = createApp(schemas);
 
     const customFilePath = path.join(tempDir, "custom_client.py");
-    await app.generatePythonClient(customFilePath, { clientName: "CustomClient" });
+    await app.generatePythonClient({ outputPath: customFilePath, clientName: "CustomClient" });
 
     const content = await fs.readFile(customFilePath, "utf8");
     expect(content).toContain("class CustomClient");
@@ -240,7 +242,7 @@ describe("Python Client Integration", () => {
   it("HTTPサーバーとPython HTTPクライアントの統合テスト", async () => {
     // Python clientの生成
     const app = createApp(schemas);
-    await app.generatePythonClient(pythonFilePath, { clientName: "TestAPI" });
+    await app.generatePythonClient({ outputPath: pythonFilePath, clientName: "TestAPI" });
 
     // 生成されたPythonクライアントファイルの内容確認
     const content = await fs.readFile(pythonFilePath, "utf8");
@@ -253,7 +255,7 @@ describe("Python Client Integration", () => {
   it("CLIランナーとPython CLIクライアントの統合テスト", async () => {
     // Python clientの生成
     const app = createApp(schemas);
-    await app.generatePythonClient(pythonFilePath, { clientName: "TestAPI" });
+    await app.generatePythonClient({ outputPath: pythonFilePath, clientName: "TestAPI" });
 
     // 生成されたPythonクライアントファイルの内容確認
     const content = await fs.readFile(pythonFilePath, "utf8");
@@ -284,7 +286,7 @@ describe("Python Client Error Handling", () => {
     const invalidPath = "/nonexistent/directory/client.py";
 
     // エラーが発生することを期待
-    await expect(app.generatePythonClient(invalidPath)).rejects.toThrow();
+    await expect(app.generatePythonClient({ outputPath: invalidPath })).rejects.toThrow();
   });
 
   it("空のスキーマでの生成", async () => {
@@ -294,7 +296,7 @@ describe("Python Client Error Handling", () => {
     const pythonPath = path.join(tempDir, "empty_client.py");
 
     // 空のスキーマでも正常に生成されるべき
-    await expect(app.generatePythonClient(pythonPath)).resolves.not.toThrow();
+    await expect(app.generatePythonClient({ outputPath: pythonPath })).resolves.not.toThrow();
 
     // 生成されたファイルの内容を確認
     const content = await fs.readFile(pythonPath, "utf8");
@@ -339,7 +341,7 @@ describe("Python Client Error Handling", () => {
     const pythonPath = path.join(tempDir, "complex_client.py");
 
     // 複雑なスキーマでも正常に生成されるべき
-    await expect(app.generatePythonClient(pythonPath)).resolves.not.toThrow();
+    await expect(app.generatePythonClient({ outputPath: pythonPath })).resolves.not.toThrow();
 
     // 生成されたファイルの内容を確認
     const content = await fs.readFile(pythonPath, "utf8");

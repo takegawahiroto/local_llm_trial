@@ -1,11 +1,7 @@
 import { readFileSync, unlinkSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import {
-  type EnvGenConfig,
-  generateAndWriteEnvGenFile,
-  generatePydanticSettings,
-} from "./config-generator.js";
+import { type EnvGenConfig, zodToEnvfile, zodToPydanticSettings } from "./config-generator.js";
 
 describe("config-generator", () => {
   const testSchema = z.object({
@@ -36,7 +32,7 @@ describe("config-generator", () => {
 
   describe("generatePydanticSettings", () => {
     it("should generate Pydantic BaseSettings class", () => {
-      const result = generatePydanticSettings(testSchema);
+      const result = zodToPydanticSettings(testSchema, {});
 
       expect(result).toContain("class Settings(BaseSettings):");
       expect(result).toContain("DATABASE_HOST: str");
@@ -48,7 +44,7 @@ describe("config-generator", () => {
     });
 
     it("should use custom class name", () => {
-      const result = generatePydanticSettings(testSchema, "AppSettings");
+      const result = zodToPydanticSettings(testSchema, { className: "AppSettings" });
 
       expect(result).toContain("class AppSettings(BaseSettings):");
     });
@@ -73,7 +69,7 @@ describe("config-generator", () => {
         },
       ];
 
-      generateAndWriteEnvGenFile(configs, testOutputPath);
+      zodToEnvfile(configs, { outputPath: testOutputPath });
 
       const fileContent = readFileSync(testOutputPath, "utf-8");
       expect(fileContent).toContain("DATABASE_HOST=localhost");
@@ -90,7 +86,7 @@ describe("config-generator", () => {
         },
       ];
 
-      generateAndWriteEnvGenFile(configs, testOutputPath);
+      zodToEnvfile(configs, { outputPath: testOutputPath });
 
       const fileContent = readFileSync(testOutputPath, "utf-8");
       expect(fileContent).toContain("APP_CONFIG=");
@@ -110,7 +106,7 @@ describe("config-generator", () => {
         },
       ];
 
-      generateAndWriteEnvGenFile(configs, testOutputPath);
+      zodToEnvfile(configs, { outputPath: testOutputPath });
 
       const fileContent = readFileSync(testOutputPath, "utf-8");
       expect(fileContent).toContain("API_PORT=3000");
@@ -126,7 +122,7 @@ describe("config-generator", () => {
         },
       ];
 
-      generateAndWriteEnvGenFile(configs);
+      zodToEnvfile(configs, { outputPath: ".env.gen" });
 
       const fileContent = readFileSync(".env.gen", "utf-8");
       expect(fileContent).toContain("TEST=value");

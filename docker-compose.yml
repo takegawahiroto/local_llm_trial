@@ -26,35 +26,36 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:8001"]
 
   # Application services
-  python-api:
-    build:
-      context: ./apps/python-api/docker
-      dockerfile: ../Dockerfile
-    ports:
-      - "8002:8000"
-    env_file:
-      - .env.gen
-      - .env.local
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-
   api:
     build:
-      context: ./apps/api/docker
+      context: ./out
       dockerfile: ../Dockerfile
-    container_name: api-dev
+      target: api
     ports:
       - "3000:3000"
     env_file:
-      - .env.gen
-      - .env.local
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      - ./.env.docker.gen
+    profiles:
+      - test
+
+  python-api:
+    build:
+      context: ./out
+      dockerfile: ../Dockerfile
+      target: python-api
+    ports:
+      - "8002:8000"
+    env_file:
+      - ./.env.docker.gen
+    profiles:
+      - test
 
   document-parser:
     build:
-      context: ./apps/document-parser/docker
+      context: ./out
       dockerfile: ../Dockerfile
+      target: document-parser
     env_file:
-      - .env.gen
-      - .env.local
+      - ./.env.docker.gen
+    profiles:
+      - batch

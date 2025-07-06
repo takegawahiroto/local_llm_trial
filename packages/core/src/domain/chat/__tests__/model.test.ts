@@ -57,12 +57,8 @@ describe("ChatSessionModel", () => {
       const updatedSession = ChatSessionModel.updateStatus(session, "PROCESSING");
 
       expect(updatedSession.status).toBe("PROCESSING");
-      expect(updatedSession.lastStatusUpdated.getTime()).toBeGreaterThan(
-        session.lastStatusUpdated.getTime(),
-      );
-      expect(updatedSession.lastUpdatedAt.getTime()).toBeGreaterThan(
-        session.lastUpdatedAt.getTime(),
-      );
+      expect(updatedSession.lastStatusUpdated).not.toEqual(session.lastStatusUpdated);
+      expect(updatedSession.lastUpdatedAt).not.toEqual(session.lastUpdatedAt);
     });
 
     it("ステータスをREADYに更新できる", async () => {

@@ -28,10 +28,10 @@ import {
   selectPage,
   sendMessage,
   UpsertUserInputSchema,
+  updateAnalysisResult,
   updateChatSessionStatus,
   uploadDocument,
   upsertUser,
-  updateAnalysisResult,
 } from "@repo/core";
 import { createLogger } from "@repo/shared";
 import { Hono } from "hono";
@@ -58,16 +58,18 @@ export const createApp = async (deps: ApiDependencies) => {
   const internalApi = await internalApp
     .withHandlers({
       updateDocumentStatus: async (input) => {
-        return await updateAnalysisResult({
+        await updateAnalysisResult({
           input,
           ...deps,
         });
+        return { status: "ok" } as const;
       },
       updateSessionStatus: async (input) => {
-        return await updateChatSessionStatus({
+        await updateChatSessionStatus({
           input,
           ...deps,
         });
+        return { status: "ok" } as const;
       },
     })
     .toHonoApp();

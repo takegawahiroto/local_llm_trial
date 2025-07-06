@@ -4,14 +4,24 @@ import os
 from urllib.parse import urlparse
 from typing import Literal, Optional
 
-import requests
 from openai import AzureOpenAI
 from anthropic import AnthropicBedrock
 
 from .settings import Settings
+from .internal_api_client import InternalAPIHttpClient, UpdateSessionStatusInput
+
+from knowledge_transfer import (
+    LLMServiceAdapter,
+    GUIDialoguePlannerImpl,
+    DocumentUploadResult,
+    DialogueRunner,
+)
+from knowledge_transfer.services.session import SessionDataService, UserInfo
 
 # 環境変数チェック
-IS_TEST_MODE = os.getenv("ENVIRONMENT") == "test" or os.getenv("ENVIRONMENT") == "generate"
+IS_TEST_MODE = (
+    os.getenv("ENVIRONMENT") == "test" or os.getenv("ENVIRONMENT") == "generate"
+)
 
 if IS_TEST_MODE:
     from unittest.mock import Mock
@@ -30,38 +40,35 @@ if IS_TEST_MODE:
     )
     DialogueRunner.return_value.run_background_tasks.return_value = None
 
-    GUIDialoguePlannerImpl = Mock()
-    LLMServiceAdapter = Mock()
-    SessionDataService = Mock()
-    UserInfo = Mock()
-    DocumentUploadResult = Mock()
-else:
-    from knowledge_transfer import (
-        LLMServiceAdapter,
-        GUIDialoguePlannerImpl,
-        DocumentUploadResult,
-        DialogueRunner,
-    )
-    from knowledge_transfer.services.session import SessionDataService, UserInfo
-
 
 def load_settings():
     if IS_TEST_MODE or os.getenv("ENVIRONMENT") == "generate":
         return Settings(
             AZURE_OPENAI_API_KEY=os.getenv("AZURE_OPEN_AI_API_KEY", "test_key"),
-            AZURE_OPENAI_API_VERSION=os.getenv("AZURE_OPEN_AI_API_VERSION", "2024-10-01"),
-            AZURE_OPENAI_ENDPOINT=os.getenv("AZURE_OPEN_AI_ENDPOINT", "https://test.endpoint"),
+            AZURE_OPENAI_API_VERSION=os.getenv(
+                "AZURE_OPEN_AI_API_VERSION", "2024-10-01"
+            ),
+            AZURE_OPENAI_ENDPOINT=os.getenv(
+                "AZURE_OPEN_AI_ENDPOINT", "https://test.endpoint"
+            ),
             AZURE_OPENAI_MODEL_GPT4O=os.getenv("AZURE_OPEN_AI_MODEL_GPT4O", "gpt-4o"),
-            AZURE_OPENAI_MODEL_GPT4O_MINI=os.getenv("AZURE_OPEN_AI_MODEL_GPT4O_MINI", "gpt-4o-mini"),
+            AZURE_OPENAI_MODEL_GPT4O_MINI=os.getenv(
+                "AZURE_OPEN_AI_MODEL_GPT4O_MINI", "gpt-4o-mini"
+            ),
             AZURE_OPENAI_MODEL_GPT41=os.getenv("AZURE_OPEN_AI_MODEL_GPT41", "gpt-4-1"),
             AWS_BEDROCK_REGION=os.getenv("AWS_BEDROCK_REGION", "us-west-2"),
-            AWS_BEDROCK_MODEL_ID=os.getenv("AWS_BEDROCK_MODEL_ID", "anthropic.claude-2"),
+            AWS_BEDROCK_MODEL_ID=os.getenv(
+                "AWS_BEDROCK_MODEL_ID", "anthropic.claude-2"
+            ),
             SESSION_S3_BUCKET=os.getenv("SESSION_S3_BUCKET", "test-session-bucket"),
-            INTERNAL_API_BASE_URL=os.getenv("INTERNAL_API_BASE_URL", "http://localhost:8000"),
+            INTERNAL_API_BASE_URL=os.getenv(
+                "INTERNAL_API_BASE_URL", "http://localhost:8000"
+            ),
             S3_ENDPOINT_URL=os.getenv("S3_ENDPOINT_URL", None),
         )
     else:
-        return Settings() # type: ignore
+        return Settings()  # type: ignore
+
 
 settings = load_settings()
 
@@ -222,10 +229,7 @@ def _load_from_s3(s3_uri: str) -> DocumentUploadResult:
 def request_update_chat_session_status(
     session_id: str, status: Literal["READY", "PROCESSING"]
 ) -> None:
-    requests.post(
-        f"{settings.INTERNAL_API_URL_BASE}/internal/update-session-status",
-        json={
-            "sessionId": session_id,
-            "status": status,
-        },
+    client = InternalAPIHttpClient(settings.INTERNAL_API_BASE_URL + "/internal-api")
+    client.update_session_status(
+        UpdateSessionStatusInput(sessionId=session_id, status=status)
     )

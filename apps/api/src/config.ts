@@ -1,13 +1,13 @@
-import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import {
   coreConfigSchema,
-  overrideLocalDevDependencies,
+  overrideCoreLocalDependencies,
   registerCoreDependencies,
 } from "@repo/core";
 import type { DIContainer, ResolvedDependencies } from "@repo/shared";
+import { loadConfig } from "@repo/shared/config";
 import { z } from "zod";
 
-export type ApiDependencies = ResolvedDependencies<ReturnType<typeof registerProdDependencies>>;
+export type ApiDependencies = ResolvedDependencies<ReturnType<typeof registerApiDependencies>>;
 
 export const apiConfigSchema = coreConfigSchema.extend({
   azureSpeechApiKey: z.string().min(1),
@@ -15,31 +15,16 @@ export const apiConfigSchema = coreConfigSchema.extend({
   port: z.coerce.number().optional().default(3000),
 });
 
-export const loadConfig = async (source?: "env" | "ssm", ssmEndpoint?: string) => {
-  if (source === "env") {
-    const configStr = process.env.API_CONFIG;
-    if (!configStr) {
-      throw new Error(`Environment variable API_CONFIG is not set`);
-    }
-    return apiConfigSchema.parse(JSON.parse(configStr));
-  }
-  const ssmParameterName = process.env.SSM_PARAMETER_NAME || "not-set";
-  const ssmClient = new SSMClient({ endpoint: ssmEndpoint });
-  const command = new GetParameterCommand({
-    Name: ssmParameterName,
-    WithDecryption: true,
-  });
-  const response = await ssmClient.send(command);
-  if (!response.Parameter?.Value) {
-    throw new Error(`Parameter ${ssmParameterName} not found or empty`);
-  }
-  const config = JSON.parse(response.Parameter?.Value);
-  return apiConfigSchema.parse(config);
-};
-
-export const registerProdDependencies = (
+/**
+ * APIで利用する依存関係を登録する
+ *
+ * @param container - DIコンテナ
+ * @param config - APIの設定
+ * @return 登録された依存トークン
+ */
+export const registerApiDependencies = (
   container: DIContainer,
-  config: Partial<z.infer<typeof apiConfigSchema>>,
+  config: z.infer<typeof apiConfigSchema>,
 ) => {
   const parsedConfig = apiConfigSchema.parse(config);
   const deps = registerCoreDependencies(container, parsedConfig);
@@ -50,9 +35,28 @@ export const registerProdDependencies = (
   };
 };
 
-export const overrideLocalEnvDependencies = (
-  diContainer: DIContainer,
-  prodDeps: ReturnType<typeof registerProdDependencies>,
+/**
+ * API依存関係をローカル開発用に上書きする
+ *
+ * @param container - DIコンテナ
+ * @param coreTokens - Coreの依存トークン
+ * @return 上書きされた依存トークン
+ */
+export const overrideApiLocalDependencies = (
+  container: DIContainer,
+  coreTokens: ReturnType<typeof registerCoreDependencies>,
 ) => {
-  overrideLocalDevDependencies(diContainer, prodDeps);
+  return overrideCoreLocalDependencies(container, coreTokens);
+};
+
+export const loadApiConfig = async (isDev: boolean) => {
+  return await loadConfig(
+    apiConfigSchema,
+    isDev
+      ? { type: "env", envName: "API_CONFIG" }
+      : {
+          type: "ssm",
+          ssmParameterName: process.env.SSM_PARAMETER_NAME || "not-set",
+        },
+  );
 };

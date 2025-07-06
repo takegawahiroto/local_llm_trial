@@ -9,8 +9,8 @@ import type { JsonSchema7Type } from "zod-to-json-schema";
 
 /* ========= 型定義 ========= */
 export interface EndpointSchema {
-  input: z.ZodType<unknown>;
-  output: z.ZodType<unknown>;
+  input: z.AnyZodObject;
+  output: z.AnyZodObject;
 }
 export interface EndpointSchemas {
   [key: string]: EndpointSchema;
@@ -24,18 +24,30 @@ export type HandlersFor<T extends EndpointSchemas> = {
 export function createApp<T extends EndpointSchemas>(schemas: T) {
   return {
     /* Python クライアント生成 */
-    async generatePythonClient(outputPath: string, opts?: { clientName?: string }): Promise<void> {
+    async generatePythonClient(opts?: {
+      outputPath?: string;
+      clientName?: string;
+      targetPythonVersion?: string;
+      modelVersion?: string;
+    }): Promise<string> {
       const gen = new PythonGenerator(schemas, opts);
-      const pydanticCode = await gen.generatePydanticModels();
+      const pydanticCode = await gen.generatePydanticModels({
+        targetPythonVersion: opts?.targetPythonVersion,
+        outputModelType: opts?.modelVersion,
+      });
       const builtinClientCode = await gen.generateBuiltinClients();
       const code = `
 ${pydanticCode}
 
 ${builtinClientCode}
 `;
-      await fs.mkdir(path.dirname(outputPath), { recursive: true });
-      await fs.writeFile(outputPath, code);
-      console.log(`Python client generated -> ${outputPath}`);
+      if (opts?.outputPath) {
+        const outputPath = opts?.outputPath;
+        await fs.mkdir(path.dirname(outputPath), { recursive: true });
+        await fs.writeFile(outputPath, code);
+        console.log(`Python client generated -> ${outputPath}`);
+      }
+      return code;
     },
 
     /* ハンドラーをバインドして実行系取得 */
@@ -70,7 +82,7 @@ class TypedAPIImpl<T extends EndpointSchemas> implements TypedAPI<T> {
   constructor(
     public schemas: T,
     public handlers: HandlersFor<T>,
-  ) {}
+  ) { }
 
   async handle<K extends keyof T>(
     endpointName: K,
@@ -117,7 +129,10 @@ export class PythonGenerator {
     this.clientName = this.options?.clientName || "InternalAPI";
   }
 
-  async generatePydanticModels(): Promise<string> {
+  async generatePydanticModels(options?: {
+    targetPythonVersion?: string;
+    outputModelType?: string;
+  }): Promise<string> {
     const { zodToJsonSchema } = await import("zod-to-json-schema");
 
     const workDir = await fs.mkdtemp(path.join(tmpdir(), `z2py-${randomUUID()}-`));
@@ -136,10 +151,12 @@ export class PythonGenerator {
 
       const pyPath = path.join(workDir, "models.py");
       child_process.execFileSync(
-        "uv",
+        "uvx",
         [
-          "run",
+          "--from",
+          "datamodel-code-generator",
           "datamodel-codegen",
+          "--use-subclass-enum",
           "--input",
           jsonPath,
           "--input-file-type",
@@ -149,9 +166,9 @@ export class PythonGenerator {
           "--class-name",
           `${this.clientName}Models`,
           "--target-python-version",
-          "3.10",
+          options?.targetPythonVersion || "3.10",
           "--output-model-type",
-          "pydantic_v2.BaseModel",
+          options?.outputModelType || "pydantic_v2.BaseModel",
         ],
         { stdio: "inherit" },
       );
@@ -165,8 +182,8 @@ export class PythonGenerator {
   async generateBuiltinClients(): Promise<string> {
     const httpMethods = Object.keys(this.schemas)
       .map((ep) => {
-        const inp = `${ep}Input`;
-        const out = `${ep}Output`;
+        const inp = `${this.toClassName(ep)}Input`;
+        const out = `${this.toClassName(ep)}Output`;
         const meth = this.camelToSnake(ep);
         return `
     def ${meth}(self, input_data: ${inp}) -> ${out}:
@@ -179,8 +196,8 @@ export class PythonGenerator {
 
     const cliMethods = Object.keys(this.schemas)
       .map((ep) => {
-        const inp = `${ep}Input`;
-        const out = `${ep}Output`;
+        const inp = `${this.toClassName(ep)}Input`;
+        const out = `${this.toClassName(ep)}Output`;
         const meth = this.camelToSnake(ep);
         return `
     def ${meth}(self, input_data: ${inp}) -> ${out}:
@@ -202,7 +219,7 @@ ${httpMethods}
 
 class ${this.clientName}CLIClient:
     def __init__(self, commands: list[str]):
-        self.command = command
+        self.commands = commands
 
     def _run(self, env: dict) -> dict:
         proc = subprocess.run(
@@ -224,6 +241,10 @@ ${cliMethods}
       .replace(/([A-Z])([A-Z][a-z])/g, "$1_$2")
       .toLowerCase();
   }
+
+  private toClassName(ep: string): string {
+    return ep[0].toUpperCase() + ep.slice(1);
+  }
 }
 
 /* ========= 内蔵 HTTP サーバー (1 エンドポイント) ========= */
@@ -232,7 +253,7 @@ export class SimpleHttpServer<T extends EndpointSchemas> {
   constructor(
     private schemas: T,
     private handlers: HandlersFor<T>,
-  ) {}
+  ) { }
 
   async start(port = 3000): Promise<http.Server> {
     const server = http.createServer(async (req, res) => {
@@ -322,7 +343,7 @@ export class CLIRunner<T extends EndpointSchemas> {
   constructor(
     private schemas: T,
     private handlers: HandlersFor<T>,
-  ) {}
+  ) { }
   async run(): Promise<void> {
     const arg = process.argv[2];
     if (!arg) {

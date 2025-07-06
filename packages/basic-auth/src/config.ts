@@ -7,7 +7,7 @@ import {
 } from "@repo/shared";
 import type { LRUCache } from "lru-cache";
 import type { BasicAuthInfoRepository, PasswordPolicy, UserAuthInfo } from "./domain/index.js";
-import { authenticateUser, registerUserAuthInfo, type PasswordHasher } from "./usecase/index.js";
+import { authenticateUser, type PasswordHasher, registerUserAuthInfo } from "./usecase/index.js";
 
 export const registerBasicAuthDependencies = (
   container: DIContainer,
@@ -17,23 +17,23 @@ export const registerBasicAuthDependencies = (
     passwordPolicy: DependencyToken<PasswordPolicy>;
     passwordCache: DependencyToken<LRUCache<string, UserAuthInfo> | undefined>;
     repository:
-      | {
-          type: "mock";
-          creds: UserAuthInfo[];
-        }
-      | {
-          type: "drizzlePg";
-          adapter: DependencyToken<
-            TransactionAdapter<import("@repo/shared/infra/drizzle-pg").DrizzlePgTransaction>
-          >;
-        }
-      | {
-          type: "dynamoDB";
-          adapter: DependencyToken<
-            TransactionAdapter<import("@repo/shared/infra/dynamodb").DynamoDBTransaction>
-          >;
-          tableName: string;
-        };
+    | {
+      type: "mock";
+      creds: UserAuthInfo[];
+    }
+    | {
+      type: "drizzlePg";
+      adapter: DependencyToken<
+        TransactionAdapter<import("@repo/shared/infra/drizzle-pg").DrizzlePgTransaction>
+      >;
+    }
+    | {
+      type: "dynamoDB";
+      adapter: DependencyToken<
+        TransactionAdapter<import("@repo/shared/infra/dynamodb").DynamoDBTransaction>
+      >;
+      tableName: string;
+    };
   },
 ) => {
   const basicAuthInfoRepository = ((): DependencyToken<BasicAuthInfoRepository> => {

@@ -1,22 +1,17 @@
 /** Global setup for integration tests */
 
-import dotenv from "dotenv";
 import type { App } from "../../../app.js";
 import { cleanupIntegrationTest, setupIntegrationTest } from "./test-setup.js";
 
 // グローバル状態
 let globalTestApp: App | null = null;
-let globalDeleteTables: (() => Promise<void>)[] = [];
+let globalDeleteTables: () => Promise<void> = () => Promise.resolve();
 let setupPromise: Promise<void> | null = null;
 
-export async function getTestEnvironment(): Promise<{
-  testApp: App;
-  deleteTables: (() => Promise<void>)[];
-}> {
+export async function getTestEnvironment() {
   if (!setupPromise) {
     setupPromise = (async () => {
       console.log("🌟 Initializing global test environment...");
-      dotenv.config({ path: ".env.local" });
 
       const setup = await setupIntegrationTest();
       globalTestApp = setup.testApp;
@@ -40,7 +35,7 @@ export async function cleanupTestEnvironment() {
   if (globalTestApp && globalDeleteTables.length > 0) {
     await cleanupIntegrationTest(globalDeleteTables);
     globalTestApp = null;
-    globalDeleteTables = [];
+    globalDeleteTables = () => Promise.resolve();
     setupPromise = null;
     console.log("🧹 Global test environment cleaned up");
   }

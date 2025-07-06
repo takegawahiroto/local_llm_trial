@@ -10,10 +10,14 @@ const toSnakeCase = (str: string): string => {
 };
 
 // Zodスキーマ → Pydantic BaseSettings生成
-export const generatePydanticSettings = <T extends z.ZodRawShape>(
+export const zodToPydanticSettings = <T extends z.ZodRawShape>(
   schema: z.ZodObject<T>,
-  className = "Settings",
+  options: {
+    className?: string;
+    outputFile?: string;
+  },
 ): string => {
+  const { outputFile, className = "Settings" } = options;
   const generateFieldType = (zodType: z.ZodTypeAny): string => {
     if (zodType instanceof z.ZodString) {
       return "str";
@@ -57,13 +61,19 @@ export const generatePydanticSettings = <T extends z.ZodRawShape>(
 
   const fields = generateFields(schema.shape);
 
-  return `from pydantic_settings import BaseSettings
+  const code = `from pydantic_settings import BaseSettings
 from typing import Optional
 
 
 class ${className}(BaseSettings):
 ${fields.join("\n")}
 `;
+
+  if (outputFile) {
+    console.log(`Writing Pydantic settings to ${outputFile}`);
+    writeFileSync(outputFile, code);
+  }
+  return code;
 };
 
 // 環境変数生成設定（Union型で型安全に）
@@ -79,10 +89,13 @@ export type EnvGenConfig =
     };
 
 // 複数のオブジェクトから.env.genファイルを生成してファイル出力
-export const generateAndWriteEnvGenFile = (
+export const zodToEnvfile = (
   configs: EnvGenConfig[],
-  outputPath: string = ".env.gen",
-): void => {
+  options: {
+    outputPath?: string;
+  },
+): string => {
+  const { outputPath } = options;
   const sections: string[] = [];
 
   for (const config of configs) {
@@ -95,13 +108,16 @@ export const generateAndWriteEnvGenFile = (
       sections.push(sectionContent);
     } else {
       // Node.js形式（JSON）
-      const sectionContent = `${config.varName}=${JSON.stringify(config.data)}`;
+      const sectionContent = `${config.varName}='${JSON.stringify(config.data)}'`;
       sections.push(sectionContent);
     }
   }
 
   const fileContent = sections.join("\n\n");
-  writeFileSync(outputPath, fileContent);
+  if (outputPath) {
+    writeFileSync(outputPath, fileContent);
+  }
+  return fileContent;
 };
 
 // 型安全なネストオブジェクト → フラット環境変数変換

@@ -21,3 +21,8 @@ export const configSchema = z.object({
 
   s3EndpointUrl: z.string().optional(),
 });
+
+if ((import.meta as unknown as { main: boolean }).main) {
+  const { zodToPydanticSettings } = await import("@repo/shared")
+  zodToPydanticSettings(configSchema, { outputFile: "./api_algo/settings.py", });
+}

@@ -1,10 +1,6 @@
 packages:
-  - apps/api
-  - apps/front
-  - apps/python-api
-  - apps/document-parser
+  - apps/*
   - packages/*
-autoInstallPeers: true
 
 catalog:
   # Core tools

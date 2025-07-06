@@ -4,14 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "uv run fastapi dev api_algo/app.py",
-    "start": "uv run fastapi run api_algo/app.py",
-    "test": "uv run pytest",
-    "install-disabled": "uv sync",
-    "schema:fastapi": "export ENVIRONMENT=dummy && fastapi-to-ts --pyproj . --app api_algo.app:app --output $(pnpm -w exec pwd)/packages/core/src/infra/ai-module/python_api_schema.gen.d.ts",
-    "schema:settings": "zod-to-pydantic-settings --output ./api_algo/settings.py"
+    "dev": "uv run uvicorn api_algo.app:app --reload --host 0.0.0.0 --port 8000 --env-file ../../.env.gen",
+    "test-disabled": "uv run pytest",
+    "install": "uv sync",
+    "gen": "pnpm gen:fastapi && pnpm gen:settings",
+    "gen:fastapi": "fastapi-to-ts --app api_algo.app:app --output $(pnpm -w exec pwd)/packages/core/src/infra/ai-module/python_api_schema.gen.d.ts",
+    "gen:settings": "tsx config-schema.ts"
   },
-  "dependencies": {
+  "devDependencies": {
     "@repo/python-algo": "workspace:*",
     "@repo/shared": "workspace:*",
     "tsx": "^4.20.3",

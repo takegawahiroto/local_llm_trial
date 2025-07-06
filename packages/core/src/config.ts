@@ -7,30 +7,31 @@ import {
 import { registerBasicAuthDependencies, type UserAuthInfo } from "@repo/basic-auth";
 import { argon2PasswordHasher } from "@repo/basic-auth/infra/password-hasher-argon2";
 import { minimum8CharsPasswordPolicy } from "@repo/basic-auth/infra/password-policy-min8chars";
-import {
-  type AIModulePort,
-  type DocumentAnalysisQueue,
-  type DocumentMetadataExtractor,
-  type DocumentStorage,
-  dynamodbConfig,
-  registerDynamoDbDependencies,
-  type TextCorrectionPort,
-  updateAnalysisResult,
+import type {
+  AIModulePort,
+  DocumentAnalysisQueue,
+  DocumentMetadataExtractor,
+  DocumentStorage,
+  TextCorrectionPort,
 } from "@repo/core";
 import { APIAIModulePort } from "@repo/core/infra/ai-module/python-api-ai-module";
 import { AwsBatchDocumentAnalysisQueue } from "@repo/core/infra/document-analyzer/aws-batch-document-analyzer";
 import { PdfjsMetadataExtractorProcessorImpl } from "@repo/core/infra/document-metadata/pdfjs-document-metadata";
 import { S3DocumentStorage } from "@repo/core/infra/document-storage/s3-document-storage";
 import { AzureOpenAIMessageCorrection } from "@repo/core/infra/text-correction/azure-openai-text-correction";
-import {
-  bindPartial,
-  type DependencyToken,
-  type DIContainer,
-  type ResolvedDependencies,
-} from "@repo/shared";
+import type { DependencyToken, DIContainer, ResolvedDependencies } from "@repo/shared";
 import { LRUCache } from "lru-cache";
 import { z } from "zod";
-import { DockerDocumentAnalysisQueue } from "./infra/document-analyzer/docker-document-analyzer.js";
+import { dynamodbConfig, registerDynamoDbDependencies } from "./infra/db-dynamodb/config.js";
+import { LocalDocumentAnalysisQueue } from "./infra/document-analyzer/local-document-analyer.js";
+import type { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import {
+  ChatMessageTable,
+  ChatSessionTable,
+  DocumentTable,
+  UserTable,
+} from "./infra/db-dynamodb/schema.js";
+import { basicAuthInfoTable } from "@repo/basic-auth/infra/db-dynamodb";
 
 export type CoreTokens = ReturnType<typeof registerCoreDependencies>;
 export type CoreDependencies = ResolvedDependencies<CoreTokens>;
@@ -43,7 +44,6 @@ export const coreConfigSchema = dynamodbConfig.extend({
     baseUrl: z.string().url(),
   }),
   documentAnalysisQueue: z.object({
-    type: z.literal("aws-batch"),
     jobDefinition: z.string(),
     jobQueue: z.string(),
     bedrockRegion: z.string(),
@@ -66,6 +66,12 @@ export const coreConfigSchema = dynamodbConfig.extend({
 
 export type CoreConfig = z.infer<typeof coreConfigSchema>;
 
+/**
+ * coreパッケージの依存関係をDIコンテナに登録する
+ * @param container DIコンテナ
+ * @param coreConfigInput CoreConfigの入力
+ * @return 依存を取得するためのトークン
+ */
 export const registerCoreDependencies = (container: DIContainer, coreConfigInput: CoreConfig) => {
   const config = coreConfigSchema.parse(coreConfigInput);
 
@@ -120,8 +126,6 @@ export const registerCoreDependencies = (container: DIContainer, coreConfigInput
       {
         jobDefinition: config.documentAnalysisQueue.jobDefinition,
         jobQueue: config.documentAnalysisQueue.jobQueue,
-        bedrockRegion: config.documentAnalysisQueue.bedrockRegion,
-        bedrockModelId: config.documentAnalysisQueue.bedrockModelId,
         credentials: awsCreds,
       },
     ],
@@ -178,22 +182,39 @@ export const registerCoreDependencies = (container: DIContainer, coreConfigInput
   };
 };
 
-export const overrideLocalDevDependencies = (container: DIContainer, coreTokens: CoreTokens) => {
-  container.override(coreTokens.documentAnalysisQueue, {
-    dependencies: {
-      config: coreTokens.config,
-      documentRepository: coreTokens.documentRepository,
-      transactionManager: coreTokens.transactionManager,
-    },
-    factory: async ({ config, documentRepository, transactionManager }) => {
-      return new DockerDocumentAnalysisQueue({
-        bedrockRegion: config.documentAnalysisQueue.bedrockRegion,
-        bedrockModelId: config.documentAnalysisQueue.bedrockModelId,
-        updateAnalysisResultUsecase: bindPartial(updateAnalysisResult, {
-          documentRepository,
-          transactionManager,
-        }),
-      });
-    },
-  });
+/**
+ * ローカル開発環境用の依存関係を上書きする
+ * @param container DIコンテナ
+ * @param config CoreConfig
+ * @return 依存を取得するためのトークン
+ * */
+export const overrideCoreLocalDependencies = (
+  container: DIContainer,
+  coreTokens: ReturnType<typeof registerCoreDependencies>,
+) => {
+  container.overrideConst(coreTokens.documentAnalysisQueue, new LocalDocumentAnalysisQueue());
+};
+
+/**
+ * テスト用のDynamoDBテーブルを作成する
+ *
+ * @param ddbClient DynamoDBクライアント
+ * @param config CoreConfig
+ * @return テーブル削除用の関数
+ */
+export const createTablesForTesting = async (ddbClient: DynamoDBClient, config: CoreConfig) => {
+  // DynamoDBテーブル作成
+  const deleteTables: (() => Promise<void>)[] = [];
+  for (const [name, schema] of Object.entries({
+    [config.dynamoDBTableNames.user]: UserTable,
+    [config.dynamoDBTableNames.chatSession]: ChatSessionTable,
+    [config.dynamoDBTableNames.chatMessage]: ChatMessageTable,
+    [config.dynamoDBTableNames.document]: DocumentTable,
+    [config.basicAuthTableName]: basicAuthInfoTable,
+  })) {
+    deleteTables.push(await schema.createTestTable(ddbClient, name));
+  }
+  return async () => {
+    await Promise.all(deleteTables.map((deleteTable) => deleteTable()));
+  };
 };
