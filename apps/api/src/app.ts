@@ -1,7 +1,6 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import { zValidator } from "@hono/zod-validator";
-import { authenticateUser } from "@repo/basic-auth";
 import {
   type BasicAuthVariables,
   basicAuthMiddleware,
@@ -28,19 +27,20 @@ import {
   SendMessageInputSchema,
   selectPage,
   sendMessage,
-  UpdateChatSessionStatusInputSchema,
   UpsertUserInputSchema,
   updateChatSessionStatus,
   uploadDocument,
   upsertUser,
+  updateAnalysisResult,
 } from "@repo/core";
-import { bindPartial, createLogger } from "@repo/shared";
+import { createLogger } from "@repo/shared";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { logger as loggerMiddleware } from "hono/logger";
-import type { AllDeps } from "./config.js";
+import type { ApiDependencies } from "./config.js";
+import { internalApp } from "./internal-api.js";
 
 const logger = createLogger("api");
 
@@ -51,11 +51,26 @@ export type AzureSpeachConfig = {
 
 export type App = Awaited<ReturnType<typeof createApp>>;
 
-export const createApp = async (deps: AllDeps, speechConfig: AzureSpeachConfig) => {
+export const createApp = async (deps: ApiDependencies) => {
   const app = new Hono<{ Variables: BasicAuthVariables }>();
 
-  const azureSpeachCondig = speechConfig;
-  const authenicateUserUseCase = bindPartial(authenticateUser, deps);
+  const authenticateUser = deps.basicAuthUsecases.authenticateUser;
+  const internalApi = await internalApp
+    .withHandlers({
+      updateDocumentStatus: async (input) => {
+        return await updateAnalysisResult({
+          input,
+          ...deps,
+        });
+      },
+      updateSessionStatus: async (input) => {
+        return await updateChatSessionStatus({
+          input,
+          ...deps,
+        });
+      },
+    })
+    .toHonoApp();
 
   return (
     app
@@ -80,8 +95,9 @@ export const createApp = async (deps: AllDeps, speechConfig: AzureSpeachConfig) 
         return c.json({ error: "Internal server error" }, 500);
       })
       .use("/api/*", cors())
-      .use("/api/*", basicAuthMiddleware({ authenicateUser: authenicateUserUseCase }))
-      .use("/", basicAuthMiddleware({ authenicateUser: authenicateUserUseCase }))
+      .use("/api/*", basicAuthMiddleware({ authenticateUser }))
+      .use("/", basicAuthMiddleware({ authenticateUser }))
+      .route("/internal-api", internalApi)
 
       // Health check
       .get("/health", (c) => {
@@ -91,15 +107,15 @@ export const createApp = async (deps: AllDeps, speechConfig: AzureSpeachConfig) 
       // Azure speech token route
       .get("/api/speach-token", async (c) => {
         const headers = {
-          "Ocp-Apim-Subscription-Key": azureSpeachCondig.apiKey,
+          "Ocp-Apim-Subscription-Key": deps.apiConfig.azureSpeechApiKey,
           "Content-Type": "application/x-www-form-urlencoded",
         };
-        const url = `https://${azureSpeachCondig.region}.api.cognitive.microsoft.com/sts/v1.0/issueToken`;
+        const url = `https://${deps.apiConfig.azureSpeechRegion}.api.cognitive.microsoft.com/sts/v1.0/issueToken`;
         const res = await fetch(url, { headers, method: "POST" });
         const token = await res.text();
         return c.json({
           token,
-          region: azureSpeachCondig.region,
+          region: deps.apiConfig.azureSpeechRegion,
         });
       })
 
@@ -384,16 +400,6 @@ export const createApp = async (deps: AllDeps, speechConfig: AzureSpeachConfig) 
         });
         return c.json({ success: true });
       })
-
-      // internal
-      .post(
-        "/internal/update-session-status",
-        zValidator("json", UpdateChatSessionStatusInputSchema),
-        async (c) => {
-          const input = c.req.valid("json");
-          await updateChatSessionStatus({ input, ...deps });
-        },
-      )
 
       // Knowhow routes
       .get("/api/knowhows", async (c) => {

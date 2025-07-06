@@ -2,14 +2,19 @@
   "name": "@repo/python-api",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "uv run fastapi dev api_algo/app.py",
     "start": "uv run fastapi run api_algo/app.py",
     "test": "uv run pytest",
-    "install": "uv sync",
-    "schema": "export ENVIRONMENT=dummy && python $(pnpm -w exec pwd)/scripts/fastapi-to-ts.py --pyproj .--app api_algo.app.app --output $(pnpm -w exec pwd)/packages/core/src/infra/ai-module/python_api_schema.gen.d.ts"
+    "install-disabled": "uv sync",
+    "schema:fastapi": "export ENVIRONMENT=dummy && fastapi-to-ts --pyproj . --app api_algo.app:app --output $(pnpm -w exec pwd)/packages/core/src/infra/ai-module/python_api_schema.gen.d.ts",
+    "schema:settings": "zod-to-pydantic-settings --output ./api_algo/settings.py"
   },
   "dependencies": {
-    "@repo/python-algo": "workspace:*"
+    "@repo/python-algo": "workspace:*",
+    "@repo/shared": "workspace:*",
+    "tsx": "^4.20.3",
+    "zod": "catalog:"
   }
 }

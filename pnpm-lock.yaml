@@ -125,6 +125,9 @@ importers:
       '@repo/shared':
         specifier: workspace:^
         version: link:../../packages/shared
+      '@repo/typed-api':
+        specifier: workspace:^
+        version: link:../../packages/typed-api
       dotenv:
         specifier: ^16.5.0
         version: 16.5.0
@@ -180,6 +183,21 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 3.2.4(@types/debug@4.1.12)(@types/node@22.15.32)(@vitest/ui@3.2.4)(lightningcss@1.30.1)
+
+  apps/document-parser:
+    dependencies:
+      '@repo/python-algo':
+        specifier: workspace:*
+        version: link:../../packages/python-algo
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      tsx:
+        specifier: ^4.20.3
+        version: 4.20.3
+      zod:
+        specifier: 'catalog:'
+        version: 3.25.67
 
   apps/front:
     dependencies:
@@ -329,6 +347,21 @@ importers:
         specifier: ^4.3.2
         version: 4.3.2(typescript@5.8.3)(vite@5.4.19(@types/node@22.15.32)(lightningcss@1.30.1))
 
+  apps/python-api:
+    dependencies:
+      '@repo/python-algo':
+        specifier: workspace:*
+        version: link:../../packages/python-algo
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      tsx:
+        specifier: ^4.20.3
+        version: 4.20.3
+      zod:
+        specifier: 'catalog:'
+        version: 3.25.67
+
   packages/basic-auth:
     dependencies:
       '@repo/shared':
@@ -404,6 +437,9 @@ importers:
       '@aws-sdk/lib-dynamodb':
         specifier: 'catalog:'
         version: 3.830.0(@aws-sdk/client-dynamodb@3.830.0)
+      '@repo/basic-auth':
+        specifier: workspace:^
+        version: link:../basic-auth
       '@repo/shared':
         specifier: workspace:^
         version: link:../shared
@@ -413,6 +449,9 @@ importers:
       file-type:
         specifier: ^21.0.0
         version: 21.0.0
+      lru-cache:
+        specifier: 'catalog:'
+        version: 11.1.0
       openai:
         specifier: ^5.5.1
         version: 5.5.1(zod@3.25.67)
@@ -467,6 +506,9 @@ importers:
       winston:
         specifier: ^3.17.0
         version: 3.17.0
+      zod:
+        specifier: 'catalog:'
+        version: 3.25.67
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

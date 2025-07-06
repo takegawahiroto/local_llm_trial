@@ -1,6 +1,8 @@
 packages:
   - apps/api
   - apps/front
+  - apps/python-api
+  - apps/document-parser
   - packages/*
 autoInstallPeers: true
 

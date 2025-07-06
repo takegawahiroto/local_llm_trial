@@ -15,6 +15,9 @@
     "build": "rm -fr dist && tsc",
     "check-types": "tsc --noEmit --skipLibCheck"
   },
+  "bin": {
+    "typed-api-cli": "./dist/cli.js"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "hono": "catalog:",

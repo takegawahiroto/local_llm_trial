@@ -7,8 +7,7 @@ import type {
 } from "@repo/core";
 import { createLogger } from "@repo/shared";
 import createClient from "openapi-fetch";
-// Internal API server is managed by the main API app
-import type { paths } from "./python-api-types.gen.js";
+import type { paths } from "./python_api_schema.gen.d.js";
 
 const _logger = createLogger("APIAIModulePort");
 
@@ -17,18 +16,15 @@ const _logger = createLogger("APIAIModulePort");
  */
 export interface APIAIModulePortConfig {
   pythonApiUrl: string;
-  internalApiUrlBase: string;
 }
 
 /**
  * Python APIを使用した対話処理ポート実装
  */
 export class APIAIModulePort implements AIModulePort {
-  private config: APIAIModulePortConfig;
   private client: ReturnType<typeof createClient<paths>>;
 
   constructor(config: APIAIModulePortConfig) {
-    this.config = config;
     this.client = createClient<paths>({ baseUrl: config.pythonApiUrl });
   }
 

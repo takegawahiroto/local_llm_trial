@@ -28,12 +28,12 @@ export type AuthenticateUserFn = (args: { input: AuthenticateUserInput }) => Pro
  */
 export const basicAuthMiddleware = (args: {
   realm?: string;
-  authenicateUser: AuthenticateUserFn;
+  authenticateUser: AuthenticateUserFn;
 }) => {
   return basicAuth({
     realm: args.realm,
     verifyUser: async (username, password, c) => {
-      const r = await args.authenicateUser({ input: { username, password } });
+      const r = await args.authenticateUser({ input: { username, password } });
       if (r.isAuthenticated) {
         c.set(basicAuthUserIdKey, r.userId);
         c.set(basicAuthUserNameKey, r.username);

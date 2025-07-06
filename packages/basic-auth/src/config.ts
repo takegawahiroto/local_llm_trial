@@ -1,12 +1,13 @@
-import type {
-  DependencyToken,
-  DIContainer,
-  TransactionAdapter,
-  TransactionManager,
+import {
+  bindPartial,
+  type DependencyToken,
+  type DIContainer,
+  type TransactionAdapter,
+  type TransactionManager,
 } from "@repo/shared";
 import type { LRUCache } from "lru-cache";
 import type { BasicAuthInfoRepository, PasswordPolicy, UserAuthInfo } from "./domain/index.js";
-import type { PasswordHasher } from "./usecase/index.js";
+import { authenticateUser, registerUserAuthInfo, type PasswordHasher } from "./usecase/index.js";
 
 export const registerBasicAuthDependencies = (
   container: DIContainer,
@@ -79,8 +80,26 @@ export const registerBasicAuthDependencies = (
     }
   })();
 
+  const usecases = container.register({
+    key: "BasicAuthUsecases",
+    dependencies: {
+      basicAuthInfoRepository,
+      passwordHasher: config.passwordHasher,
+      passwordPolicy: config.passwordPolicy,
+      passwordCache: config.passwordCache,
+      transactionManager: config.transactionManager,
+    },
+    factory: async (deps) => {
+      return {
+        authenticateUser: bindPartial(authenticateUser, deps),
+        registerUserAuthInfo: bindPartial(registerUserAuthInfo, deps),
+      };
+    },
+  });
+
   return {
     basicAuthInfoRepository,
+    basicAuthUsecases: usecases,
     passwordHasher: config.passwordHasher,
     passwordPolicy: config.passwordPolicy,
     passwordCache: config.passwordCache,

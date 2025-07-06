@@ -12,12 +12,13 @@ dependencies = [
     "openai>=1.86.0",
     "pydantic>=2.11.5",
     "pydantic-settings>=2.9.1",
-    "toyota-knowledge-transfer",
+    #"toyota-knowledge-transfer",
+    "requests>=2.32.4",
     "uvicorn>=0.34.3",
 ]
 
-[tool.uv.sources]
-toyota-knowledge-transfer = { path = "../../packages/python-algo/ags-only-toyota-knowledge-transfer-algo/" }
+#[tool.uv.sources]
+#toyota-knowledge-transfer = { path = "../../packages/python-algo/ags-only-toyota-knowledge-transfer-algo/" }
 
 [dependency-groups]
 dev = ["ruff>=0.12.0"]

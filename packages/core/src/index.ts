@@ -1,3 +1,4 @@
+export * from "./config.js";
 export { documentMaxSize } from "./domain/document/model.js";
 export * from "./infra/db-dynamodb/config.js";
 

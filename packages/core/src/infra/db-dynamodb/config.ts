@@ -8,6 +8,7 @@ import {
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import {
   AsyncLocalStorageTransactionManager,
+  type DependencyToken,
   type DIContainer,
   type TransactionAdapter,
   type TransactionManager,
@@ -32,120 +33,98 @@ export const dynamodbConfig = z.object({
 
 export type DynamoDBConfig = z.infer<typeof dynamodbConfig>;
 
-export const loadProdConfig = async (options: { ssmParameterName: string }) => {
-  const { ssmParameterName } = options;
-
-  const { SSMClient, GetParameterCommand } = await import("@aws-sdk/client-ssm");
-  const ssmClient = new SSMClient({});
-
-  const command = new GetParameterCommand({
-    Name: ssmParameterName,
-    WithDecryption: true,
-  });
-
-  const response = await ssmClient.send(command);
-  if (!response.Parameter || !response.Parameter.Value) {
-    throw new Error(`SSM parameter ${ssmParameterName} not found or empty.`);
-  }
-
-  return dynamodbConfig.parse(JSON.parse(response.Parameter.Value));
-};
-
-export const loadLocalEnvConfig = async (config?: Partial<z.infer<typeof dynamodbConfig>>) => {
-  if (!process.env.LOCALSTACK_HOST) {
-    throw new Error("LOCALSTACK_HOST environment variable is not set.");
-  }
-
-  const parsedConfig = dynamodbConfig.parse({
-    dynamoDBEndpointUrl: `http://${process.env.LOCALSTACK_HOST}`,
-    dynamoDBTableNames: {
-      chatSession: "dev-chat_session",
-      chatMessage: "dev-chat_message",
-      document: "dev-document",
-      user: "dev-user",
-    },
-    ...config,
-  });
-
-  return parsedConfig;
-};
-
 export const registerDynamoDbDependencies = (
   container: DIContainer,
-  configInput: DynamoDBConfig,
+  config: DependencyToken<DynamoDBConfig>,
 ) => {
-  const config = dynamodbConfig.parse(configInput);
-
-  // LocalStackの場合は固定のテストクレデンシャルを使用
-  const isLocalStack = config.dynamoDBEndpointUrl?.includes('localhost') || config.dynamoDBEndpointUrl?.includes('localstack');
-  const awsCreds = isLocalStack 
-    ? { accessKeyId: "test", secretAccessKey: "test" }
-    : createCredentialChain(fromEnv(), fromIni(), fromInstanceMetadata());
-  
-  const ddb = DynamoDBDocumentClient.from(
-    new DynamoDBClient({
-      region: "ap-northeast-1",
-      credentials: awsCreds,
-      endpoint: config.dynamoDBEndpointUrl,
-    }),
-    {
-      marshallOptions: {
-        removeUndefinedValues: true,
-      },
+  const ddbDocClient = container.register({
+    key: "DynamoDBClient",
+    dependencies: { config },
+    factory: async (deps) => {
+      const client = new DynamoDBClient({
+        region: "ap-northeast-1",
+        credentials: deps.config.dynamoDBEndpointUrl
+          ? {
+              accessKeyId: "test",
+              secretAccessKey: "test",
+            }
+          : createCredentialChain(fromEnv(), fromIni(), fromInstanceMetadata()),
+        endpoint: deps.config.dynamoDBEndpointUrl,
+      });
+      return DynamoDBDocumentClient.from(client, {
+        marshallOptions: {
+          removeUndefinedValues: true,
+        },
+      });
     },
-  );
-  const dynamodbDocClient = container.registerValue(ddb);
+  });
 
-  const txManager = new AsyncLocalStorageTransactionManager<DynamoDBTransaction>(
-    new TransactionalDynamoDB(ddb),
-  );
+  const marker = Symbol("DynamoDBTransactionManager");
 
-  const transactionManager = container.registerValue(txManager as TransactionManager);
-  const transactionAdapter = container.registerValue(
-    txManager as TransactionAdapter<DynamoDBTransaction>,
-  );
+  const transactionManager = container.register({
+    key: "DynamoDBTransactionManager",
+    dependencies: { ddbDocClient },
+    factory: async ({ ddbDocClient }) =>
+      new AsyncLocalStorageTransactionManager(
+        new TransactionalDynamoDB(ddbDocClient),
+        marker,
+      ) as TransactionManager,
+  });
+
+  const transactionAdapter = container.register({
+    key: "DynamoDBTransactionAdapter",
+    dependencies: { transactionManager },
+    factory: async (deps) => {
+      if (
+        deps.transactionManager instanceof AsyncLocalStorageTransactionManager &&
+        deps.transactionManager.marker === marker
+      ) {
+        return deps.transactionManager as TransactionAdapter<DynamoDBTransaction>;
+      }
+      throw new Error("Transaction manager is not valid.");
+    },
+  });
 
   const userRepository = container.register({
     key: "UserRepository",
-    dependencies: { transactionAdapter },
-    factory: async (deps) => {
-      return new DynamoDBUserRepository(deps.transactionAdapter, config.dynamoDBTableNames.user);
+    dependencies: { transactionAdapter, config },
+    factory: async ({ transactionAdapter, config }) => {
+      return new DynamoDBUserRepository(transactionAdapter, config.dynamoDBTableNames.user);
     },
   });
   const documentRepository = container.register({
     key: "DocumentRepository",
-    dependencies: { transactionAdapter },
+    dependencies: { transactionAdapter, config },
     factory: async (deps) => {
       return new DynamoDBDocumentRepository(
         deps.transactionAdapter,
-        config.dynamoDBTableNames.document,
+        deps.config.dynamoDBTableNames.document,
       );
     },
   });
   const chatSessionRepository = container.register({
     key: "ChatSessionRepository",
-    dependencies: { transactionAdapter },
+    dependencies: { transactionAdapter, config },
     factory: async (deps) => {
       return new DynamoDBChatSessionRepository(
         deps.transactionAdapter,
-        config.dynamoDBTableNames.chatSession,
+        deps.config.dynamoDBTableNames.chatSession,
       );
     },
   });
   const chatMessageRepository = container.register({
     key: "ChatMessageRepository",
-    dependencies: { transactionAdapter },
+    dependencies: { transactionAdapter, config },
     factory: async (deps) => {
       return new DynamoDBChatMessageRepository(
         deps.transactionAdapter,
-        config.dynamoDBTableNames.chatMessage,
+        deps.config.dynamoDBTableNames.chatMessage,
       );
     },
   });
 
   return {
-    dynamodbDocClient,
-
+    dynamodbDocClient: ddbDocClient,
     transactionManager,
     transactionAdapter,
     userRepository,

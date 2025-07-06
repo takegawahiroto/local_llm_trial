@@ -1,15 +1,20 @@
 {
   "name": "@repo/document-parser",
   "version": "1.0.0",
+  "type": "module",
   "private": true,
   "scripts": {
     "dev": "uv run python main.py",
     "start": "uv run python main.py",
     "test": "uv run pytest",
-    "install": "uv sync",
-    "docker": "turbo prune --docker --scope=@repo/document-parser --out-dir=apps/document-parser/docker"
+    "install-disabled": "uv sync",
+    "docker": "turbo prune --docker --scope=@repo/document-parser --out-dir=apps/document-parser/docker",
+    "schema": "zod-to-pydantic-settings --output ./document_parser/settings.py"
   },
   "dependencies": {
-    "@repo/python-algo": "workspace:*"
+    "@repo/python-algo": "workspace:*",
+    "@repo/shared": "workspace:*",
+    "tsx": "^4.20.3",
+    "zod": "catalog:"
   }
 }

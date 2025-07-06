@@ -1,0 +1,23 @@
+import { z } from "zod";
+
+export const configSchema = z.object({
+  azureOpenai: z.object({
+    apiKey: z.string().min(1),
+    apiVersion: z.string().min(1),
+    endpoint: z.string().url(),
+    modelGpt4o: z.string().min(1),
+    modelGpt4oMini: z.string().min(1),
+    modelGpt41: z.string().min(1),
+  }),
+
+  awsBedrock: z.object({
+    region: z.string().min(1),
+    modelId: z.string().min(1),
+  }),
+
+  sessionS3Bucket: z.string().min(1),
+
+  internalApiBaseUrl: z.string().url(),
+
+  s3EndpointUrl: z.string().optional(),
+});

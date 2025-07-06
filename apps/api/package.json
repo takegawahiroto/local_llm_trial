@@ -19,6 +19,7 @@
     "@repo/basic-auth": "workspace:^",
     "@repo/core": "workspace:^",
     "@repo/shared": "workspace:^",
+    "@repo/typed-api": "workspace:^",
     "dotenv": "^16.5.0",
     "dotenv-expand": "^12.0.2",
     "hono": "catalog:",
@@ -46,7 +47,8 @@
     "dev": "pnpm setup-localstack && cross-env NODE_ENV=development cross-env LOG_FORMAT=dev cross-env LOG_LEVEL=debug tsx --watch src/main.ts",
     "setup-localstack": "bash ../../scripts/ensure-localstack.sh && tsx scripts/setup-localstack-resources.js",
     "generate-openapi": "tsx scripts/generate-openapi.ts",
-    "check-types": "tsc --noEmit --skipLibCheck"
+    "check-types": "tsc --noEmit --skipLibCheck",
+    "schema": "shared-config-gen --schema ./src/config-schema.ts --app api"
   },
   "tsup": {
     "entry": [
