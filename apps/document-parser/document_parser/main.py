@@ -7,6 +7,7 @@ import shutil
 import traceback
 import unicodedata
 import tempfile
+from typing import Union
 
 import requests
 import dotenv
@@ -15,8 +16,15 @@ from knowledge_transfer import DocumentUploadResult, DocumentUploader, LLMServic
 from anthropic import AnthropicBedrock
 from pydantic import BaseModel
 
-from .settings import Settings
-from .internal_api_client import InternalAPIHttpClient, UpdateDocumentStatusInput
+from .settings import load_from_env, load_from_ssm
+from .internal_api_client import (
+    InternalAPIHttpClient,
+    Result,
+    Result1,
+    UpdateDocumentStatusInput,
+)
+
+from mypy_boto3_s3 import S3Client
 
 
 class Args(BaseModel):
@@ -33,14 +41,18 @@ def main():
     if os.getenv("ENVIRONMENT") == "development":
         dirname = os.path.dirname(__file__)
         env_path = os.path.join(dirname, "..", "..", "..", ".env.gen")
-        dotenv.load_dotenv(path=env_path, override=True)
+        dotenv.load_dotenv(dotenv_path=env_path, override=True)
+        settings = load_from_env("DOCUMENT_PARSER_CONFIG")
+    else:
+        settings = load_from_ssm(
+            parameter_name=os.getenv("SSM_PARAMETER_NAME", "not-set")
+        )
 
-    settings = Settings()  # type: ignore
     s3_client = boto3.client(
         "s3",
-        endpoint_url=settings.S3_ENDPOINT_URL,
-        aws_access_key_id="dummy" if settings.S3_ENDPOINT_URL else None,
-        aws_secret_access_key="dummy" if settings.S3_ENDPOINT_URL else None,
+        endpoint_url=settings.s3_endpoint_url,
+        aws_access_key_id="dummy" if settings.s3_endpoint_url else None,
+        aws_secret_access_key="dummy" if settings.s3_endpoint_url else None,
     )
 
     arg1 = sys.argv[1]
@@ -72,11 +84,11 @@ def main():
 
             local_json_path = os.path.join(tmpdir, "document_upload_result.json")
 
-            client = AnthropicBedrock(aws_region=settings.AWS_BEDROCK_REGION)
+            client = AnthropicBedrock(aws_region=settings.aws_bedrock_region)
             llm_service = LLMServiceAdapter(client)
             document_uploader = DocumentUploader(
                 llm_service=llm_service,
-                model_name=settings.AWS_BEDROCK_MODEL_ID_SONNET,
+                model_name=settings.aws_bedrock_model_id_sonnet,
                 batch_size=40,
                 max_workers=40,
             )
@@ -95,14 +107,14 @@ def main():
 
             # Call internal API to update document status
             update_document_analysis_status(
-                settings.INTERNAL_API_BASE_URL,
+                settings.internal_api_base_url,
                 document_id,
-                {
-                    "status": "COMPLETED",
-                    "summary": content_summary_from_result(result),
-                    "outputJsonPath": f"{output_s3_uri}/document_upload_result.json",
-                    "imageBasePath": f"{output_s3_uri}/images/",
-                },
+                Result(
+                    status="COMPLETED",
+                    summary=content_summary_from_result(result),
+                    outputJsonPath=f"{output_s3_uri}/document_upload_result.json",
+                    imageBasePath=f"{output_s3_uri}/images/",
+                ),
             )
 
     except Exception as e:
@@ -114,12 +126,12 @@ def main():
         # Call internal API to update document status as failed
         try:
             update_document_analysis_status(
-                settings.INTERNAL_API_BASE_URL,
+                settings.internal_api_base_url,
                 document_id,
-                {
-                    "status": "FAILED",
-                    "errorMessage": str(e),
-                },
+                Result1(
+                    status="FAILED",
+                    errorMessage=str(e),
+                ),
             )
         except Exception as api_error:
             log.error(f"Failed to update document status via API: {api_error}")
@@ -128,7 +140,7 @@ def main():
 
 
 # S3オブジェクト名のUnicodeの差異をチェックし、正確な一致でファイルをダウンロードする
-def download_from_s3(s3_client, s3_path: str, local_path: str):
+def download_from_s3(s3_client: S3Client, s3_path: str, local_path: str):
     bucket, prefix = s3_path[5:].split("/", 1)
     prefix_dir = unicodedata.normalize("NFC", os.path.dirname(prefix)) + "/"
     filename = unicodedata.normalize("NFC", os.path.basename(prefix))
@@ -137,6 +149,8 @@ def download_from_s3(s3_client, s3_path: str, local_path: str):
     if "Contents" not in objects:
         raise FileNotFoundError(f"No files found in prefix: {prefix_dir}")
     for obj in objects["Contents"]:
+        if "Key" not in obj:
+            continue
         s3_key = obj["Key"]
         s3_dir = os.path.dirname(s3_key)
         s3_filename = os.path.basename(s3_key)
@@ -149,13 +163,13 @@ def download_from_s3(s3_client, s3_path: str, local_path: str):
     raise FileNotFoundError(f"{filename} not found in S3 bucket under {prefix_dir}")
 
 
-def upload_file_to_s3(s3_client, local_path: str, s3_path: str):
+def upload_file_to_s3(s3_client: S3Client, local_path: str, s3_path: str):
     bucket, folder = s3_path[5:].split("/", 1)
     s3_key = f"{folder.rstrip('/')}/{os.path.basename(local_path)}"
     s3_client.upload_file(local_path, bucket, s3_key)
 
 
-def upload_directory_to_s3(s3_client, local_dir: str, s3_dir: str):
+def upload_directory_to_s3(s3_client: S3Client, local_dir: str, s3_dir: str):
     bucket, folder = s3_dir[5:].split("/", 1)
     for root, _, files in os.walk(local_dir):
         for file in files:
@@ -165,7 +179,7 @@ def upload_directory_to_s3(s3_client, local_dir: str, s3_dir: str):
             s3_client.upload_file(local_file, bucket, s3_key)
 
 
-def replace_local_paths_in_json(json_path, s3_base, tmp_dir: str):
+def replace_local_paths_in_json(json_path: str, s3_base: str, tmp_dir: str):
     with open(json_path, encoding="utf-8") as f:
         data = json.load(f)
 
@@ -174,7 +188,7 @@ def replace_local_paths_in_json(json_path, s3_base, tmp_dir: str):
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
-def process_paths(obj, base, tmp_dir):
+def process_paths(obj: str, base: str, tmp_dir: str):
     if isinstance(obj, str) and obj.startswith(tmp_dir):
         replaced = (
             f"{base.rstrip('/')}/{os.path.relpath(obj, tmp_dir).replace(os.sep, '/')}"
@@ -203,7 +217,9 @@ def content_summary_from_result(result: DocumentUploadResult) -> str:
     raise ValueError("No content found in the document.")
 
 
-def update_document_analysis_status(api_base_url: str, document_id: str, result: dict):
+def update_document_analysis_status(
+    api_base_url: str, document_id: str, result: Union[Result, Result1]
+):
     """Call internal API to update document analysis status"""
     client = InternalAPIHttpClient(api_base_url + "/internal-api")
     try:

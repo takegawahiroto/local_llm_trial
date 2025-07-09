@@ -1,3 +1,4 @@
+import type { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
   createCredentialChain,
   fromEnv,
@@ -5,6 +6,7 @@ import {
   fromInstanceMetadata,
 } from "@aws-sdk/credential-providers";
 import { registerBasicAuthDependencies, type UserAuthInfo } from "@repo/basic-auth";
+import { basicAuthInfoTable } from "@repo/basic-auth/infra/db-dynamodb";
 import { argon2PasswordHasher } from "@repo/basic-auth/infra/password-hasher-argon2";
 import { minimum8CharsPasswordPolicy } from "@repo/basic-auth/infra/password-policy-min8chars";
 import type {
@@ -23,15 +25,14 @@ import type { DependencyToken, DIContainer, ResolvedDependencies } from "@repo/s
 import { LRUCache } from "lru-cache";
 import { z } from "zod";
 import { dynamodbConfig, registerDynamoDbDependencies } from "./infra/db-dynamodb/config.js";
-import { LocalDocumentAnalysisQueue } from "./infra/document-analyzer/local-document-analyer.js";
-import type { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
   ChatMessageTable,
   ChatSessionTable,
   DocumentTable,
   UserTable,
 } from "./infra/db-dynamodb/schema.js";
-import { basicAuthInfoTable } from "@repo/basic-auth/infra/db-dynamodb";
+import { LocalDocumentAnalysisQueue } from "./infra/document-analyzer/local-document-analyer.js";
+import { refEnv } from "@repo/shared/config";
 
 export type CoreTokens = ReturnType<typeof registerCoreDependencies>;
 export type CoreDependencies = ResolvedDependencies<CoreTokens>;
@@ -55,13 +56,17 @@ export const coreConfigSchema = dynamodbConfig.extend({
     type: z.literal("azure-openai"),
     azureOpenAIEndpoint: z.string().url(),
     azureOpenAIModel: z.string().min(1),
-    azureOpenAIApiKey: z.string().min(1),
+    azureOpenAIApiKey: refEnv("AZURE_OPENAI_API_KEY"),
     azureOpenAIApiVersion: z.string().min(1),
     cacheBucketName: z.string().min(1),
     cachePrefix: z.string().optional().default("text-correction-cache/"),
   }),
 
   basicAuthTableName: z.string().min(1),
+});
+
+export const coreEnvSchema = z.object({
+  AZURE_OPENAI_API_KEY: z.string().min(1),
 });
 
 export type CoreConfig = z.infer<typeof coreConfigSchema>;

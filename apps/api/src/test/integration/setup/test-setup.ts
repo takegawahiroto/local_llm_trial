@@ -1,6 +1,5 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: 異常データテストのために必要 */
 
-import dotenv from "dotenv";
 import { createWriteStream, mkdtempSync } from "node:fs";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,12 +25,13 @@ import { MockAIChatModule } from "@repo/core/infra/ai-module/mock-ai-module";
 import { MockDocumentAnalysisQueue } from "@repo/core/infra/document-analyzer/mock-document-analyzer";
 import { MockTextCorrectionPort } from "@repo/core/infra/text-correction/mock-text-correction";
 import { bindPartial, DIContainer } from "@repo/shared";
+import dotenv from "dotenv";
 import PDFDocument from "pdfkit";
 import { type App, createApp } from "../../../app.js";
 import {
   loadApiConfig,
-  registerApiDependencies,
   overrideApiLocalDependencies,
+  registerApiDependencies,
 } from "../../../config.js";
 
 // テスト専用S3バケット設定

@@ -1,8 +1,9 @@
+import { refEnv } from "@repo/shared";
 import { z } from "zod";
 
 export const configSchema = z.object({
   azureOpenai: z.object({
-    apiKey: z.string().min(1),
+    apiKey: refEnv("AZURE_OPENAI_API_KEY"),
     apiVersion: z.string().min(1),
     endpoint: z.string().url(),
     modelGpt4o: z.string().min(1),
@@ -20,6 +21,11 @@ export const configSchema = z.object({
   internalApiBaseUrl: z.string().url(),
 
   s3EndpointUrl: z.string().optional(),
+});
+
+// for CDK
+export const envSchema = z.object({
+  AZURE_OPENAI_API_KEY: z.string()
 });
 
 if ((import.meta as unknown as { main: boolean }).main) {

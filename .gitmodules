@@ -4,3 +4,6 @@
 [submodule "packages/python-algo/ags-only-toyota-knowledge-transfer-algo"]
 	path = packages/python-algo/ags-only-toyota-knowledge-transfer-algo
 	url = https://github.com/PKSHATechnology/ags-only-toyota-knowledge-transfer-algo.git
+[submodule "infra/solution-project-template"]
+	path = infra/solution-project-template
+	url = https://github.com/PKSHATechnology/solution-project-template.git

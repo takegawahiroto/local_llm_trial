@@ -3,6 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, BackgroundTasks
 from pydantic import BaseModel
 
+from api_algo.internal_api_client import Status1
+
 from .adapters import (
     create_session_data_service,
     dialogue_planner,
@@ -128,7 +130,7 @@ def _run_update_dialogue_plan(
     print(
         f"Updating dialogue plan for session {session_id} starting at page {start_page}"
     )
-    request_update_chat_session_status(session_id, "PROCESSING")
+    request_update_chat_session_status(session_id, Status1.PROCESSING)
     try:
         dialogue_planner.update_dialogue_plan(
             session_data_service=session_data_service,
@@ -136,7 +138,7 @@ def _run_update_dialogue_plan(
         )
     finally:
         print(f"Dialogue plan updated for session {session_id}")
-        request_update_chat_session_status(session_id, "READY")
+        request_update_chat_session_status(session_id, Status1.READY)
 
 
 class ChatReadyRequest(BaseModel):

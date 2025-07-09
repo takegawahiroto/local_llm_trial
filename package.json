@@ -14,7 +14,7 @@
     "prepare-docker:document-parser": "turbo prune --docker --scope=@repo/document-parser --out-dir=out/document-parser"
   },
   "devDependencies": {
-    "@biomejs/biome": "~2.0.4",
+    "@biomejs/biome": "~2.1.1",
     "@types/node": "catalog:",
     "@yeger/turbo-graph": "^2.3.0",
     "concurrently": "^9.2.0",

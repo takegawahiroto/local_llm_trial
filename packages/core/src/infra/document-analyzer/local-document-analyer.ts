@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import type { DocumentAnalysisQueue } from "../../usecase/ports/index.js";
 import { join } from "node:path";
+import type { DocumentAnalysisQueue } from "../../usecase/ports/index.js";
 
 /**
  * Local implementation of the DocumentAnalysisQueue interface.

@@ -6,7 +6,6 @@
   },
   "include": [
     "src",
-    "scripts/setup-localstack.ts",
   ],
   "exclude": [
     "node_modules",

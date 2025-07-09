@@ -1,14 +1,19 @@
 import json
 import boto3
 import os
+import logging
 from urllib.parse import urlparse
-from typing import Literal, Optional
+from typing import Optional
 
 from openai import AzureOpenAI
 from anthropic import AnthropicBedrock
 
-from .settings import Settings
-from .internal_api_client import InternalAPIHttpClient, UpdateSessionStatusInput
+from .settings import Settings, load_from_env, load_from_ssm
+from .internal_api_client import (
+    InternalAPIHttpClient,
+    Status1,
+    UpdateSessionStatusInput,
+)
 
 from knowledge_transfer import (
     LLMServiceAdapter,
@@ -17,6 +22,12 @@ from knowledge_transfer import (
     DialogueRunner,
 )
 from knowledge_transfer.services.session import SessionDataService, UserInfo
+
+logging.basicConfig(
+    level=logging.INFO,
+)
+
+log = logging.getLogger(__name__)
 
 # 環境変数チェック
 IS_TEST_MODE = (
@@ -44,49 +55,41 @@ if IS_TEST_MODE:
 def load_settings():
     if IS_TEST_MODE or os.getenv("ENVIRONMENT") == "generate":
         return Settings(
-            AZURE_OPENAI_API_KEY=os.getenv("AZURE_OPEN_AI_API_KEY", "test_key"),
-            AZURE_OPENAI_API_VERSION=os.getenv(
-                "AZURE_OPEN_AI_API_VERSION", "2024-10-01"
-            ),
-            AZURE_OPENAI_ENDPOINT=os.getenv(
-                "AZURE_OPEN_AI_ENDPOINT", "https://test.endpoint"
-            ),
-            AZURE_OPENAI_MODEL_GPT4O=os.getenv("AZURE_OPEN_AI_MODEL_GPT4O", "gpt-4o"),
-            AZURE_OPENAI_MODEL_GPT4O_MINI=os.getenv(
-                "AZURE_OPEN_AI_MODEL_GPT4O_MINI", "gpt-4o-mini"
-            ),
-            AZURE_OPENAI_MODEL_GPT41=os.getenv("AZURE_OPEN_AI_MODEL_GPT41", "gpt-4-1"),
-            AWS_BEDROCK_REGION=os.getenv("AWS_BEDROCK_REGION", "us-west-2"),
-            AWS_BEDROCK_MODEL_ID=os.getenv(
-                "AWS_BEDROCK_MODEL_ID", "anthropic.claude-2"
-            ),
-            SESSION_S3_BUCKET=os.getenv("SESSION_S3_BUCKET", "test-session-bucket"),
-            INTERNAL_API_BASE_URL=os.getenv(
-                "INTERNAL_API_BASE_URL", "http://localhost:8000"
-            ),
-            S3_ENDPOINT_URL=os.getenv("S3_ENDPOINT_URL", None),
+            azure_openai_api_key="test-api-key",
+            azure_openai_api_version="2024-10-01",
+            azure_openai_endpoint="https://test.endpoint",
+            azure_openai_model_gpt4o="gpt-4o",
+            azure_openai_model_gpt4o_mini="gpt-4o-mini",
+            azure_openai_model_gpt41="gpt-4-1",
+            aws_bedrock_region="us-west-2",
+            aws_bedrock_model_id="anthropic.claude-2",
+            session_s3_bucket="test-session-bucket",
+            internal_api_base_url="http://localhost:8000",
         )
+    elif os.getenv("ENVIRONMENT") == "development":
+        return load_from_env("PYTHON_API_CONFIG")
     else:
-        return Settings()  # type: ignore
+        return load_from_ssm(os.getenv("SSM_PARAMETER_NAME", "not-set"))
 
 
 settings = load_settings()
+log.info(f"Loaded settings: {settings.model_dump()}")
 
 openai_adapter = LLMServiceAdapter(
     client=AzureOpenAI(
-        api_key=settings.AZURE_OPENAI_API_KEY,
-        api_version=settings.AZURE_OPENAI_API_VERSION,
-        azure_endpoint=settings.AZURE_OPENAI_ENDPOINT,
+        api_key=settings.azure_openai_api_key,
+        api_version=settings.azure_openai_api_version,
+        azure_endpoint=settings.azure_openai_endpoint,
     )
 )
 
 anthropic_adapter = LLMServiceAdapter(
-    client=AnthropicBedrock(aws_region=settings.AWS_BEDROCK_REGION, timeout=120.0),
+    client=AnthropicBedrock(aws_region=settings.aws_bedrock_region, timeout=120.0),
 )
 
 dialogue_planner = GUIDialoguePlannerImpl(
     llm_service=anthropic_adapter,
-    model_name=settings.AWS_BEDROCK_MODEL_ID,
+    model_name=settings.aws_bedrock_model_id,
 )
 
 
@@ -137,9 +140,9 @@ def create_session_data_service(
     """
     return S3SessionDataService(
         user_info=UserInfo(name=user_name, department=user_department),
-        bucket=settings.SESSION_S3_BUCKET,
+        bucket=settings.session_s3_bucket,
         session_id=session_id,
-        s3_endpoint_url=settings.S3_ENDPOINT_URL,
+        s3_endpoint_url=settings.s3_endpoint_url,
     )
 
 
@@ -198,7 +201,7 @@ def _load_from_s3(s3_uri: str) -> DocumentUploadResult:
     # S3クライアント作成（設定統一）
     s3_client = boto3.client(
         "s3",
-        endpoint_url=settings.S3_ENDPOINT_URL,
+        endpoint_url=settings.s3_endpoint_url,
         region_name=getattr(settings, "AWS_REGION", "ap-northeast-1"),
     )
 
@@ -226,10 +229,8 @@ def _load_from_s3(s3_uri: str) -> DocumentUploadResult:
         raise
 
 
-def request_update_chat_session_status(
-    session_id: str, status: Literal["READY", "PROCESSING"]
-) -> None:
-    client = InternalAPIHttpClient(settings.INTERNAL_API_BASE_URL + "/internal-api")
+def request_update_chat_session_status(session_id: str, status: Status1) -> None:
+    client = InternalAPIHttpClient(settings.internal_api_base_url + "/internal-api")
     client.update_session_status(
         UpdateSessionStatusInput(sessionId=session_id, status=status)
     )

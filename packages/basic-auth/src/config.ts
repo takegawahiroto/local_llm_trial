@@ -17,23 +17,23 @@ export const registerBasicAuthDependencies = (
     passwordPolicy: DependencyToken<PasswordPolicy>;
     passwordCache: DependencyToken<LRUCache<string, UserAuthInfo> | undefined>;
     repository:
-    | {
-      type: "mock";
-      creds: UserAuthInfo[];
-    }
-    | {
-      type: "drizzlePg";
-      adapter: DependencyToken<
-        TransactionAdapter<import("@repo/shared/infra/drizzle-pg").DrizzlePgTransaction>
-      >;
-    }
-    | {
-      type: "dynamoDB";
-      adapter: DependencyToken<
-        TransactionAdapter<import("@repo/shared/infra/dynamodb").DynamoDBTransaction>
-      >;
-      tableName: string;
-    };
+      | {
+          type: "mock";
+          creds: UserAuthInfo[];
+        }
+      | {
+          type: "drizzlePg";
+          adapter: DependencyToken<
+            TransactionAdapter<import("@repo/shared/infra/drizzle-pg").DrizzlePgTransaction>
+          >;
+        }
+      | {
+          type: "dynamoDB";
+          adapter: DependencyToken<
+            TransactionAdapter<import("@repo/shared/infra/dynamodb").DynamoDBTransaction>
+          >;
+          tableName: string;
+        };
   },
 ) => {
   const basicAuthInfoRepository = ((): DependencyToken<BasicAuthInfoRepository> => {

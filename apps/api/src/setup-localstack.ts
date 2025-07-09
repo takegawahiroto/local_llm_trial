@@ -1,8 +1,8 @@
 #!/usr/bin/env node
+import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { registerUserAuthInfo } from "@repo/basic-auth";
 import { createTablesForTesting } from "@repo/core";
 import { DIContainer } from "@repo/shared";
-import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import {
   type ApiDependencies,
   loadApiConfig,

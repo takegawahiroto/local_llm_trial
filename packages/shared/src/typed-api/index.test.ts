@@ -117,8 +117,8 @@ describe("SimpleHttpServer", () => {
    ─────────────────────── */
 describe("CLIRunner", () => {
   it("標準出力に JSON が出る (成功)", async () => {
-    const spyLog = vi.spyOn(console, "log").mockImplementation(() => { });
-    const spyErr = vi.spyOn(console, "error").mockImplementation(() => { });
+    const spyLog = vi.spyOn(console, "log").mockImplementation(() => {});
+    const spyErr = vi.spyOn(console, "error").mockImplementation(() => {});
     const exitSpy = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
       throw new Error(`process.exit: ${code}`); // exit を例外化
     }) as never);
@@ -139,7 +139,7 @@ describe("CLIRunner", () => {
   });
 
   it("エラー時は exit 1 になる", async () => {
-    const spyErr = vi.spyOn(console, "error").mockImplementation(() => { });
+    const spyErr = vi.spyOn(console, "error").mockImplementation(() => {});
     const exitSpy = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
       throw new Error(`process.exit: ${code}`); // exit を例外化
     }) as never);

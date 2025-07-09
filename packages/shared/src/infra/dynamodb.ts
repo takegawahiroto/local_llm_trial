@@ -7,6 +7,11 @@ import type { DynamoDBDocumentClient, TransactWriteCommandInput } from "@aws-sdk
 import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import type { TransactionalDatabase } from "../transaction.js";
 
+export type PartialCreateTableCommandInput = Pick<
+  CreateTableCommandInput,
+  "KeySchema" | "AttributeDefinitions" | "LocalSecondaryIndexes" | "GlobalSecondaryIndexes"
+>;
+
 export type DynamoDBTable = {
   PK: {
     name: string;
@@ -18,7 +23,7 @@ export type DynamoDBTable = {
   };
   localSecondaryIndexes?: string[];
   globalSecondaryIndexes?: string[];
-  input: Omit<CreateTableCommandInput, "TableName">;
+  input: PartialCreateTableCommandInput;
   createTestTable: (ddbClient: DynamoDBClient, tableName: string) => Promise<() => Promise<void>>;
 };
 export type DynamoDBTableWithSK = {
@@ -31,10 +36,7 @@ export type DynamoDBTableWithSK = {
 };
 
 export const defineDynamoDBTableWithSK = (
-  input: Pick<
-    CreateTableCommandInput,
-    "KeySchema" | "AttributeDefinitions" | "LocalSecondaryIndexes" | "GlobalSecondaryIndexes"
-  >,
+  input: PartialCreateTableCommandInput,
 ): DynamoDBTableWithSK => {
   const table = defineDynamoDBTable(input);
   if (!table.SK) {
@@ -43,12 +45,7 @@ export const defineDynamoDBTableWithSK = (
   return table as DynamoDBTableWithSK;
 };
 
-export const defineDynamoDBTable = (
-  input: Pick<
-    CreateTableCommandInput,
-    "KeySchema" | "AttributeDefinitions" | "LocalSecondaryIndexes" | "GlobalSecondaryIndexes"
-  >,
-): DynamoDBTable => {
+export const defineDynamoDBTable = (input: PartialCreateTableCommandInput): DynamoDBTable => {
   const { KeySchema, AttributeDefinitions } = input;
   const PK = KeySchema?.find((key) => key.KeyType === "HASH")?.AttributeName;
   const SK = KeySchema?.find((key) => key.KeyType === "RANGE")?.AttributeName;

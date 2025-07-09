@@ -37,7 +37,6 @@ const createEnvs = ({
       modelId: "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
     },
     azureOpenai: {
-      apiKey: process.env.AZURE_OPENAI_API_KEY || "",
       apiVersion: "2024-10-21",
       endpoint: "https://oai-dev-toyota-kt-japan-east-002.openai.azure.com/",
       modelGpt4o: "gpt-4o-2024-11-20",
@@ -75,7 +74,6 @@ const createEnvs = ({
       type: "azure-openai",
       azureOpenAIApiVersion: "2024-10-21",
       azureOpenAIModel: "gpt-4.1-2025-04-14",
-      azureOpenAIApiKey: process.env.AZURE_OPENAI_API_KEY || "",
       azureOpenAIEndpoint: "https://oai-dev-toyota-kt-japan-east-002.openai.azure.com/",
       cacheBucketName: "toyota-kt-dev",
     },
@@ -87,26 +85,25 @@ const createEnvs = ({
       document: "dev-document",
       user: "dev-user",
     },
-    azureSpeechApiKey: process.env.AZURE_SPEECH_API_KEY || "",
     port: 3000,
   } satisfies z.input<typeof apiConfigSchema>);
 
-  const localDevEnv = {
-    nodeEnv: "development",
-    logFormat: "dev",
-  }
   return [
-    { format: "python", data: pythonApiConfig },
-    { format: "python", data: documentParserConfig },
+    { format: "python", data: pythonApiConfig, varName: "PYTHON_API_CONFIG" },
+    { format: "python", data: documentParserConfig, varName: "DOCUMENT_PARSER_CONFIG" },
     { format: "nodejs", data: apiConfig, varName: "API_CONFIG" },
-    { format: "python", data: localDevEnv },
-  ] as EnvGenConfig[];
+  ] satisfies EnvGenConfig[];
 }
 
 export const generate = () => {
   const outPath = (file: string) => join(import.meta.dirname, "..", file);
-  zodToEnvfile(createEnvs(localhostUrls), { outputPath: outPath(".env.gen") });
-  zodToEnvfile(createEnvs(dockerComposeUrls), { outputPath: outPath(".env.docker.gen") });
+  const extraVars = {
+    NODE_ENV: "development",
+    LOG_FORMAT: "dev",
+    ENVIRONMENT: "development",
+  };
+  zodToEnvfile(createEnvs(localhostUrls), { outputPath: outPath(".env.gen"), extraVars });
+  zodToEnvfile(createEnvs(dockerComposeUrls), { outputPath: outPath(".env.docker.gen"), extraVars });
 }
 
 if ((import.meta as unknown as { main: boolean }).main) {

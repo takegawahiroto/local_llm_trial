@@ -9,12 +9,19 @@
     "install": "uv sync",
     "gen": "pnpm gen:fastapi && pnpm gen:settings",
     "gen:fastapi": "fastapi-to-ts --app api_algo.app:app --output $(pnpm -w exec pwd)/packages/core/src/infra/ai-module/python_api_schema.gen.d.ts",
-    "gen:settings": "tsx config-schema.ts"
+    "gen:settings": "tsx config-schema.ts",
+    "lint": "uv run ruff check",
+    "check-types": "uv run basedpyright"
   },
   "devDependencies": {
     "@repo/python-algo": "workspace:*",
     "@repo/shared": "workspace:*",
     "tsx": "^4.20.3",
     "zod": "catalog:"
+  },
+  "exports": {
+    "./config-schema": {
+      "default": "./config-schema.ts"
+    }
   }
 }

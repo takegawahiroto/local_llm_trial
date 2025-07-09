@@ -82,7 +82,7 @@ class TypedAPIImpl<T extends EndpointSchemas> implements TypedAPI<T> {
   constructor(
     public schemas: T,
     public handlers: HandlersFor<T>,
-  ) { }
+  ) {}
 
   async handle<K extends keyof T>(
     endpointName: K,
@@ -208,11 +208,10 @@ export class PythonGenerator {
       .join("\n");
 
     const clientCode = `
-import requests, json, subprocess, sys
-from typing import Any
-
 class ${this.clientName}HttpClient:
     def __init__(self, base_url: str):
+        import requests
+
         self.base_url = base_url
         self.session = requests.Session()
 ${httpMethods}
@@ -222,6 +221,9 @@ class ${this.clientName}CLIClient:
         self.commands = commands
 
     def _run(self, env: dict) -> dict:
+        import subprocess
+        import json
+
         proc = subprocess.run(
             [*self.commands, json.dumps(env)],
             capture_output=True, text=True
@@ -253,7 +255,7 @@ export class SimpleHttpServer<T extends EndpointSchemas> {
   constructor(
     private schemas: T,
     private handlers: HandlersFor<T>,
-  ) { }
+  ) {}
 
   async start(port = 3000): Promise<http.Server> {
     const server = http.createServer(async (req, res) => {
@@ -343,7 +345,7 @@ export class CLIRunner<T extends EndpointSchemas> {
   constructor(
     private schemas: T,
     private handlers: HandlersFor<T>,
-  ) { }
+  ) {}
   async run(): Promise<void> {
     const arg = process.argv[2];
     if (!arg) {

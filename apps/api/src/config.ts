@@ -1,18 +1,24 @@
 import {
   coreConfigSchema,
+  coreEnvSchema,
   overrideCoreLocalDependencies,
   registerCoreDependencies,
 } from "@repo/core";
 import type { DIContainer, ResolvedDependencies } from "@repo/shared";
-import { loadConfig } from "@repo/shared/config";
+import { loadConfig, refEnv } from "@repo/shared/config";
 import { z } from "zod";
 
 export type ApiDependencies = ResolvedDependencies<ReturnType<typeof registerApiDependencies>>;
 
 export const apiConfigSchema = coreConfigSchema.extend({
-  azureSpeechApiKey: z.string().min(1),
+  azureSpeechApiKey: refEnv("AZURE_SPEECH_API_KEY"),
   azureSpeechRegion: z.string().optional().default("japaneast"),
   port: z.coerce.number().optional().default(3000),
+});
+
+// for CDK
+export const apiEnvSchema = coreEnvSchema.extend({
+  AZURE_SPEECH_API_KEY: z.string(),
 });
 
 /**

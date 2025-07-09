@@ -6,6 +6,9 @@
   "exports": {
     ".": {
       "types": "./src/app.ts"
+    },
+    "./config-schema": {
+      "default": "./src/config.ts"
     }
   },
   "scripts": {
