@@ -1,16 +1,16 @@
-import { beforeAll, afterAll, describe, expect, test } from "vitest";
-import { type App } from "../../app.js";
-import { getTestEnvironment, cleanupTestEnvironment } from "./setup/global-setup.js";
-import { testData, getAuthenticatedClient } from "./setup/test-setup.js";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { App } from "../../app.js";
+import { cleanupTestEnvironment, getTestEnvironment } from "./setup/global-setup.js";
+import { getAuthenticatedClient, testData } from "./setup/test-setup.js";
 
 describe("Main Scenario Integration Tests", () => {
   let testApp: App;
-  let deleteTables: (() => Promise<void>)[];
+  let _deleteTables: (() => Promise<void>)[];
 
   beforeAll(async () => {
     const testEnv = await getTestEnvironment();
     testApp = testEnv.testApp;
-    deleteTables = testEnv.deleteTables;
+    _deleteTables = testEnv.deleteTables;
   });
 
   afterAll(async () => {
@@ -20,7 +20,7 @@ describe("Main Scenario Integration Tests", () => {
   describe("完全なノウハウ伝承セッション", () => {
     let documentId: string;
     let sessionId: string;
-    let chatMessages: string[] = [];
+    const chatMessages: string[] = [];
 
     test("Step 1: PDFドキュメント（作業手順書）をアップロード", async () => {
       console.log("📄 Step 1: Uploading PDF document...");
@@ -68,7 +68,7 @@ describe("Main Scenario Integration Tests", () => {
         if (data.analysisResult?.status === "COMPLETED") {
           expect(data.analysisResult.summary).toContain("ノウハウ");
           expect(data.analysisResult.imageBasePath).toBeDefined();
-          
+
           console.log("✅ Analysis completed successfully");
           console.log(`📊 Summary length: ${data.analysisResult.summary.length} characters`);
         }
@@ -299,9 +299,9 @@ describe("Main Scenario Integration Tests", () => {
       // サマリーダウンロード（CSV形式）
       try {
         const summaryResponse = await testApp.request(`/api/chat/${sessionId}/summary`, {
-          headers: { 
+          headers: {
             Authorization: "Basic cmVhbC1kYXRhLXVzZXI6cmVhbC1kYXRhLXBhc3N3b3Jk",
-            "Accept": "text/csv"
+            Accept: "text/csv",
           },
         });
 
@@ -323,7 +323,7 @@ describe("Main Scenario Integration Tests", () => {
         console.log(`  - Session ID: ${sessionId}`);
         console.log(`  - Total messages: ${chatMessages.length}`);
         console.log(`  - Summary size: ${summaryContent.length} characters`);
-      } catch (error) {
+      } catch (_error) {
         console.warn("⚠️ Summary download failed, but session completed successfully");
       }
     });

@@ -1,5 +1,10 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: 異常データテストのために必要 */
 
+import { createWriteStream, mkdtempSync } from "node:fs";
+import fs from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   CreateBucketCommand,
   DeleteBucketCommand,
@@ -8,27 +13,26 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { createWriteStream, mkdtempSync } from "node:fs";
-import fs from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { registerUserAuthInfo } from "@repo/basic-auth";
-import { basicAuthInfoTable } from "@repo/basic-auth/infra/db-dynamodb";
 import {
+  createTablesForTesting,
   getOrCreateChatSession,
   updateAnalysisResult,
   uploadDocument,
   upsertUser,
 } from "@repo/core";
-import { MockAIChatModule } from "@repo/core/infra/ports/ai-module/mock-ai-module";
-import { MockTextCorrectionPort } from "@repo/core/infra/ports/text-correction/mock-text-correction";
-import { ChatMessageTable, ChatSessionTable, DocumentTable, UserTable } from "@repo/core/schema";
-import { bindPartial } from "@repo/shared";
+import { MockAIChatModule } from "@repo/core/infra/ai-module/mock-ai-module";
+import { MockDocumentAnalysisQueue } from "@repo/core/infra/document-analyzer/mock-document-analyzer";
+import { MockTextCorrectionPort } from "@repo/core/infra/text-correction/mock-text-correction";
+import { bindPartial, DIContainer } from "@repo/shared";
+import dotenv from "dotenv";
 import PDFDocument from "pdfkit";
-import { MockDocumentAnalysisQueue } from "@repo/core/infra/ports/document-analyzer/mock-document-analyzer";
 import { type App, createApp } from "../../../app.js";
-import { createLocalEnvDependencies } from "../../../config.js";
+import {
+  loadApiConfig,
+  overrideApiLocalDependencies,
+  registerApiDependencies,
+} from "../../../config.js";
 
 // テスト専用S3バケット設定
 export const testS3Buckets = {
@@ -98,7 +102,7 @@ export async function createTestS3Buckets() {
   const s3Client = createTestS3Client();
 
   console.log("📦 Creating test S3 buckets...");
-  for (const [key, bucketName] of Object.entries(testS3Buckets)) {
+  for (const [_key, bucketName] of Object.entries(testS3Buckets)) {
     try {
       await s3Client.send(
         new CreateBucketCommand({
@@ -326,58 +330,28 @@ export async function setupIntegrationTest() {
 
   // 一意のテーブル名生成
   const testDynamoTables = generateTestTableNames();
+  dotenv.config({ path: "../../.env.gen" });
+  const config = await loadApiConfig(true);
 
-  // テスト用アプリケーション設定作成
-  const { config, deps, diContainer, resolveAll } = await createLocalEnvDependencies({
-    dynamoDBTableNames: testDynamoTables,
-    basicAuthTableName: testDynamoTables.basicAuthInfo,
-    // S3設定をテスト用にオーバーライド
-    documentStorage: {
-      bucketName: testS3Buckets.documents,
-      prefix: "documents/",
-    },
-    textCorrection: {
-      type: "azure-openai" as const,
-      azureOpenAIEndpoint: "https://dummy.openai.azure.com/",
-      azureOpenAIModel: "gpt-4o",
-      azureOpenAIApiKey: "dummy-key",
-      azureOpenAIApiVersion: "2024-02-01",
-      cacheBucketName: testS3Buckets.textCache,
-      cachePrefix: "text-correction-cache/",
-    },
-    aiModule: {
-      baseUrl: "http://dummy-ai-module/",
-      azureOpenAIEndpoint: "https://dummy.openai.azure.com/",
-      azureOpenAIApiVersion: "2024-02-01",
-      azureOpenAIModelGPT4O: "gpt-4o",
-      azureOpenAIModelGPT4OMini: "gpt-4o-mini",
-      azureOpenAIModelGPT41: "gpt-4-turbo",
-      awsBedrockRegion: "us-east-1",
-      awsBedrockModelId: "anthropic.claude-3-sonnet-20240229-v1:0",
-      sessionS3Bucket: testS3Buckets.images,
-    },
-  });
+  config.dynamoDBTableNames = testDynamoTables;
+  config.basicAuthTableName = testDynamoTables.basicAuthInfo;
+  config.documentStorage.bucketName = testS3Buckets.documents;
 
-  // DynamoDBテーブル作成
-  const deleteTables: (() => Promise<void>)[] = [];
-  for (const [name, schema] of Object.entries({
-    [config.dynamodbTableNames.user]: UserTable,
-    [config.dynamodbTableNames.chatSession]: ChatSessionTable,
-    [config.dynamodbTableNames.chatMessage]: ChatMessageTable,
-    [config.dynamodbTableNames.document]: DocumentTable,
-    [config.dynamodbTableNames.basicAuthInfo]: basicAuthInfoTable,
-  })) {
-    deleteTables.push(
-      await schema.createTestTable(await diContainer.resolve(deps.dynamodbDocClient), name),
-    );
-  }
+  const container = new DIContainer();
+  const deps = registerApiDependencies(container, config);
+  overrideApiLocalDependencies(container, deps);
+
+  const deleteTables = await createTablesForTesting(
+    await container.resolve(deps.dynamodbDocClient),
+    config,
+  );
 
   // モックサービス設定
-  diContainer.overrideValue(deps.aiModulePort, new MockAIChatModule());
-  diContainer.overrideValue(deps.documentAnalysisQueue, new MockDocumentAnalysisQueue());
-  diContainer.overrideValue(deps.textCorrectionPort, new MockTextCorrectionPort());
+  container.overrideConst(deps.aiModulePort, new MockAIChatModule());
+  container.overrideConst(deps.documentAnalysisQueue, new MockDocumentAnalysisQueue());
+  container.overrideConst(deps.textCorrectionPort, new MockTextCorrectionPort());
 
-  const allDeps = await resolveAll();
+  const allDeps = await container.resolveAll(deps);
 
   // ドキュメントアップロード（解析前データとして）
   const tempFilePath = await createTestPDF();
@@ -411,28 +385,17 @@ export async function setupIntegrationTest() {
   });
 
   // テストアプリ作成
-  const testApp = await createApp(allDeps, {
-    apiKey: "dummy-api-key",
-    region: "dummy-region",
-  });
-
+  const testApp = await createApp(allDeps);
   console.log(`✅ Test setup completed. Document ID: ${testData.documentId}`);
 
   return { testApp, deleteTables };
 }
 
 // 共通テストクリーンアップ
-export async function cleanupIntegrationTest(deleteTables: (() => Promise<void>)[]) {
+export async function cleanupIntegrationTest(deleteTables: () => Promise<void>) {
   console.log("🧹 Cleaning up test resources...");
 
-  // DynamoDBテーブル削除
-  if (deleteTables) {
-    for (const deleteTable of deleteTables) {
-      await deleteTable();
-    }
-  }
-
-  // S3バケットクリーンアップ
+  await deleteTables();
   await cleanupTestS3Buckets();
 
   console.log("✅ Test cleanup completed");

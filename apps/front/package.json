@@ -6,7 +6,8 @@
   "packageManager": "pnpm@9.15.5",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "docker": "turbo prune --docker --scope=@repo/front --out-dir=apps/front/docker"
   },
   "dependencies": {
     "@repo/api": "workspace:^",

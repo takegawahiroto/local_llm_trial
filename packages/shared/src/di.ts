@@ -14,9 +14,12 @@
  *
  * // 依存の登録: `register` を呼び出すとトークンが返る
  * const dbToken = container.register({
- * key: "DB", // デバッグ用の識別文字列
- * factory: () => new DatabaseImpl(),
+ *   key: "DB", // デバッグ用の識別文字列
+ *   factory: () => new DatabaseImpl(),
  * });
+ * // tokenを事前に宣言することも可能
+ * // const dbToken = DIContainer.defineDependency<Database>("DB");
+ * // container.register({ key: dbToken, factory: () => new DatabaseImpl() });
  *
  * // 依存の登録 (他の依存を利用): 返却されたトークンを `dependencies` に渡す
  * const serviceToken = container.register({
@@ -27,7 +30,7 @@
  *
  * // 既存インスタンスの登録
  * const config = { port: 8080 };
- * const configToken = container.registerValue(config, "AppConfig");
+ * const configToken = container.registerConst(config, "AppConfig");
  *
  * // 依存の解決: 登録時に返されたトークンを渡す
  * const serviceInstance = await container.resolve(serviceToken);
@@ -40,13 +43,13 @@
  * ─────────────────────────────────────────────
  * Tips / Patterns
  *
- * - テストで一部依存だけ差し替えたい: `overrideValue` や `override` を利用
+ * - テストで一部依存だけ差し替えたい: `overrideConst` や `override` を利用
  * ```typescript
  * // core パッケージで登録されたDBトークンをインポートする想定
  * import { dbToken } from "./registry";
  *
  * // テスト用のモックを登録
- * container.overrideValue(dbToken, new MockDatabase());
+ * container.overrideConst(dbToken, new MockDatabase());
  *
  * // ...テスト実行...
  *
@@ -66,6 +69,10 @@ const logger = createLogger("DIContainer");
 
 export type DependencyToken<T> = symbol & { readonly __type?: T };
 export type DependencyMap = Record<string, DependencyToken<unknown>>;
+
+export type ResolvedDependencies<T extends DependencyMap> = {
+  [K in keyof T]: T[K] extends DependencyToken<infer U> ? U : never;
+};
 
 interface DependencyProvider<T, Deps extends DependencyMap> {
   readonly dependencies: Deps;
@@ -101,7 +108,7 @@ export class CircularDependencyError extends Error {
 type AnyProvider = DependencyProvider<unknown, DependencyMap>;
 
 export class DIContainer {
-  /* registered providers (incl. registerValue) */
+  /* registered providers (incl. registerConst) */
   private providers = new Map<DependencyToken<unknown>, AnyProvider>();
 
   /* singleton instances or "constructing" Promise<T> */
@@ -112,6 +119,15 @@ export class DIContainer {
 
   /* ----- registration ----- */
 
+  public static defineDependency<T>(key: string | DependencyToken<T>): DependencyToken<T> {
+    // トークンを生成して返す
+    if (typeof key === "symbol") {
+      // 既にシンボルが渡された場合はそのまま返す
+      return key as DependencyToken<T>;
+    }
+    return Symbol(key) as DependencyToken<T>;
+  }
+
   /**
    * 値（既存インスタンス）をシングルトンとして登録します。
    * ジェネリクスで抽象型 <T> を指定することで、型安全性を確保します。
@@ -120,10 +136,8 @@ export class DIContainer {
    * @param key デバッグ用の識別文字列 (任意)
    * @returns 依存解決に利用できるトークン
    */
-  public registerValue<T>(value: T, key?: string): DependencyToken<T> {
-    const token = Symbol(
-      key ?? (typeof value === "object" ? value?.constructor.name : "anonymous_value"),
-    ) as DependencyToken<T>;
+  public registerConst<T>(key: string | DependencyToken<T>, value: T): DependencyToken<T> {
+    const token = DIContainer.defineDependency<T>(key);
     this.assertNotRegistered(token);
     this.providers.set(token, {
       dependencies: {},
@@ -140,13 +154,13 @@ export class DIContainer {
    * @returns 依存解決に利用できるトークン
    */
   public register<T, Deps extends DependencyMap>(config: {
-    key: string;
+    key: string | DependencyToken<T>;
     dependencies?: Deps;
     factory: (
       args: { [K in keyof Deps]: Deps[K] extends DependencyToken<infer U> ? U : never },
     ) => T | Promise<T>;
   }): DependencyToken<T> {
-    const token = Symbol(config.key) as DependencyToken<T>;
+    const token = DIContainer.defineDependency<T>(config.key);
     this.assertNotRegistered(token);
     this.providers.set(token, {
       dependencies: config.dependencies ?? ({} as Deps),
@@ -167,7 +181,7 @@ export class DIContainer {
   /**
    * 登録済みの依存をテスト用の値で上書きします。
    */
-  public overrideValue<T>(token: DependencyToken<T>, value: T): void {
+  public overrideConst<T>(token: DependencyToken<T>, value: T): void {
     logger.trace(`Overriding value for token: ${token.toString()}`);
     this.overrides.set(token, {
       dependencies: {},
@@ -272,6 +286,26 @@ export class DIContainer {
     return (await constructing) as T;
   }
 
+  /**
+   * 複数のトークンを一度に解決します。
+   * 各トークンは依存関係を持つことができます。
+   *
+   * @param container DIContainer インスタンス
+   * @param tokens 解決するトークンのオブジェクト
+   * @return 各トークンに対応する解決済みインスタンスのオブジェクト
+   */
+  // biome-ignore lint/suspicious/noExplicitAny: 型推論に利用
+  public async resolveAll<T extends Record<string, DependencyToken<any>>>(tokens: T) {
+    const results = {} as {
+      [K in keyof T]: T[K] extends DependencyToken<infer U> ? U : never;
+    };
+    for (const [name, token] of Object.entries(tokens)) {
+      const resolved = await this.resolve(token);
+      results[name as keyof T] = resolved;
+    }
+    return results;
+  }
+
   /* ----- lifecycle ----- */
 
   /**
@@ -337,18 +371,3 @@ export type BoundedUsecase<
   // biome-ignore lint/suspicious/noExplicitAny: 型推論に利用
   F extends (args: any) => any,
 > = (args: Pick<Parameters<F>[0], "input"> & { input: Parameters<F>[0]["input"] }) => ReturnType<F>;
-
-// biome-ignore lint/suspicious/noExplicitAny: 型推論に利用
-export const resolveAll = async <T extends Record<string, DependencyToken<any>>>(
-  container: DIContainer,
-  tokens: T,
-) => {
-  const results = {} as {
-    [K in keyof T]: T[K] extends DependencyToken<infer U> ? U : never;
-  };
-  for (const [name, token] of Object.entries(tokens)) {
-    const resolved = await container.resolve(token);
-    results[name as keyof T] = resolved;
-  }
-  return results;
-};

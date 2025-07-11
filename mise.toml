@@ -3,7 +3,7 @@
 MISE_PYTHON_PRECOMPILED_ARCH = "x86_64"
 # miseのインデックスがおかしくなる場合があるのfalse. エラー出た場合は~/.cache/miseを消すと治る事がある
 MISE_PYTHON_COMPILE = "false"
-# devcontainerなどでLOCALSTACK_HOSTが設定されていればそれを使い、その他はデフォルトのlocalhost:4570を使う
+# devcontainerなどでLOCALSTACK_HOSTが設定されていればそれを使い、その他はデフォルトのlocalhost:4566を使う
 LOCALSTACK_HOST = "{{ get_env(name='LOCALSTACK_HOST', default='localhost:4566') }}"
 
 [tools]

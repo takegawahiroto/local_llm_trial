@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "dev": "tsc --watch",
     "build": "rm -fr dist && tsc",
+    "dev": "tsc --watch",
     "check-types": "tsc --noEmit --skipLibCheck"
   },
   "imports": {},
@@ -14,14 +14,6 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./dist/index.js"
-    },
-    "./test-utils": {
-      "types": "./src/test-utils.ts",
-      "default": "./dist/test-utils.js"
-    },
-    "./schema": {
-      "types": "./src/schema.ts",
-      "default": "./dist/schema.js"
     },
     "./infra/*": {
       "types": "./src/infra/*.ts",
@@ -34,13 +26,15 @@
     "@aws-sdk/client-s3": "catalog:",
     "@aws-sdk/client-ssm": "catalog:",
     "@aws-sdk/core": "catalog:",
-    "@aws-sdk/lib-dynamodb": "catalog:",
     "@aws-sdk/credential-provider-env": "catalog:",
     "@aws-sdk/credential-provider-node": "catalog:",
     "@aws-sdk/credential-providers": "catalog:",
+    "@aws-sdk/lib-dynamodb": "catalog:",
+    "@repo/basic-auth": "workspace:^",
     "@repo/shared": "workspace:^",
     "argon2": "^0.43.0",
     "file-type": "^21.0.0",
+    "lru-cache": "catalog:",
     "openai": "^5.5.1",
     "openapi-fetch": "catalog:",
     "pdfjs-dist": "^5.3.31",

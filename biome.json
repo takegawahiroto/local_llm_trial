@@ -11,6 +11,7 @@
   },
   "linter": {
     "rules": {
+      "recommended": true,
       "correctness": {
         "useImportExtensions": {
           "level": "error",
@@ -26,9 +27,10 @@
       "apps/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
       "packages/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
       "!**/*.gen.*",
-      "!apps/front/**",
+      "!apps/front",
       "!biome.json",
-      "!turbo.json"
+      "!turbo.jsonc",
+      "!infra/solution-project-template"
     ]
   }
 }

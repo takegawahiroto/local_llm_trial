@@ -1,0 +1,80 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "tui",
+  "envMode": "strict",
+  "globalEnv": [
+    "PROJECT_ROOT",
+    "LOCALSTACK_HOST"
+  ],
+  "globalPassThroughEnv": [
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_REGION",
+    "AWS_SESSION_TOKEN"
+  ],
+  "tasks": {
+    "dev": {
+      "dependsOn": [
+        "//#prepare-dev",
+        "gen"
+      ],
+      "persistent": true,
+      "cache": false
+    },
+    "test": {
+      "dependsOn": [
+        "build"
+      ]
+    },
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "gen": {
+      "dependsOn": [
+        "@repo/shared#build"
+      ]
+    },
+    "check": {
+      "dependsOn": [
+        "check-types",
+        "lint"
+      ]
+    },
+    "check-fix": {
+      "dependsOn": [
+        "//#biome-check:fix"
+      ]
+    },
+    "lint": {
+      "with": [
+        "//#biome-check"
+      ]
+    },
+    "check-types": {
+      "dependsOn": [
+        "__dep-graph"
+      ]
+    },
+    "//#prepare-dev": {
+      "cache": false,
+      "env": [
+        "AZURE_OPENAI_API_KEY",
+        "AZURE_SPEECH_API_KEY"
+      ]
+    },
+    "//#biome-check": {},
+    "//#biome-check:fix": {
+      "cache": false
+    },
+    "__dep-graph": {
+      "dependsOn": [
+        "^__dep-graph"
+      ]
+    }
+  }
+}

@@ -189,7 +189,7 @@ describe("Chat API Integration Tests", () => {
         expect(data).toHaveProperty("sessions");
         expect(Array.isArray(data.sessions)).toBe(true);
         // 作成したセッションが含まれているはず
-        expect(data.sessions.some((session: any) => session.id === testData.sessionId)).toBe(true);
+        expect(data.sessions.some((session) => session.id === testData.sessionId)).toBe(true);
       }
     });
   });

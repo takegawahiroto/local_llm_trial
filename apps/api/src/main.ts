@@ -1,74 +1,44 @@
 import "source-map-support/register.js";
 
 import { serve } from "@hono/node-server";
-import { registerUserAuthInfo } from "@repo/basic-auth";
-import { createLogger } from "@repo/shared";
-import { z } from "zod";
+import { createLogger, DIContainer } from "@repo/shared";
 import { createApp } from "./app.js";
 
-import { createLocalEnvDependencies, createProdDependencies } from "./config.js";
+import { loadApiConfig, overrideApiLocalDependencies, registerApiDependencies } from "./config.js";
+import { setupLocalstack } from "./setup-localstack.js";
 
 const logger = createLogger("main");
 
-export const apiConfigSchema = z.object({
-  azureSpeechApiKey: z.string().min(1),
-  azureSpeechRegion: z.string().optional().default("japaneast"),
-  port: z.coerce.number().optional().default(3000),
-});
-
-export const parseConfigFromEnv = async () => {
-  const apiConfig = apiConfigSchema.parse({
-    azureSpeechApiKey: process.env.AZURE_SPEECH_API_KEY || "",
-    azureSpeechRegion: process.env.AZURE_SPEECH_REGION,
-    port: process.env.PORT,
-  });
-  return apiConfig;
-};
-
 const main = async () => {
-  const { resolveAll } = await (async () => {
-    if (process.env.NODE_ENV === "development") {
-      const dotenv = await import("dotenv");
-      dotenv.config({ path: ".env.local" });
-      return createLocalEnvDependencies();
-    }
-    return createProdDependencies({
-      ssmParameterName: process.env.SSM_PARAMETER_NAME || "not-set",
-    });
-  })();
-
-  const registry = await resolveAll();
-
-  if (process.env.NODE_ENV === "development") {
-    try {
-      await registerUserAuthInfo({
-        input: {
-          userId: "pksha",
-          username: "pksha",
-          password: "pksha1234",
-        },
-        ...registry,
-      });
-    } catch {
-      logger.warn("User 'pksha' already exists or registration failed.");
-    }
+  const isDev = process.env.NODE_ENV === "development";
+  const container = new DIContainer();
+  const config = await loadApiConfig(isDev);
+  const deps = registerApiDependencies(container, config);
+  if (isDev) {
+    overrideApiLocalDependencies(container, deps);
   }
 
-  const apiConfig = await parseConfigFromEnv();
+  const registry = await container.resolveAll(deps);
 
-  const app = await createApp(registry, {
-    apiKey: apiConfig.azureSpeechApiKey,
-    region: apiConfig.azureSpeechRegion,
-  });
+  if (isDev) {
+    await setupLocalstack(registry);
+  }
+
+  const app = await createApp(registry);
   serve(
     {
       fetch: app.fetch,
-      port: apiConfig.port,
+      port: registry.apiConfig.port,
     },
     () => {
-      logger.info(`Server is running on port ${apiConfig.port}`);
+      logger.info(`Server is running on port ${registry.apiConfig.port}`);
     },
   );
 };
 
-main();
+if ((import.meta as unknown as { main: boolean }).main) {
+  main().catch((error) => {
+    logger.error("Error starting the server:", error);
+    process.exit(1);
+  });
+}

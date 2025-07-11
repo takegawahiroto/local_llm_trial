@@ -1,7 +1,7 @@
 packages:
   - apps/*
   - packages/*
-autoInstallPeers: true
+  - infra
 
 catalog:
   # Core tools

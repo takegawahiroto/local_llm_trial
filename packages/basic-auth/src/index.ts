@@ -1,4 +1,4 @@
-export * from "./deps.js";
+export * from "./config.js";
 export type {
   AuthResult,
   BasicAuthInfoRepository,

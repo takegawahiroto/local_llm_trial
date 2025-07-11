@@ -24,7 +24,7 @@ describe("basicAuthMiddleware", () => {
         username: "testuser",
       });
 
-      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
+      app.use("*", basicAuthMiddleware({ authenticateUser: mockAuthenticateUser }));
       app.get("/test", (c) => {
         return c.json({
           userId: c.get(basicAuthUserIdKey),
@@ -63,7 +63,7 @@ describe("basicAuthMiddleware", () => {
       app.use(
         "*",
         basicAuthMiddleware({
-          authenicateUser: mockAuthenticateUser,
+          authenticateUser: mockAuthenticateUser,
           realm: "Custom Realm",
         }),
       );
@@ -86,7 +86,7 @@ describe("basicAuthMiddleware", () => {
         isAuthenticated: false,
       });
 
-      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
+      app.use("*", basicAuthMiddleware({ authenticateUser: mockAuthenticateUser }));
       app.get("/test", (c) => c.text("Should not reach here"));
 
       const credentials = btoa("testuser:wrongpass");
@@ -106,7 +106,7 @@ describe("basicAuthMiddleware", () => {
     });
 
     test("Authorizationヘッダーがない場合、401エラーが返る", async () => {
-      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
+      app.use("*", basicAuthMiddleware({ authenticateUser: mockAuthenticateUser }));
       app.get("/test", (c) => c.text("Should not reach here"));
 
       const res = await app.request("/test");
@@ -117,7 +117,7 @@ describe("basicAuthMiddleware", () => {
     });
 
     test("不正なBasic認証形式の場合、401エラーが返る", async () => {
-      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
+      app.use("*", basicAuthMiddleware({ authenticateUser: mockAuthenticateUser }));
       app.get("/test", (c) => c.text("Should not reach here"));
 
       const res = await app.request("/test", {
@@ -139,7 +139,7 @@ describe("basicAuthMiddleware", () => {
         username: "anotheruser",
       });
 
-      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
+      app.use("*", basicAuthMiddleware({ authenticateUser: mockAuthenticateUser }));
       app.get("/profile", (c) => {
         const userId = c.get(basicAuthUserIdKey);
         const username = c.get(basicAuthUserNameKey);
@@ -166,7 +166,7 @@ describe("basicAuthMiddleware", () => {
         isAuthenticated: false,
       });
 
-      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
+      app.use("*", basicAuthMiddleware({ authenticateUser: mockAuthenticateUser }));
 
       // 認証失敗時は401が返るので、この部分には到達しない
       app.get("/test", (c) => {
@@ -190,7 +190,7 @@ describe("basicAuthMiddleware", () => {
     test("ユースケースで例外が発生した場合、500エラーが返る", async () => {
       vi.mocked(mockAuthenticateUser).mockRejectedValue(new Error("Database error"));
 
-      app.use("*", basicAuthMiddleware({ authenicateUser: mockAuthenticateUser }));
+      app.use("*", basicAuthMiddleware({ authenticateUser: mockAuthenticateUser }));
       app.get("/test", (c) => c.text("Should not reach here"));
 
       const credentials = btoa("testuser:testpass");

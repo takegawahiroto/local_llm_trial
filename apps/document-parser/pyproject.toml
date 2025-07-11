@@ -1,0 +1,22 @@
+[project]
+name = "document-parser"
+version = "0.1.0"
+readme = "README.md"
+requires-python = "==3.10.*"
+dependencies = [
+    "boto3-stubs[s3,ssm]>=1.39.3",
+    "pydantic-settings>=2.10.1",
+    "python-dotenv>=1.1.1",
+    "requests>=2.32.4",
+    "toyota-knowledge-transfer",
+]
+
+[tool.uv.sources]
+toyota-knowledge-transfer = { path = "../../packages/python-algo/ags-only-toyota-knowledge-transfer-algo/" }
+
+[dependency-groups]
+dev = ["basedpyright>=1.29.5"]
+
+[tool.basedpyright]
+typeCheckingMode = "basic"
+reportInvalidTypeForm = "none"

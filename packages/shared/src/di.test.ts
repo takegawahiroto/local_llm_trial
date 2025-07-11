@@ -10,9 +10,9 @@ describe("DIContainer", () => {
 
   describe("基本機能", () => {
     describe("依存関係の登録", () => {
-      test("registerValue で値が登録できる", async () => {
+      test("registerConst で値が登録できる", async () => {
         const value = "test value";
-        const token = container.registerValue(value, "TEST_VALUE");
+        const token = container.registerConst("TEST_VALUE", value);
 
         const resolved = await container.resolve(token);
         expect(resolved).toBe(value);
@@ -29,8 +29,8 @@ describe("DIContainer", () => {
       });
 
       test("同じキーで複数の値を登録できる（新APIでは異なるトークンが生成される）", () => {
-        const token1 = container.registerValue("first", "DUPLICATE_TOKEN");
-        const token2 = container.registerValue("second", "DUPLICATE_TOKEN");
+        const token1 = container.registerConst("DUPLICATE_TOKEN", "first");
+        const token2 = container.registerConst("DUPLICATE_TOKEN", "second");
 
         // 異なるトークンが生成されることを確認
         expect(token1).not.toBe(token2);
@@ -41,7 +41,7 @@ describe("DIContainer", () => {
 
     describe("依存解決", () => {
       test("resolve で登録した値が取得できる", async () => {
-        const token = container.registerValue(42, "NUMBER_TOKEN");
+        const token = container.registerConst("NUMBER_TOKEN", 42);
 
         const resolved = await container.resolve(token);
         expect(resolved).toBe(42);
@@ -131,8 +131,8 @@ describe("DIContainer", () => {
       });
 
       test("依存関係の引数が正しく渡される", async () => {
-        const token1 = container.registerValue("hello", "TOKEN1");
-        const token2 = container.registerValue(42, "TOKEN2");
+        const token1 = container.registerConst("TOKEN1", "hello");
+        const token2 = container.registerConst("TOKEN2", 42);
 
         const serviceToken = container.register({
           key: "SERVICE",
@@ -237,10 +237,10 @@ describe("DIContainer", () => {
     });
 
     describe("オーバーライド機能", () => {
-      test("overrideValue でテスト用の値に差し替えできる", async () => {
-        const token = container.registerValue("original value", "OVERRIDE_TOKEN");
+      test("overrideConst でテスト用の値に差し替えできる", async () => {
+        const token = container.registerConst("OVERRIDE_TOKEN", "original value");
 
-        container.overrideValue(token, "test value");
+        container.overrideConst(token, "test value");
 
         const resolved = await container.resolve(token);
         expect(resolved).toBe("test value");
@@ -261,9 +261,9 @@ describe("DIContainer", () => {
       });
 
       test("clearOverrides でオーバーライドがクリアされる", async () => {
-        const token = container.registerValue("original value", "CLEAR_OVERRIDE_TOKEN");
+        const token = container.registerConst("CLEAR_OVERRIDE_TOKEN", "original value");
 
-        container.overrideValue(token, "override value");
+        container.overrideConst(token, "override value");
 
         let resolved = await container.resolve(token);
         expect(resolved).toBe("override value");
@@ -533,8 +533,8 @@ describe("DIContainer", () => {
   describe("開発時チェック機能", () => {
     describe("validateAllDependencies", () => {
       test("全ての依存関係が正常に解決できる場合はエラーが発生しない", async () => {
-        const token1 = container.registerValue("test", "VALID_TOKEN_1");
-        const token2 = container.registerValue(42, "VALID_TOKEN_2");
+        const token1 = container.registerConst("VALID_TOKEN_1", "test");
+        const token2 = container.registerConst("VALID_TOKEN_2", 42);
         const _token3 = container.register({
           key: "VALID_TOKEN_3",
           dependencies: { str: token1, num: token2 },
@@ -545,7 +545,7 @@ describe("DIContainer", () => {
       });
 
       test("一部の依存関係が解決できない場合はエラーメッセージをまとめて表示", async () => {
-        const _validToken = container.registerValue("valid", "VALID_TOKEN");
+        const _validToken = container.registerConst("VALID_TOKEN", "valid");
         // biome-ignore lint/suspicious/noExplicitAny: Test requires invalid token type
         const missingToken = Symbol("MISSING_DEP") as any;
 
@@ -614,7 +614,7 @@ describe("DIContainer", () => {
       });
 
       test("オーバーライドされた依存関係も検証対象に含まれる", async () => {
-        const token = container.registerValue("original", "OVERRIDE_VALIDATION_TOKEN");
+        const token = container.registerConst("OVERRIDE_VALIDATION_TOKEN", "original");
 
         // エラーを起こすオーバーライド
         container.override(token, {
@@ -637,7 +637,7 @@ describe("DIContainer", () => {
       });
 
       test("登録されていない依存関係は検証対象外", async () => {
-        const _registeredToken = container.registerValue("test", "REGISTERED_TOKEN");
+        const _registeredToken = container.registerConst("REGISTERED_TOKEN", "test");
 
         // 未登録のトークンは検証されない
         await expect(container.validateAllDependencies()).resolves.not.toThrow();

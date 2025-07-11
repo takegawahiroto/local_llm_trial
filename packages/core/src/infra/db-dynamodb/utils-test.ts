@@ -66,8 +66,9 @@ export async function setupDynamoDBTestContainer() {
       chatMessage: `test-chat-message-${randomSuffix}`,
     },
   } as z.input<typeof dynamodbConfig>);
+  const configToken = container.registerConst("DynamoDBConfig", config);
 
-  const deps = registerDynamoDbDependencies(container, config);
+  const deps = registerDynamoDbDependencies(container, configToken);
   const deleteTableFns: (() => Promise<void>)[] = [];
   for (const [name, schema] of Object.entries({
     [config.dynamoDBTableNames.user]: UserTable,
