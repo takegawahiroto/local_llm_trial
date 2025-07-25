@@ -1,0 +1,23 @@
+from __future__ import annotations
+from .generated.rpc.router import register
+from .generated.rpc.models import (
+  SearchInput,
+  SearchOutput
+)
+
+async def search(params: SearchInput) -> SearchOutput:
+    """
+    # Searchの実装
+    
+    Args:
+        params: SearchInput - 入力パラメータ
+    
+    Returns:
+        SearchOutput - 処理結果
+    """
+    raise NotImplementedError("This function is not implemented yet")
+
+
+def register_handlers():
+    """ハンドラーを登録"""
+    register("search")(search)

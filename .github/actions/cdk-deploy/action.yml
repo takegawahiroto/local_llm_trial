@@ -1,0 +1,40 @@
+name: cdk-deploy
+description: execute cdk deploy
+
+inputs:
+  cdk-dir:
+    description: CDKプロジェクトのディレクトリ
+    required: true
+
+  command:
+    description: 実行するコマンド. デフォルトは'npx cdk deploy --require-approval never'
+    default: ''
+
+  args:
+    description: 実行するコマンドに与える追加の引数
+    default: ''
+
+
+outputs:
+  stack-outputs:
+    description: CloudFormation stack の Output文字列
+    value: ${{ steps.cdk-deploy.outputs.outputs }}
+
+  deploy-log:
+    description: cdk deploy実行時のログ
+    value: ${{ steps.cdk-deploy.outputs.log }}
+
+runs:
+  using: 'composite'
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.cdk-dir }}
+      id: cdk-deploy
+      run: |
+        echo "log<<EOF" >> $GITHUB_OUTPUT
+        ${{ inputs.command || 'npx cdk deploy --require-approval never' }} ${{ inputs.args }} --outputs-file __outputs.json 2>&1 | tee -a $GITHUB_OUTPUT
+        echo "EOF" >> $GITHUB_OUTPUT
+
+        echo "outputs<<EOF" >> $GITHUB_OUTPUT
+        cat __outputs.json >> $GITHUB_OUTPUT
+        echo "EOF" >> $GITHUB_OUTPUT

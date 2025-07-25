@@ -8,5 +8,14 @@
     "ap-northeast-1a",
     "ap-northeast-1c",
     "ap-northeast-1d"
-  ]
+  ],
+  "cli-telemetry": false,
+  "acknowledged-issue-numbers": [
+    34892,
+    34892
+  ],
+  "hosted-zone:account=730335519063:domainName=dev.toyota-kt-ui.com:region=ap-northeast-1": {
+    "Id": "/hostedzone/Z10378183AYLS32R5OJD2",
+    "Name": "dev.toyota-kt-ui.com."
+  }
 }

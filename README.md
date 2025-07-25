@@ -1,189 +1,70 @@
-# OnionApps
+# AGS SWEアプリケーションサンプルリポジトリ
 
-モノレポ構成の統合アプリケーション。Node.js API、Python API、フロントエンドを含む。
+サンプルアプリケーション開発プロジェクト。アプリケーション開発の基本的な構造とベストプラクティスを示すモノレポジトリです。
 
-## 開発環境セットアップ
+## 概要
 
-### 必要なツール
-- [mise](https://mise.jdx.dev/) - ランタイム管理
-- Docker & Docker Compose - 開発環境
+詳細な概要については [docs/OVERVIEW.md](docs/OVERVIEW.md) を参照してください。
 
-### セットアップ手順
-```bash
-# miseとランタイムのインストール
-curl https://mise.run | sh
-mise install
+- **目的**: アプリケーション開発の基本的な構造とパターンの実践例
+- **主要機能**: ユーザ認証、ユーザプロファイル管理
+- **アーキテクチャ**: オニオンアーキテクチャを採用したマイクロサービス構成
 
-# 依存関係のインストール
-pnpm install
+- **使用技術**:
+  - バックエンド: Nodejs (Hono) / Python (FastAPI)
+  - フロントエンド: React SPA (TanStack Router / Vite)
+  - インフラ: AWS CDK
+  - テスト: Vitest / Pytest
 
-# 環境変数の生成
-pnpm generate-env:all
+## Claude Code
 
-# Python API型定義の生成
-pnpm generate-python-types:all
+プロジェクトでは開発を効率化するためのClaude Codeコマンドを提供しています：
 
-# 開発サーバーの起動
-turbo dev
-```
+### 利用可能なカスタムコマンド
 
-## 主要コマンド
+- **`/update-overview`**: `docs/OVERVIEW.md`を最新状態に更新
+  ```bash
+  /update-overview [追加の指示]
+  ```
 
-### 開発
-```bash
-turbo dev           # 全サービス開発サーバー起動
-turbo build         # ビルド
-turbo test          # テスト実行
-turbo check         # 型チェック・リント
-```
+- **`/update-package-claudemd <path/to/package>`**: 各パッケージのCLAUDE.mdを作成・更新
+  ```bash
+  /update-package-claudemd packages/core
+  ```
 
-### 環境設定管理
-```bash
-# 全サービス用環境変数生成
-pnpm generate-env:all
+- **`/develop-lite <開発内容>`**: 1パッケージに収まる簡単な開発・修正作業
+  ```bash
+  /develop-lite ユーザー検索機能の追加
+  ```
 
-# 特定サービス用環境変数生成
-pnpm generate-env service development nodeApi
-pnpm generate-env service development pythonApi
+- **`/develop-tdd <開発内容>`**: TDD手法による開発作業を実行
+  ```bash
+  /develop-tdd ユーザー認証機能の実装
 
-# Docker Compose用環境変数生成
-pnpm generate-env:docker
+  ```
 
-# 環境変数テンプレート生成
-pnpm generate-env template nodeApi
-```
+### MCP (Model Context Protocol) 設定
 
-### API型定義生成
-```bash
-# Python API型定義生成
-pnpm generate-python-types:all
-pnpm generate-python-types python-api
+プロジェクトは以下のMCPサーバーを設定しています：
 
-# Internal API仕様生成
-turbo generate-openapi
-```
+- **context7**: 外部ライブラリの最新情報取得
+- **playwright**: ブラウザ自動化・E2Eテスト
 
-### Docker環境
-```bash
-# 全サービス起動
-docker-compose up
+設定ファイル: [.mcp.json](.mcp.json)
 
-# 特定サービス起動
-docker-compose up localstack python-api
+## 参考資料
 
-# ログ確認
-docker-compose logs -f python-api
-```
+- **[docs/OVERVIEW.md](docs/OVERVIEW.md)**: プロジェクト概要と全体構成
+- **[docs/CODING_CONVENSIONS.md](docs/CODING_CONVENSIONS.md)**: コーディング規約とアーキテクチャガイド
+- **[docs/PYTHON_INTEROP.md](docs/PYTHON_INTEROP.md)**: Python連携に関するドキュメント
+- **各パッケージのCLAUDE.md**: パッケージ固有の詳細情報
 
-## プロジェクト構成
+## 主な開発フロー
 
-```
-├── apps/                    # アプリケーション
-│   ├── api/                 # Node.js API (Hono)
-│   ├── python-api/          # Python API (FastAPI)
-│   ├── document-parser/     # ドキュメント解析サービス
-│   └── front/               # フロントエンド (React)
-│
-├── packages/                # 共有パッケージ
-│   ├── core/                # ビジネスロジック・ドメインモデル
-│   ├── basic-auth/          # 認証ライブラリ
-│   ├── shared/              # 共通ユーティリティ
-│   └── python-algo/         # Pythonアルゴリズム実装
-│
-├── config/                  # 型安全な環境設定
-│   └── environments.ts      # 環境設定スキーマ
-│
-├── scripts/                 # 開発支援スクリプト
-│   ├── generate-env.ts      # 環境変数生成
-│   ├── generate-python-types.ts # Python型定義生成
-│   └── fastapi-to-ts.py     # FastAPI→TypeScript変換
-│
-└── specs/                   # API仕様
-    └── internal-api.v1.json # Internal API仕様
-```
+1. **要件確認**: 実装する機能の要件を明確化
+2. **設計**: アーキテクチャに基づいた設計 ([docs/CODING_CONVENSIONS.md](docs/CODING_CONVENSIONS.md)参照)
+3. **実装**: TDDまたは通常の開発手法で実装
+4. **品質チェック**: `turbo check` によるコード品質確認
+5. **テスト**: `turbo test` による自動テスト実行
+6. **統合**: プルリクエストによるコードレビュー
 
-## サービス間通信
-
-```
-フロントエンド → Node.js API → Python API (HTTP)
-             ↘ Docker/Batch ↗
-```
-
-### 通信方式
-- **フロント↔Node.js**: Hono RPC（型安全）
-- **Node.js↔Python**: HTTP API（OpenAPI型定義）
-- **バッチ処理**: Docker実行またはAWS Batch
-
-## 環境設定
-
-### 開発環境
-- LocalStack: AWS サービスモック
-- 型安全な環境変数管理
-- 自動生成される.envファイル
-
-### 本番環境
-- AWS SSM Parameter Store: 機密情報管理
-- 環境別設定の自動切り替え
-
-## API型定義
-
-### Python API → TypeScript
-```bash
-# FastAPIからTypeScript型定義を自動生成
-pnpm generate-python-types python-api
-```
-
-生成されたファイル: `packages/core/src/infra/ports/python-api-types.gen.ts`
-
-### 使用例
-```typescript
-import { HttpPythonApiClient } from "@repo/core/infra/ports/http-python-api-client";
-
-const client = new HttpPythonApiClient({
-  baseUrl: "http://localhost:8002"
-});
-
-// 型安全なAPI呼び出し
-const result = await client.chatCompletion(sessionId, {
-  user_id: "user123",
-  user_name: "Test User",
-  user_department: "Engineering",
-  user_message: "Hello",
-  is_reloaded: false,
-});
-```
-
-## トラブルシューティング
-
-### よくある問題
-
-1. **Python依存関係エラー**
-   ```bash
-   cd apps/python-api && uv sync
-   cd apps/document-parser && uv sync
-   ```
-
-2. **型定義が見つからない**
-   ```bash
-   pnpm generate-python-types:all
-   turbo build
-   ```
-
-3. **LocalStackが起動しない**
-   ```bash
-   docker-compose down
-   docker-compose up localstack
-   ```
-
-4. **環境変数エラー**
-   ```bash
-   pnpm generate-env:all
-   # 必要に応じて.env.localに機密情報を設定
-   ```
-
-## 詳細ドキュメント
-
-- [開発ガイド](docs/DEVELOPMENT_GUIDE.md)
-- [アーキテクチャ](docs/ARCHITECTURE.md)
-- [コーディング規約](docs/CODING_CONVENSIONS.md)
-- [ドメインモデリング](docs/DOMAIN_MODELING_GUIDE.md)

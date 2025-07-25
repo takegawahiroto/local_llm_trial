@@ -1,0 +1,62 @@
+name: setup
+description: setup project common dependencies
+
+inputs:
+  cache-name:
+    description: cache name
+    default: ''
+
+  uv-cache-dir:
+    description: uv cache directory
+    default: /tmp/.uv-cache
+
+  aws-role-to-assume:
+    description: AWS role to assume
+    default: ''
+
+  aws-region:
+    description: AWS region to use
+    default: ap-northeast-1
+
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@5cb1df66ed5e1fb3c670ea0b62fd17a76979826a
+
+    - id: pnpm-cache
+      shell: bash
+      run: |
+        echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+
+    - name: Set UV_CACHE_DIR
+      shell: bash
+      run: |
+       echo UV_CACHE_DIR=${{ inputs.uv-cache-dir }} >> $GITHUB_ENV
+
+    - uses: actions/cache@v4
+      with:
+        path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+        key: ${{ runner.os }}-pnpm-${{ inputs.cache-name }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+        restore-keys: |
+          ${{ runner.os }}-pnpm-${{ inputs.cache-name }}-
+
+    # - uses: actions/cache@v4
+    #   with:
+    #     path: ${{ inputs.uv-cache-dir }}
+    #     key: uv-${{ runner.os }}-${{ hashFiles('**/uv.lock') }}
+    #     restore-keys: |
+    #       uv-${{ runner.os }}-${{ hashFiles('**/uv.lock') }}
+    #       uv-${{ runner.os }}-
+
+    - uses: actions/cache@v4
+      with:
+        path: ./.turbo
+        key: ${{ runner.os }}-turbo-${{ inputs.cache-name }}-${{ hashFiles('apps/**', 'packages/**') }}
+        restore-keys: |
+          ${{ runner.os }}-turbo-${{ inputs.cache-name }}-
+
+    - if: inputs.aws-role-to-assume != ''
+      uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+      with:
+        role-to-assume: ${{ inputs.aws-role-to-assume }}
+        aws-region: ${{ inputs.aws-region }}

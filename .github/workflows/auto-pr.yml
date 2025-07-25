@@ -1,0 +1,16 @@
+name: create-release-pr
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  create-release-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: PKSHATechnology/swe-solution-workflows/.github/actions/create-release-pr@v0.2.0
+        with:
+          from: "main"
+          to: "prod"
+          token: ${{ secrets.PERSONAL_ACCESS_TOKEN }} # PRトリガーのワークフローを動かしたいため

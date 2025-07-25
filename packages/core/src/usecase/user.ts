@@ -1,32 +1,8 @@
-import { type TransactionManager, throwIfCustomError } from "@repo/shared";
+import { type TransactionManager, throwIfCustomError } from "@pkshatechnology/ags-swe-shared";
 import { z } from "zod";
-import { UserId, UserModel, type UserModelInput } from "../domain/user/index.js";
+import { UserId, UserModel } from "../domain/user/index.js";
 import type { UserRepository } from "../domain/user/repository.js";
-
-/**
- * ユーザープロファイル
- */
-export type UserProfile = Omit<UserModelInput, never>;
-
-/**
- * ユーザー一覧取得
- */
-export const listUsers = async ({
-  transactionManager,
-  userRepository,
-}: {
-  transactionManager: TransactionManager;
-  userRepository: UserRepository;
-}): Promise<UserId[]> => {
-  try {
-    return transactionManager.executeInTx(async (tx) => {
-      return await userRepository.listUsers(tx);
-    });
-  } catch (error) {
-    throwIfCustomError(error);
-    throw new Error("Failed to list users", { cause: error });
-  }
-};
+import type { IconGeneratorPort } from "../ports/icon-generator.js";
 
 /**
  * ユーザー取得用入力データのzodスキーマ
@@ -51,7 +27,7 @@ export const getUser = async ({
   input: GetUserInput;
   transactionManager: TransactionManager;
   userRepository: UserRepository;
-}): Promise<UserProfile | null> => {
+}): Promise<UserModel | null> => {
   try {
     const validatedInput = GetUserInputSchema.parse(input);
     return transactionManager.executeInTx(async (tx) => {
@@ -71,12 +47,14 @@ export const UpsertUserInputSchema = z.object({
   name: z.string().min(1, "Name is required").optional(),
   department: z.string().min(1, "Department is required").optional(),
   roles: z.string().array().optional(),
+  icon: z.string().optional(), // base64エンコードされたアイコン画像
+  generateIcon: z.boolean().optional().default(false),
 });
 
 /**
  * ユーザー更新用入力データ
  */
-export type UpsertUserInput = z.infer<typeof UpsertUserInputSchema>;
+export type UpsertUserInput = z.input<typeof UpsertUserInputSchema>;
 
 /**
  * ユーザー作成・更新
@@ -84,15 +62,22 @@ export type UpsertUserInput = z.infer<typeof UpsertUserInputSchema>;
 export const upsertUser = async ({
   input,
   transactionManager,
+  iconGenerator,
   userRepository,
 }: {
   input: UpsertUserInput;
   transactionManager: TransactionManager;
+  iconGenerator: IconGeneratorPort;
   userRepository: UserRepository;
 }): Promise<UserId> => {
   try {
     const validatedInput = UpsertUserInputSchema.parse(input);
-    const user = UserModel.fromObject(validatedInput);
+    let icon: string | undefined = validatedInput.icon;
+    if (validatedInput.generateIcon) {
+      icon = await iconGenerator.generateIcon(input.id, 64);
+    }
+
+    const user = UserModel.fromObject({ ...validatedInput, icon });
     await transactionManager.executeInTx(async (tx) => {
       await userRepository.saveUser(tx, user);
     });
@@ -100,40 +85,5 @@ export const upsertUser = async ({
   } catch (error) {
     throwIfCustomError(error);
     throw new Error("Failed to update user", { cause: error });
-  }
-};
-
-/**
- * ユーザー削除用入力データのzodスキーマ
- */
-export const DeleteUserInputSchema = z.object({
-  userId: z.string().min(1, "User ID is required"),
-});
-
-/**
- * ユーザー削除用入力データ
- */
-export type DeleteUserInput = z.infer<typeof DeleteUserInputSchema>;
-
-/**
- * ユーザー削除
- */
-export const deleteUser = async ({
-  input,
-  transactionManager,
-  userRepository,
-}: {
-  input: DeleteUserInput;
-  transactionManager: TransactionManager;
-  userRepository: UserRepository;
-}): Promise<void> => {
-  try {
-    const validatedInput = DeleteUserInputSchema.parse(input);
-    await transactionManager.executeInTx(async (tx) => {
-      await userRepository.deleteUser(tx, UserId.fromString(validatedInput.userId));
-    });
-  } catch (error) {
-    throwIfCustomError(error);
-    throw new Error("Failed to delete user", { cause: error });
   }
 };

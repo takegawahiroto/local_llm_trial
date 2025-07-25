@@ -1,12 +1,10 @@
 import path from "path";
-
 import * as cdk from "aws-cdk-lib";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as route53 from "aws-cdk-lib/aws-route53"
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
-import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as events from "aws-cdk-lib/aws-events";
 import * as ecs from "aws-cdk-lib/aws-ecs";
 import * as ecr_assets from "aws-cdk-lib/aws-ecr-assets";
@@ -15,20 +13,25 @@ import * as elbv2 from "aws-cdk-lib/aws-elasticloadbalancingv2";
 
 import { Construct } from "constructs";
 
-import { schema } from "@repo/core"
+import { schema, coreConfigSchema } from "@repo/core"
 import { basicAuthInfoTable } from "@repo/basic-auth/infra/db-dynamodb"
 import { DynamoDBTable } from "@repo/shared/infra/dynamodb";
-import { S3Construct } from "@template/construct/s3-construct";
-import { BatchConstruct } from "@template/construct/batch-construct";
+import { S3Construct } from "@template/construct/s3-construct.js";
+import { BatchConstruct } from "@template/construct/batch-construct/index.js";
 
 import { z } from "zod";
-import { configSchema as pythonApiConfigSchema, envSchema as pythonApiEnvSchema } from "@repo/python-api/config-schema"
-import { configSchema as documentParserConfigSchema } from "@repo/document-parser/config-schema";
-import { apiConfigSchema, apiEnvSchema } from "@repo/api/config-schema";
-import { EcsConstruct } from "@template/construct/ecs-construct";
-import { ServiceConstruct } from "@template/construct/ecs-construct/service-construct";
+import {
+  apiEnvSchema as pythonApiEnvSchema,
+  apiSecretSchema as pythonApiSecretSchema,
+  parseDocumentEnvSchema,
+  updateKnowledgeEnvSchema,
+} from "@repo/python-app/config-schema"
+import { apiEnvSchema, apiSecretSchema } from "@repo/api/config-schema";
+import { EcsConstruct } from "@template/construct/ecs-construct/index.js";
+import { ServiceConstruct } from "@template/construct/ecs-construct/service-construct.js";
+import { execSync } from "child_process";
 
-const projectRoot = (...args: string[]) => path.join(__dirname, "../..", ...args);
+const projectRoot = (...args: string[]) => path.join(__dirname, "..", "..", ...args);
 
 export const createRefactoredResources = ({
   scope,
@@ -40,32 +43,67 @@ export const createRefactoredResources = ({
   azureSpeechConfig,
   destroyAllResourcesOnRemove = false,
   apiSettings,
-  azureSpeechApiKeySecretName,
-  azureOpenAiApiKeySecretName,
 }: {
   scope: Construct,
-  vpc: ec2.IVpc,
+  vpc: ec2.Vpc, // EIPを参照しており, IVpcでは動かない
   dns: route53.IHostedZone,
   envName: string,
   defaultRemovalPolicy: cdk.RemovalPolicy,
   destroyAllResourcesOnRemove?: boolean,
-  azureOpenaiConfig: Omit<z.infer<typeof pythonApiConfigSchema>["azureOpenai"], "apiKey">,
-  azureSpeechConfig: Pick<z.infer<typeof apiConfigSchema>, "azureSpeechRegion">,
-  azureSpeechApiKeySecretName: string,
-  azureOpenAiApiKeySecretName: string,
+  azureOpenaiConfig: {
+    endpoint: string;
+    apiVersion: string;
+    modelGpt4o: string;
+    modelGpt41: string;
+    modelGpt4oMini: string;
+    apiKeySecretName: string;
+  },
+  azureSpeechConfig: {
+    apikeySecretName: string;
+    azureSpeechRegion: string;
+  },
   apiSettings: {
     allowedCiders: string[];
     taskCount: number;
-    natGetwayIps: string[];
     domainName: string;
   }
 }) => {
+
+  // turbo pruneの実行
+  execSync("pnpm prepare-docker", {
+    cwd: projectRoot(),
+    env: { ...process.env },
+    shell: "/bin/bash"
+  });
+
+  const getNatgwIp = (vpc: ec2.Vpc): string[] => {
+    // vpcにあるnat gatwayを全て取得する
+    const natgws = vpc.node.findAll().filter(
+      (child) => child instanceof cdk.aws_ec2.CfnNatGateway
+    ) as cdk.aws_ec2.CfnNatGateway[];
+
+    // natgatewayに付与されるallocationIdを取得
+    const allocIds = natgws.map(gw => gw.allocationId);
+
+    // ElasticIpを全て取得
+    const eips = vpc.node.findAll().filter(
+      (child) => child instanceof cdk.aws_ec2.CfnEIP
+    ) as cdk.aws_ec2.CfnEIP[];
+
+    // eipの中でnatgatwayに付与されているもののipアドレスを返す
+    const ips = eips
+      .filter(eip => allocIds.includes(eip.attrAllocationId))
+      .map(eip => `${eip.attrPublicIp}/32`);
+
+    return ips;
+  };
+
+  // @repo/coreのテーブルスキーマからDynamoDBのテーブルを作成する
   const tables = {
     "user-auth-info": basicAuthInfoTable,
     "user": schema.UserTable,
     "document": schema.DocumentTable,
     "chat-session": schema.ChatSessionTable,
-    "chat-message": schema.ChatMessageTable,
   }
 
   const ddbTables = {} as { [P in keyof typeof tables]: dynamodb.Table };
@@ -76,7 +114,18 @@ export const createRefactoredResources = ({
       ...ddbTableProps.tableProps,
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       encryption: dynamodb.TableEncryption.AWS_MANAGED,
+      removalPolicy: defaultRemovalPolicy,
+      pointInTimeRecoverySpecification: {
+        pointInTimeRecoveryEnabled: true,
+        recoveryPeriodInDays: 30,
+      }
     });
+    for (const gsi of ddbTableProps.gsiSettings) {
+      table.addGlobalSecondaryIndex(gsi);
+    }
+    for (const lsi of ddbTableProps.lsiSettings) {
+      table.addLocalSecondaryIndex(lsi);
+    }
     ddbTables[tableName as keyof typeof tables] = table;
   }
 
@@ -86,45 +135,65 @@ export const createRefactoredResources = ({
     autoDeleteObjects: destroyAllResourcesOnRemove === true,
   })
 
+  // 共通設定
+  const sessionS3PrefixTemplate = "session-data/%sessionId%";
+  const knowledgeDashboardLatestJsonKey = "knowledge-dashboard/latest.json";
   const apiPort = 3000;
-  const internalApiBaseUrl = `http://localhost:${apiPort}`;
-  const documentParserConfig = documentParserConfigSchema.parse({
-    awsBedrock: {
-      region: "us-east-1",
-      modelIdSonnet: "anthropic.claude-3-7-sonnet-20250219-v1",
-    },
-    internalApiBaseUrl,
-  } satisfies z.infer<typeof documentParserConfigSchema>);
 
-  const documentParseConfigParam = new cdk.aws_ssm.StringParameter(scope, "DocumentParseConfigParameter", {
-    parameterName: `/${envName}/toyota-kt/document-parse-config`,
-    stringValue: JSON.stringify(documentParserConfig, null, 2),
-  });
+  // parseDocument バッチジョブ
+  const documentParserConfig = parseDocumentEnvSchema.parse({
+    AWS_BEDROCK_REGION: "us-east-1",
+    AWS_BEDROCK_MODEL_ID_SONNET: "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
+    AZURE_OPENAI_API_VERSION: azureOpenaiConfig.apiVersion,
+    AZURE_OPENAI_ENDPOINT: azureOpenaiConfig.endpoint,
+    AZURE_OPENAI_MODEL_GPT41: azureOpenaiConfig.modelGpt41,
+    INTERNAL_API_BASE_URL: `https://${apiSettings.domainName}`,
+    SESSION_S3_BUCKET: bucket.bucketName,
+    SESSION_S3_PREFIX_TEMPLATE: sessionS3PrefixTemplate,
+  } satisfies z.infer<typeof parseDocumentEnvSchema>);
 
-  const documentParseBatch = createDocumentParseBatch({
+  const documentParseBatch = createParseDocumentBatch({
     envName: envName,
     vpc: vpc,
     dataBucket: bucket,
     scope: scope,
-    ssmParameterName: documentParseConfigParam.parameterName,
+    environments: documentParserConfig,
   });
 
-  const knowhowManagementBatch = createKnowhowManagementBatch({
+  bucket.grantReadWrite(documentParseBatch.jobRole);
+  grantBedrockInvoke(documentParseBatch.jobRole);
+
+
+  /// updateKnowledge バッチジョブ
+  const updateKnowledgeConfig = updateKnowledgeEnvSchema.parse({
+    AWS_BEDROCK_REGION: "us-east-1",
+    AWS_BEDROCK_MODEL_ID_SONNET: "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
+
+    OUTPUT_BUCKET_NAME: bucket.bucketName,
+    OUTPUT_LATEST_JSON_KEY: knowledgeDashboardLatestJsonKey,
+
+    INTERNAL_API_BASE_URL: `https://${apiSettings.domainName}`,
+    SESSION_S3_BUCKET: bucket.bucketName,
+    SESSION_S3_PREFIX_TEMPLATE: sessionS3PrefixTemplate,
+  } satisfies z.infer<typeof updateKnowledgeEnvSchema>);
+
+
+  const updateKnowledgeBatch = createUpdateKnowledgeBatch({
     envName: envName,
     vpc,
-    dataBucket: bucket,
     enableScheduledTrigger: envName === "prod",
+    environments: updateKnowledgeConfig,
     scope: scope,
   });
+  bucket.grantReadWrite(updateKnowledgeBatch.jobRole);
+  grantBedrockInvoke(updateKnowledgeBatch.jobRole);
 
-  const apiConfig = apiConfigSchema.parse({
-    internalApiBaseUrl,
+  // @repo/coreの設定を外部から利用できるようにSSMパラメータストアに保存
+  const coreConfig = coreConfigSchema.parse({
     aiModule: {
-      baseUrl: `http://localhost:8000`,
+      endpointUrl: `http://localhost:8000/rpc`,
     },
     documentAnalysisQueue: {
-      bedrockRegion: "us-east-1",
-      bedrockModelId: "anthropic.claude-3-7-sonnet-20250219-v1",
       jobDefinition: documentParseBatch.jobDef.jobDefinitionArn,
       jobQueue: documentParseBatch.batch.jobQueue.jobQueueArn,
     },
@@ -140,106 +209,140 @@ export const createRefactoredResources = ({
       cachePrefix: "text-correction-cache",
       type: "azure-openai",
     },
-    port: apiPort,
     dynamoDBTableNames: {
       user: ddbTables["user"].tableName,
       document: ddbTables["document"].tableName,
       chatSession: ddbTables["chat-session"].tableName,
-      chatMessage: ddbTables["chat-message"].tableName,
+    },
+    knowledgeRepository: {
+      bucketName: bucket.bucketName,
+      latestJsonFileKey: knowledgeDashboardLatestJsonKey,
     },
     basicAuthTableName: ddbTables["user-auth-info"].tableName,
-    azureSpeechRegion: azureSpeechConfig.azureSpeechRegion,
-  } satisfies z.input<typeof apiConfigSchema>);
-  const apiConfigParameter = new cdk.aws_ssm.StringParameter(scope, "ApiConfigParameter", {
-    parameterName: `/${envName}/toyota-kt/api-config`,
-    stringValue: JSON.stringify(apiConfig, null, 2),
-  });
-
-  const pythonApiConfig = pythonApiConfigSchema.parse({
-    awsBedrock: {
-      region: "us-east-1",
-      modelId: "anthropic.claude-3-7-sonnet-20250219-v1",
+    sessionData: {
+      bucketName: bucket.bucketName,
+      prefixTemplate: sessionS3PrefixTemplate,
     },
-    azureOpenai: azureOpenaiConfig,
-    sessionS3Bucket: bucket.bucketName,
-    internalApiBaseUrl,
-  } satisfies z.input<typeof pythonApiConfigSchema>);
-  const pythonApiConfigParameter = new cdk.aws_ssm.StringParameter(scope, "PythonApiConfigParameter", {
-    parameterName: `/${envName}/toyota-kt/python-api-config`,
-    stringValue: JSON.stringify(pythonApiConfig, null, 2),
+  } satisfies z.input<typeof coreConfigSchema>);
+  const coreConfigParam = new cdk.aws_ssm.StringParameter(scope, "CoreConfigParameter", {
+    parameterName: `/${envName}/toyota-kt/core-config`,
+    stringValue: JSON.stringify(Object.fromEntries(Object.entries(coreConfig).sort())),
+    tier: cdk.aws_ssm.ParameterTier.INTELLIGENT_TIERING,
+  });
+  cdk.Stack.of(scope).exportValue(coreConfigParam.parameterName, {
+    name: `${envName}-CoreConfigParameterName`,
+    description: "SSM Parameter Name for core configuration for cli usage",
   });
 
-  const ecsCluster = new EcsConstruct(scope, "EcsCluster", {
+  // メインAPI
+  const apiEnv = apiEnvSchema.parse({
+    AZURE_SPEECH_REGION: azureSpeechConfig.azureSpeechRegion,
+    PYTHON_API_HEALTH_CHECK_URL: `http://localhost:8000/health`,
+    CORE_CONFIG_JSON: JSON.stringify(Object.fromEntries(Object.entries(coreConfig).sort())),
+  } satisfies z.input<typeof apiEnvSchema>);
+  const apiSecret = apiSecretSchema.parse({
+    AZURE_OPENAI_API_KEY: azureOpenaiConfig.apiKeySecretName,
+    AZURE_SPEECH_API_KEY: azureSpeechConfig.apikeySecretName,
+  } satisfies z.input<typeof apiSecretSchema>);
+
+  const pythonApiEnv = pythonApiEnvSchema.parse({
+    AWS_BEDROCK_MODEL_ID_SONNET: "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
+    AWS_BEDROCK_REGION: "us-east-1",
+
+    SESSION_S3_BUCKET: bucket.bucketName,
+    SESSION_S3_PREFIX_TEMPLATE: sessionS3PrefixTemplate,
+
+    AZURE_OPENAI_API_VERSION: azureOpenaiConfig.apiVersion,
+    AZURE_OPENAI_ENDPOINT: azureOpenaiConfig.endpoint,
+    AZURE_OPENAI_MODEL_GPT41: azureOpenaiConfig.modelGpt41,
+    AZURE_OPENAI_MODEL_GPT4O: azureOpenaiConfig.modelGpt4o,
+    AZURE_OPENAI_MODEL_GPT4O_MINI: azureOpenaiConfig.modelGpt4oMini,
+
+    INTERNAL_API_BASE_URL: `http://localhost:${apiPort}`,
+  } satisfies z.input<typeof pythonApiEnvSchema>);
+
+  const pythonApiSecret = pythonApiSecretSchema.parse({
+    AZURE_OPENAI_API_KEY: azureOpenaiConfig.apiKeySecretName,
+  } satisfies z.input<typeof pythonApiSecretSchema>);
+
+  const ecsCluster = new EcsConstruct(scope, "V2EcsCluster", {
     vpc: vpc,
     clusterName: `${envName}-toyota-kt-cluster`,
   });
-  const apiService = createApiService(scope, "ApiService", {
-    family: `${envName}-toyota-kt-api`,
+
+  const apiService = createApiService(scope, "V2ApiService", {
+    family: `${envName}-toyota-kt-api-v2`,
     ecsCluster: ecsCluster,
     allowedCiders: apiSettings.allowedCiders,
     envName: envName,
     count: apiSettings.taskCount,
     dns: dns,
-    apiConfigParameterName: apiConfigParameter.parameterName,
-    pythonApiConfigParameterName: pythonApiConfigParameter.parameterName,
     domainName: apiSettings.domainName,
-    natGetwayIps: apiSettings.natGetwayIps,
-    azureOpenAiApiKeySecretName: azureOpenAiApiKeySecretName,
-    azureSpeechApiKeySecretName: azureSpeechApiKeySecretName,
+    natGetwayIps: getNatgwIp(vpc),
+    defaultRemovalPolicy: defaultRemovalPolicy,
+    apiEnv,
+    apiSecret,
+    pythonApiEnv,
+    pythonApiSecret,
   });
+
+  bucket.grantReadWrite(apiService.service.taskDefinition.taskRole);
+  Object.values(ddbTables).forEach(table => {
+    table.grantReadWriteData(apiService.service.taskDefinition.taskRole);
+  });
+  grantBedrockInvoke(apiService.service.taskDefinition.taskRole);
+  documentParseBatch.jobDef.grantSubmitJob(apiService.service.taskDefinition.taskRole, documentParseBatch.batch.jobQueue);
 
   return {
     ddbTables,
     bucket,
     documentParseBatch,
-    knowhowManagementBatch,
-    apiConfigParameter,
-    pythonApiConfigParameter,
+    updateKnowledgeBatch,
     ecsCluster,
     apiService,
   }
 }
 
-const createDocumentParseBatch = ({
+const createParseDocumentBatch = ({
   scope,
   envName,
   vpc,
-  dataBucket,
-  ssmParameterName
+  environments,
 }: {
   scope: Construct,
   envName: string,
   vpc: ec2.IVpc,
   dataBucket: s3.Bucket,
-  ssmParameterName: string,
+  environments: Record<string, string>
 }) => {
-  const batch = new BatchConstruct(scope, "DocumentParseBatch", {
+  const batch = new BatchConstruct(scope, "ParseDocumentBatch", {
     vpc: vpc,
     architecture: "x86",
     maxvCpu: 16,
     isFargate: true,
   })
 
-  const jobRole = new iam.Role(scope, "DocumentParseBatchJobRole", {
+  const jobRole = new iam.Role(scope, "ParseDocumentBatchRole", {
     assumedBy: new iam.ServicePrincipal("ecs-tasks.amazonaws.com"),
   });
 
   const jobDef = batch.addJobDefinition({
-    name: `${envName}-document-parse`,
+    name: `${envName}-parse-document`,
     container: {
-      image: createAppImage({ target: "document-parser" }),
+      image: createAppImage({ target: "python-app" }),
       cpu: 4,
       memory: 10240,
       jobRole: jobRole,
-      environment: {
-        SSM_PARAMETER_NAME: ssmParameterName,
-      }
+      environment: environments,
+      command: [
+        "bash",
+        "run-batch.sh",
+        "parse_document",
+        "Ref::args"
+      ]
     },
     timeout: cdk.Duration.hours(1),
   });
-
-  dataBucket.grantReadWrite(jobRole);
-  grantBedrockInvoke(jobRole);
 
   return {
     batch,
@@ -248,75 +351,69 @@ const createDocumentParseBatch = ({
   }
 }
 
-const createKnowhowManagementBatch = ({
+const createUpdateKnowledgeBatch = ({
   scope,
   envName,
   vpc,
-  dataBucket,
   enableScheduledTrigger,
+  environments,
 }: {
   scope: Construct,
   envName: string,
   vpc: ec2.IVpc,
-  dataBucket: s3.Bucket,
   enableScheduledTrigger: boolean,
+  environments: Record<string, string>
 }) => {
-  const batch = new BatchConstruct(scope, "KnowhowManagementBatch", {
-    vpc: vpc,
-    architecture: "x86",
-    maxvCpu: 16,
-    isFargate: true,
-  })
+  const batch = new BatchConstruct(scope, "UpdateKnowledgeBatch",
+    {
+      vpc: vpc,
+      architecture: "x86",
+      maxvCpu: 16,
+      isFargate: true,
+    })
 
-  const jobRole = new iam.Role(scope, "KnowhowManagementBatchJobRole", {
+  const jobRole = new iam.Role(scope, "UpdateKnowledgeBatchJobRole", {
     assumedBy: new iam.ServicePrincipal("ecs-tasks.amazonaws.com"),
   });
 
   const jobDef = batch.addJobDefinition({
-    name: `${envName}-knowhow-management`,
+    name: `${envName}-update-knowledge`,
     container: {
-      image: createAppImage({ target: "knowhow-management" }),
+      image: createAppImage({ target: "python-app" }),
       cpu: 2,
       memory: 8192,
       jobRole: jobRole,
-      environment: {
-        KNOWHOW_BUCKET_NAME: dataBucket.bucketName,
-      },
+      environment: environments,
+      command: [
+        "bash",
+        "run-batch.sh",
+        "update_knowledge",
+      ]
     },
     timeout: cdk.Duration.hours(2),
   });
 
-  dataBucket.grantReadWrite(jobRole);
-  grantBedrockInvoke(jobRole);
-
-  const triggerLambda = new lambda.Function(scope, "KnowhowBatchTriggerLambda", {
-    runtime: lambda.Runtime.PYTHON_3_10,
-    handler: "lambda_main.lambda_handler",
-    code: lambda.Code.fromAsset(path.join(__dirname, "../../app/knowhow_batch_trriger")),
-    memorySize: 128,
-    timeout: cdk.Duration.minutes(3),
-    environment: {
-      KNOWHOW_JOB_QUEUE: batch.jobQueue.jobQueueName,
-      KNOWHOW_JOB_DEFINITION: jobDef.jobDefinitionArn,
-    },
-  });
   if (enableScheduledTrigger) {
-    const knowhowLambdaEventRule = new events.Rule(scope, "KnowhowBatchTriggerRule", {
+    const knowhowLambdaEventRule = new events.Rule(scope, "UpdateKnowledgeBatchTriggerRule", {
       schedule: events.Schedule.cron({
         minute: "0",
         hour: "15",     // JST 0:00 → UTC 15:00
         weekDay: "2-6", // 火曜〜土曜のJST 0:00
       }),
-      description: "Knowhow batch lambda trigger runs at 0:00, Tuesday to Saturday",
+      description: "Update knowledge batch lambda trigger runs at 0:00, Tuesday to Saturday",
     });
-    knowhowLambdaEventRule.addTarget(new targets.LambdaFunction(triggerLambda));
+    knowhowLambdaEventRule.addTarget(new targets.BatchJob(
+      batch.jobQueue.jobQueueArn,
+      batch.jobQueue,
+      jobDef.jobDefinitionArn,
+      jobDef,
+    ))
   }
 
   return {
     batch,
     jobRole,
     jobDef,
-    triggerLambda,
   }
 };
 
@@ -345,9 +442,9 @@ const createAppImage = ({
       cacheTo: { type: "gha", params: { mode: "max" } },
     }
     : {};
-  return ecs.ContainerImage.fromAsset(projectRoot(), {
+  return ecs.ContainerImage.fromAsset(projectRoot("out", target), {
     target: target,
-    file: "Dockerfile",
+    file: "./Dockerfile",
     platform: ecr_assets.Platform.LINUX_AMD64,
     outputs: ["type=docker"],
     ...dockerCacheConfig,
@@ -366,19 +463,30 @@ const createApiService = (
     dns: route53.IHostedZone;
     domainName: string;
     natGetwayIps: string[];
-    apiConfigParameterName: string;
-    pythonApiConfigParameterName: string;
-    azureOpenAiApiKeySecretName: string;
-    azureSpeechApiKeySecretName: string;
+    apiEnv: z.infer<typeof apiEnvSchema>;
+    apiSecret: z.infer<typeof apiSecretSchema>;
+    pythonApiEnv: z.infer<typeof pythonApiEnvSchema>;
+    pythonApiSecret: z.infer<typeof pythonApiSecretSchema>;
+    defaultRemovalPolicy: cdk.RemovalPolicy;
   },
 ) => {
+  const secretsCache: Record<string, ecs.Secret> = {};
   const toSecret = <T extends Record<string, string>>(object: T) => {
     return Object.fromEntries(
-      Object.entries(object).map(([key, value]) => [key, ecs.Secret.fromSecretsManager(
-        cdk.aws_secretsmanager.Secret.fromSecretNameV2(scope, `${id}-${key}Secret`, value)
-      )])
+      Object.entries(object).map(([key, value]) => {
+        const secret = secretsCache[key] ?? ecs.Secret.fromSecretsManager(
+          cdk.aws_secretsmanager.Secret.fromSecretNameV2(scope, `${id}-${key}Secret`, value)
+        );
+        secretsCache[key] = secret;
+        return [key, secret];
+      })
     );
   }
+
+  const logGroup = new cdk.aws_logs.LogGroup(scope, "ApiLogGroup", {
+    logGroupName: `/aws/ecs/${props.envName}-toyota-kt-api`,
+    removalPolicy: props.defaultRemovalPolicy,
+  });
 
   const service = new ServiceConstruct(scope, id, {
     deployCheckProviderServiceToken: props.ecsCluster.deployCheckProvider.serviceToken,
@@ -390,14 +498,13 @@ const createApiService = (
     cpu: 1024,
     count: props.count,
     fastDeploy: true,
-    port: 8000,
-    environment: {
-      SSM_PARAMETER_NAME: props.apiConfigParameterName,
-    },
-    secrets: toSecret(apiEnvSchema.parse({
-      AZURE_OPENAI_API_KEY: props.azureOpenAiApiKeySecretName,
-      AZURE_SPEECH_API_KEY: props.azureSpeechApiKeySecretName,
-    } satisfies z.input<typeof apiEnvSchema>)),
+    port: props.apiEnv.PORT,
+    environment: Object.fromEntries(Object.entries(props.apiEnv).map(([key, value]) => [key, String(value)])),
+    secrets: toSecret(props.apiSecret),
+    logDriver: ecs.LogDrivers.awsLogs({
+      streamPrefix: "Api",
+      logGroup: logGroup,
+    }),
     healthCheckPath: "/health",
     healthCheckGracePeriod: cdk.Duration.minutes(5),
     albAllowedPublicCidrs: props.allowedCiders,
@@ -406,23 +513,22 @@ const createApiService = (
   });
 
   service.service.taskDefinition.addContainer("PythonApiContainer", {
-    image: createAppImage({ target: "python-api" }),
-    environment: {
-      SSM_PARAMETER_NAME: props.pythonApiConfigParameterName,
-    },
-    secrets: toSecret(pythonApiEnvSchema.parse({
-      AZURE_OPENAI_API_KEY: props.azureOpenAiApiKeySecretName,
-    } satisfies z.input<typeof pythonApiEnvSchema>)),
+    image: createAppImage({ target: "python-app" }),
+    environment: Object.fromEntries(Object.entries(props.pythonApiEnv).map(([key, value]) => [key, String(value)])),
+    secrets: toSecret(props.pythonApiSecret),
+    logging: ecs.LogDrivers.awsLogs({
+      streamPrefix: "PythonApi",
+      logGroup,
+    }),
   });
-  const internalTarget = service.service.listener.addTargets("InternalApiTarget", {
+  service.service.listener.addTargetGroups("InternalApiTarget", {
+    targetGroups: [service.service.targetGroup],
+    priority: 10,
     conditions: [
       elbv2.ListenerCondition.pathPatterns(["/internal-api"]),
       elbv2.ListenerCondition.sourceIps(props.natGetwayIps),
     ],
-    priority: 10,
-  });
-  internalTarget.addTarget(service.service.service);
-
+  })
   service.service.listener.addAction("DenyInternalAction", {
     conditions: [
       elbv2.ListenerCondition.pathPatterns(["/internal-api"]),
@@ -433,6 +539,13 @@ const createApiService = (
     }),
     priority: 20,
   });
+
+  for (const ip of props.natGetwayIps) {
+    service.service.loadBalancer.connections.allowFrom(
+      ec2.Peer.ipv4(ip),
+      ec2.Port.HTTPS,
+    );
+  }
 
   return service;
 }

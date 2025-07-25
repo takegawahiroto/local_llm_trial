@@ -1,0 +1,23 @@
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache-name: test
+      - run: pnpm install
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: apps/front
+      - run: pnpm turbo run build
+      - run: pnpm turbo run test --concurrency=1
+        env:
+          AZURE_OPENAI_API_KEY: dummy
+          AZURE_SPEECH_API_KEY: dummy
+          AWS_REGION: ap-northeast-1
+          AWS_ACCESS_KEY_ID: dummy
+          AWS_SECRET_ACCESS_KEY: dummy

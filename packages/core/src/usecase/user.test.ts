@@ -1,56 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UserId } from "../domain/user/index.js";
-import {
-  type DeleteUserInput,
-  deleteUser,
-  type GetUserInput,
-  getUser,
-  listUsers,
-  type UpsertUserInput,
-  upsertUser,
-} from "./user.js";
+import { type GetUserInput, getUser, type UpsertUserInput, upsertUser } from "./user.js";
 import { createMockTransactionManager, createMockUserRepository } from "./utils-test.js";
 
 describe("User usecase", () => {
   const deps = {
     transactionManager: createMockTransactionManager(),
     userRepository: createMockUserRepository(),
+    iconGenerator: {
+      generateIcon: vi.fn().mockResolvedValue("base64-icon"),
+    },
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe("listUsers", () => {
-    it("ユーザーIDのリストを返す", async () => {
-      // Arrange
-      const expectedUserIds = [UserId.fromString("user1"), UserId.fromString("user2")];
-      deps.transactionManager.executeInTx.mockImplementation(async (callback) => callback({}));
-      deps.userRepository.listUsers.mockResolvedValue(expectedUserIds);
-
-      // Act
-      const result = await listUsers({
-        ...deps,
-      });
-
-      // Assert
-      expect(result).toEqual(expectedUserIds);
-      expect(deps.transactionManager.executeInTx).toHaveBeenCalledTimes(1);
-      expect(deps.userRepository.listUsers).toHaveBeenCalledWith({});
-    });
-
-    it("リポジトリでエラーが発生した場合エラーを投げる", async () => {
-      // Arrange
-      const error = new Error("Repository error");
-      deps.transactionManager.executeInTx.mockImplementation(() => Promise.reject(error));
-
-      // Act & Assert
-      await expect(
-        listUsers({
-          ...deps,
-        }),
-      ).rejects.toThrow("Repository error");
-    });
   });
 
   describe("getUser", () => {
@@ -307,52 +270,6 @@ describe("User usecase", () => {
           ...deps,
         }),
       ).rejects.toThrow("Failed to update user");
-    });
-  });
-
-  describe("deleteUser", () => {
-    it("ユーザーを正常に削除する", async () => {
-      // Arrange
-      const input: DeleteUserInput = { userId: "user1" };
-      deps.transactionManager.executeInTx.mockImplementation(async (callback) => callback({}));
-
-      // Act
-      await deleteUser({
-        input,
-        ...deps,
-      });
-
-      // Assert
-      expect(deps.transactionManager.executeInTx).toHaveBeenCalledTimes(1);
-      expect(deps.userRepository.deleteUser).toHaveBeenCalledWith({}, UserId.fromString("user1"));
-    });
-
-    it("userIdが空の場合バリデーションエラーを投げる", async () => {
-      // Arrange
-      const input: DeleteUserInput = { userId: "" };
-
-      // Act & Assert
-      await expect(
-        deleteUser({
-          input,
-          ...deps,
-        }),
-      ).rejects.toThrow("Failed to delete user");
-    });
-
-    it("リポジトリでエラーが発生した場合エラーを投げる", async () => {
-      // Arrange
-      const input: DeleteUserInput = { userId: "user1" };
-      const error = new Error("Repository error");
-      deps.transactionManager.executeInTx.mockImplementation(() => Promise.reject(error));
-
-      // Act & Assert
-      await expect(
-        deleteUser({
-          input,
-          ...deps,
-        }),
-      ).rejects.toThrow("Failed to delete user");
     });
   });
 });

@@ -1,0 +1,33 @@
+{
+  "name": "@repo/api",
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.11.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "dev": "NODE_ENV=development tsx watch --env-file ../../.env.gen src/main.ts",
+    "check-types": "tsc --noEmit --skipLibCheck",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/types.ts"
+    }
+  },
+  "dependencies": {
+    "@repo/core": "workspace:^",
+    "hono": "catalog:",
+    "@pkshatechnology/ags-swe-basic-auth": "workspace:^",
+    "@pkshatechnology/ags-swe-shared": "workspace:^",
+    "@hono/node-server": "^1.17.1",
+    "@hono/zod-openapi": "^0.19.9",
+    "@hono/zod-validator": "^0.7.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@types/node": "catalog:"
+  }
+}

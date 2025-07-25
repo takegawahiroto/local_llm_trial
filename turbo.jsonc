@@ -10,16 +10,19 @@
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
     "AWS_REGION",
-    "AWS_SESSION_TOKEN"
+    "AWS_SESSION_TOKEN",
+    "LOG_FORMAT",
+    "LOG_LEVEL"
   ],
   "tasks": {
     "dev": {
-      "dependsOn": [
-        "//#prepare-dev",
-        "gen"
-      ],
       "persistent": true,
-      "cache": false
+      "cache": false,
+      "dependsOn": [
+        "//#gen-env",
+        "//#prepare-dev",
+        "build"
+      ]
     },
     "test": {
       "dependsOn": [
@@ -28,15 +31,11 @@
     },
     "build": {
       "dependsOn": [
-        "^build"
+        "^build",
+        "gen"
       ],
       "outputs": [
         "dist/**"
-      ]
-    },
-    "gen": {
-      "dependsOn": [
-        "@repo/shared#build"
       ]
     },
     "check": {
@@ -57,24 +56,34 @@
     },
     "check-types": {
       "dependsOn": [
-        "__dep-graph"
+        "^check-types"
       ]
     },
-    "//#prepare-dev": {
-      "cache": false,
-      "env": [
-        "AZURE_OPENAI_API_KEY",
-        "AZURE_SPEECH_API_KEY"
+    "gen": {},
+    "install-python": {},
+    "@repo/front#build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "./public/**",
+        "./index.html"
+      ],
+      "outputs": [
+        "../api/dist/front/**",
+        "./dist/**"
+      ]
+    },
+    "//#prepare-dev": {},
+    "//#gen-env": {
+      "inputs": [
+        "scripts/generate-env.ts"
+      ],
+      "outputs": [
+        ".env.gen"
       ]
     },
     "//#biome-check": {},
     "//#biome-check:fix": {
       "cache": false
-    },
-    "__dep-graph": {
-      "dependsOn": [
-        "^__dep-graph"
-      ]
     }
   }
 }

@@ -1,5 +1,10 @@
+## NOTE:
+## - ベース共通化のため、1ファイルで複数のイメージを定義
+## - CDKでアセットハッシュを不必要に変化させないためturbo pruneはdocker外で実行し、コンテキストは out/<target> とする前提
+
 FROM node:24-bookworm-slim AS node-base
 RUN npm install -g pnpm@10.11.0
+COPY --from=ghcr.io/astral-sh/uv:0.7 /uv /uvx /bin/
 
 ARG UID=1000
 ARG GID=1000
@@ -12,8 +17,8 @@ RUN chown -R $UID:$GID /app
 USER $UID:$GID
 
 # ------------------------------------------------
-FROM python:3.10-slim AS py-base
-COPY --from=ghcr.io/astral-sh/uv:0.7 /uv /uvx /bin/
+FROM python:3.12-slim-bookworm AS py-base
+COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /uvx /bin/
 COPY --from=node-base /usr/local/bin /usr/local/bin
 COPY --from=node-base /usr/local/lib/node_modules /usr/local/lib/node_modules
 
@@ -33,41 +38,36 @@ USER $UID:$GID
 FROM node-base AS api-builder
 
 WORKDIR /build
+ENV PROJECT_ROOT=/build
 
-COPY --chown=$UID:$GID api/json/ .
+COPY --chown=$UID:$GID json/ .
 RUN --mount=type=cache,id=pnpm,target=/pnpm,uid=$UID,gid=$GID \
   PNPM_HOME=/pnpm pnpm install --frozen-lockfile
 
-COPY --chown=$UID:$GID api/full/. .
+COPY --chown=$UID:$GID full/. .
+RUN pnpm turbo build --filter=@pkshatechnology/*
 RUN pnpm turbo build
 
-RUN pnpm deploy --filter=@repo/api --legacy --prod /app/apps/api
-RUN cp -r ./apps/front/dist /app/apps/api/dist/front
+# --legacy は turborepoのバグ改修待ち, see: https://github.com/vercel/turborepo/issues/10584
+RUN pnpm deploy --filter=@repo/api --legacy --prod /app/packages/api
+RUN mv /build/packages/front/dist /app/packages/api/dist/front
 
 # ------------------------------------------------
 FROM node-base AS api
+ENV PROJECT_ROOT=/app
+ENV NODE_ENV=production
 
-COPY --from=api-builder /app/apps/api /app/apps/api
+COPY --from=api-builder /app/packages/api /app/packages/api
 
-WORKDIR /app/apps/api
+WORKDIR /app/packages/api
 CMD ["node", "dist/main.js"]
 
 # ------------------------------------------------
 FROM py-base AS python-api
 
-COPY --chown=$UID:$GID python-api/full/. .
+COPY --chown=$UID:$GID full/. .
 RUN --mount=type=cache,id=uv,target=/uv-cache,uid=$UID,gid=$GID \
-  cd apps/python-api && UV_CACHE_DIR=/uv-cache uv sync --locked
+  cd packages/python-api && UV_CACHE_DIR=/uv-cache uv sync --locked
 
-WORKDIR /app/apps/python-api
-CMD ["bash", "run.sh"]
-
-# ------------------------------------------------
-FROM py-base AS document-parser
-
-COPY --chown=$UID:$GID document-parser/full/. .
-RUN --mount=type=cache,id=uv,target=/uv-cache,uid=$UID,gid=$GID \
-  cd apps/document-parser && UV_CACHE_DIR=/uv-cache uv sync --locked
-
-WORKDIR /app/apps/document-parser
+WORKDIR /app/packages/python-api
 CMD ["bash", "run.sh"]

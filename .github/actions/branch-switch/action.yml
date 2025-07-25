@@ -1,0 +1,61 @@
+name: branch-switch
+
+description: |
+  与えられたjsonからブランチ名を元に値を取得して返却する。
+  - pull_requestイベントでは、base_ref(マージ先ブランチ)をブランチ名として利用する。
+  - pushイベントでは、ref_name(pushされたブランチ)をブランチ名として利用する。
+
+  出力の値は、指定したブランチ名に対応するjsonの値
+  利用例:
+  ```yaml
+  - name: Get branch value
+    id: get-branch-value
+    uses: ./.github/actions/branch-switch
+    with:
+      input-json: '{"branch1": {"key": "value1"}, "branch2": {"key": "value2"}}'
+  - name: Use branch value
+    run: echo "Branch value: {{ fromJson(steps.get-branch-value.outputs.value).key }}" ※ 実際は'{{'の前に$が必要
+  ```
+
+inputs:
+  input-json:
+    description: |
+      入力するjson文字列. '{"branch": { ... }, "branch2": { ... }}' の形式で、branch名をキーにして値を設定する。"
+    required: true
+
+
+outputs:
+  value:
+    description: 指定したブランチ名に対応する値
+    value: ${{ steps.result.outputs.value }}
+
+runs:
+  using: 'composite'
+  steps:
+    - uses: actions/github-script@v7
+      id: fetch-branch-value
+      with:
+        script: |
+          const inputJson = JSON.parse(`${{ inputs.input-json }}`);
+          const refName = '${{ github.ref_name }}';
+          const baseRef = '${{ github.base_ref }}';
+          const eventName = '${{ github.event_name }}';
+
+          let branchName;
+          if (eventName === 'pull_request') {
+            branchName = baseRef;
+          } else {
+            branchName = refName;
+          }
+
+          if (!inputJson[branchName]) {
+            throw new Error(`Branch ${branchName} not found in input JSON`);
+          }
+          return JSON.stringify(inputJson[branchName]);
+
+    - id: result
+      shell: bash
+      run: |
+        echo "value<<EOF" >> $GITHUB_OUTPUT
+        echo "${{ steps.fetch-branch-value.outputs.result }}" >> $GITHUB_OUTPUT
+        echo "EOF" >> $GITHUB_OUTPUT

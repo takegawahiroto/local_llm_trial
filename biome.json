@@ -9,6 +9,18 @@
     "lineEnding": "lf",
     "lineWidth": 100
   },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": {
+          "level": "on",
+          "options": {
+            "groups": [[":BUN:", ":NODE:"], ":BLANK_LINE:", "**", ":BLANK_LINE:", ":PATH:"]
+          }
+        }
+      }
+    }
+  },
   "linter": {
     "rules": {
       "recommended": true,
@@ -24,10 +36,12 @@
   },
   "files": {
     "includes": [
-      "apps/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
       "packages/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
+      "published/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
+      "!published/cdk-shared/**",
+      "!**/node_modules/**",
       "!**/*.gen.*",
-      "!apps/front",
+      "!**/.venv/**",
       "!biome.json",
       "!turbo.jsonc",
       "!infra/solution-project-template"

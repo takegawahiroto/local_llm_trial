@@ -11,7 +11,7 @@ import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
 import * as targets from "aws-cdk-lib/aws-events-targets";
-import type { Construct } from "constructs";
+import { Construct } from "constructs";
 
 import { execSync } from "node:child_process";
 
@@ -25,8 +25,6 @@ import { WafConstruct, WafScope } from "@template/construct/waf-construct";
 import type { DockerImageAssetOptions } from "aws-cdk-lib/aws-ecr-assets";
 import { HostedZone, type IHostedZone } from "aws-cdk-lib/aws-route53";
 import { createRefactoredResources } from "./refactored-resources";
-
-
 
 interface ToyotaKtStackProps extends cdk.StackProps {
   systemName: string;
@@ -153,6 +151,18 @@ export class ToyotaKtStack extends cdk.Stack {
       ],
     }));
 
+    // OpenAI/TTSのAPIキー保存用のシークレットは手動作成したものを利用
+    const azureTtsKey = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      "azureTtsKey",
+      props.params.demoApi.azureSpeachApiKeySecretName,
+    );
+    const azureOpenAiKey = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      "AzureOpenAiKey",
+      props.params.demoApi.azureOpenaiApiKeySecretName,
+    );
+
     // ドキュメントパース用のバッチ
     const documentParseBatchImage = new ecr_assets.DockerImageAsset(this, "DocumentParseBatchImage", {
       directory: path.join(__dirname, "../../app"),
@@ -188,6 +198,12 @@ export class ToyotaKtStack extends cdk.Stack {
         environment: {
           AWS_CLAUDE_REGION: "us-east-1",
           AWS_CLAUDE_MODEL_SONNET: "us.anthropic.claude-3-7-sonnet-20250219-v1:0",
+          AZURE_OPENAI_ENDPOINT: props.params.demoApi.azureOpenAiEndpoint,
+          AZURE_OPENAI_API_VERSION: props.params.demoApi.openaiApiVersion,
+          AZURE_OPENAI_MODEL_GPT41: props.params.demoApi.openaiModelGpt41,
+        },
+        secrets: {
+          AZURE_OPENAI_API_KEY: ecs.Secret.fromSecretsManager(azureOpenAiKey),
         },
       }),
       retryAttempts: 1,
@@ -289,18 +305,6 @@ export class ToyotaKtStack extends cdk.Stack {
     // ECS
     // ====================
 
-    // OpenAI/TTSのAPIキー保存用のシークレットは手動作成したものを利用
-    const azureTtsKey = secretsmanager.Secret.fromSecretNameV2(
-      this,
-      "azureTtsKey",
-      props.params.demoApi.azureSpeachApiKeySecretName,
-    );
-    const azureOpenAiKey = secretsmanager.Secret.fromSecretNameV2(
-      this,
-      "AzureOpenAiKey",
-      props.params.demoApi.azureOpenaiApiKeySecretName,
-    );
-
     const ecsCluster = new EcsConstruct(this, "EcsCluster", {
       vpc: vpc,
       clusterName: `${props.envName}-toyota-kt`,
@@ -372,13 +376,15 @@ export class ToyotaKtStack extends cdk.Stack {
     waf.associateResource(demoApiService.service.loadBalancer.loadBalancerArn);
 
 
+    const v2Resource = new Construct(this, "V2");
     createRefactoredResources({
-      scope: this,
+      scope: v2Resource,
       vpc,
       dns,
       defaultRemovalPolicy,
       envName: props.envName,
       azureOpenaiConfig: {
+        apiKeySecretName: azureOpenAiKey.secretName,
         apiVersion: props.params.demoApi.openaiApiVersion,
         endpoint: props.params.demoApi.azureOpenAiEndpoint,
         modelGpt41: props.params.demoApi.openaiModelGpt41,
@@ -388,14 +394,12 @@ export class ToyotaKtStack extends cdk.Stack {
       apiSettings: {
         allowedCiders: props.params.demoApi.allowedCiders,
         domainName: "v2-" + props.params.demoApi.domainName,
-        natGetwayIps: [],
         taskCount: props.params.demoApi.count,
       },
       azureSpeechConfig: {
+        apikeySecretName: azureTtsKey.secretName,
         azureSpeechRegion: "japaneast",
       },
-      azureOpenAiApiKeySecretName: azureOpenAiKey.secretName,
-      azureSpeechApiKeySecretName: azureTtsKey.secretName,
       destroyAllResourcesOnRemove: props.params.destroyAllResourcesOnRemove,
     });
 

@@ -1,0 +1,2 @@
+[env]
+AZURE_OPENAI_API_KEY = "put-your-azure-openai-api-key-here"

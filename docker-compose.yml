@@ -1,15 +1,13 @@
 services:
-  # Infrastructure services
   localstack:
     image: localstack/localstack:3.0
     ports:
       - "4566:4566"
     environment:
-      - SERVICES=dynamodb,s3,batch
+      - SERVICES=dynamodb,s3
       - PERSISTENCE=0
       - DYNAMODB_IN_MEMORY=1
-    volumes:
-      - "/var/run/docker.sock:/var/run/docker.sock"
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
 
@@ -22,40 +20,19 @@ services:
       AWS_ACCESS_KEY_ID: "test"
       AWS_SECRET_ACCESS_KEY: "test"
       DYNAMO_ENDPOINT: "http://localstack:4566"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001"]
-
-  # Application services
-  api:
-    build:
-      context: ./out
-      dockerfile: ../Dockerfile
-      target: api
-    ports:
-      - "3000:3000"
-    env_file:
-      - ./.env.docker.gen
+    restart: unless-stopped
     profiles:
-      - test
+      - dynamodb
 
-  python-api:
-    build:
-      context: ./out
-      dockerfile: ../Dockerfile
-      target: python-api
-    ports:
-      - "8002:8000"
-    env_file:
-      - ./.env.docker.gen
-    profiles:
-      - test
-
-  document-parser:
-    build:
-      context: ./out
-      dockerfile: ../Dockerfile
-      target: document-parser
-    env_file:
-      - ./.env.docker.gen
-    profiles:
-      - batch
+  ## 以下もし、PGLiteではなく、postgresを使いたい場合は有効化して設定も変える
+  #test-db:
+  #  image: postgres:15
+  #  ports:
+  #    - "5432:5432"
+  #  environment:
+  #    POSTGRES_USER: test
+  #    POSTGRES_PASSWORD: test
+  #    POSTGRES_DB: test_db
+  #  restart: unless-stopped
+  #  profiles:
+  #    - test

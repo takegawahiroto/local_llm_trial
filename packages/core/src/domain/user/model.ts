@@ -40,7 +40,11 @@ export type UserModelInput = z.input<typeof userModelSchema>;
 const userModelSchema = z
   .object({
     id: userIdSchema,
-    roles: z.string().array().optional().default(["default"]), // TODO: Roleもモデルにする
+    icon: z
+      .string()
+      .max(64 * 1024 * 1024)
+      .optional(), // base64エンコードされたアイコン画像
+    roles: z.string().array().optional().default(["default"]),
     name: z.string().min(1, "Name is required").optional(),
     department: z.string().min(1, "Department is required").optional(),
   })

@@ -1,26 +1,22 @@
 packages:
-  - apps/*
   - packages/*
+  - published/*
   - infra
 
 catalog:
   # Core tools
   typescript: ^5.8.3
   vitest: ~3.2.0
-  "@types/node": ^22.15.23
   zod: ^3.25.67
+  "@types/node": ^22.15.23
   
   # AWS SDK
-  "@aws-sdk/client-dynamodb": ^3.825.0
-  "@aws-sdk/lib-dynamodb": ^3.825.0
-  "@aws-sdk/util-dynamodb": ^3.825.0
   "@aws-sdk/client-s3": ^3.825.0
-  "@aws-sdk/client-batch": ^3.825.0
-  "@aws-sdk/credential-provider-env": ^3.835.0
-  "@aws-sdk/credential-provider-node": ^3.835.0
-  "@aws-sdk/credential-providers": ^3.835.0
-  "@aws-sdk/client-ssm": "^3.835.0"
   "@aws-sdk/core": "^3.835.0"
+  "@aws-sdk/dsql-signer": "^3.835.0"
+  "@aws-sdk/client-dynamodb": "^3.835.0"
+  "@aws-sdk/lib-dynamodb": "^3.835.0"
+  "@aws-sdk/util-dynamodb": "^3.835.0"
   
   # Web frameworks
   hono: ^4.7.11
@@ -28,12 +24,13 @@ catalog:
   # Database
   drizzle-orm: ^0.43.0
   drizzle-kit: ^0.31.1
-  
-  # API tools
-  openapi-fetch: ^0.14.0
+  pg: ^8.16.3
+  "@types/pg": ^8.15.4
+  "@electric-sql/pglite": ^0.3.5
   
   # Utilities
   lru-cache: ^11.1.0
+  argon2: "^0.43.0"
   
   # React ecosystem
   react: ^19.1.0

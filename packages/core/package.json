@@ -7,7 +7,8 @@
     "test": "vitest run",
     "build": "rm -fr dist && tsc",
     "dev": "tsc --watch",
-    "check-types": "tsc --noEmit --skipLibCheck"
+    "check-types": "tsc --noEmit --skipLibCheck",
+    "gen": "tsx src/ports/algo-api.ts"
   },
   "imports": {},
   "exports": {
@@ -15,37 +16,32 @@
       "types": "./src/index.ts",
       "default": "./dist/index.js"
     },
+    "./hono-api": {
+      "types": "./src/hono-api/index.ts",
+      "default": "./dist/hono-api/index.js"
+    },
     "./infra/*": {
       "types": "./src/infra/*.ts",
       "default": "./dist/infra/*.js"
     }
   },
   "dependencies": {
-    "@aws-sdk/client-batch": "catalog:",
-    "@aws-sdk/client-dynamodb": "catalog:",
     "@aws-sdk/client-s3": "catalog:",
-    "@aws-sdk/client-ssm": "catalog:",
-    "@aws-sdk/core": "catalog:",
-    "@aws-sdk/credential-provider-env": "catalog:",
-    "@aws-sdk/credential-provider-node": "catalog:",
-    "@aws-sdk/credential-providers": "catalog:",
-    "@aws-sdk/lib-dynamodb": "catalog:",
-    "@repo/basic-auth": "workspace:^",
-    "@repo/shared": "workspace:^",
-    "argon2": "^0.43.0",
-    "file-type": "^21.0.0",
+    "@aws-sdk/dsql-signer": "catalog:",
+    "@pkshatechnology/ags-swe-basic-auth": "workspace:^",
+    "@pkshatechnology/ags-swe-shared": "workspace:^",
+    "@pkshatechnology/ags-swe-zod-typed-api": "workspace:^",
+    "argon2": "catalog:",
+    "drizzle-orm": "catalog:",
+    "jdenticon": "^3.3.0",
     "lru-cache": "catalog:",
-    "openai": "^5.5.1",
-    "openapi-fetch": "catalog:",
-    "pdfjs-dist": "^5.3.31",
-    "zod": "catalog:",
-    "zod-to-json-schema": "^3.24.6"
+    "pg": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/pdfkit": "^0.14.0",
+    "@electric-sql/pglite": "catalog:",
+    "@types/pg": "catalog:",
     "drizzle-kit": "catalog:",
-    "drizzle-orm": "catalog:",
-    "pdfkit": "^0.17.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -1,0 +1,23 @@
+{
+  "name": "@repo/python-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bash run.sh --reload --env-file ../../.env.gen",
+    "--test": "uv run pytest",
+    "install-python": "uv sync",
+    "gen": "tsx config-schema.ts",
+    "lint": "uv run ruff check",
+    "check-types": "uv run basedpyright python_api"
+  },
+  "devDependencies": {
+    "@pkshatechnology/ags-swe-shared": "workspace:^",
+    "zod": "catalog:"
+  },
+  "exports": {
+    "./config-schema": {
+      "default": "./config-schema.ts"
+    }
+  }
+}

@@ -21,3 +21,6 @@ dist/
 # turborepo
 .turbo/
 out/
+
+# database
+db/

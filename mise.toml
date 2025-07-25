@@ -1,14 +1,15 @@
 [env]
-# torch使うためにx86_64を明示(macの場合はrosetta2を使う)
-MISE_PYTHON_PRECOMPILED_ARCH = "x86_64"
-# miseのインデックスがおかしくなる場合があるのfalse. エラー出た場合は~/.cache/miseを消すと治る事がある
-MISE_PYTHON_COMPILE = "false"
-# devcontainerなどでLOCALSTACK_HOSTが設定されていればそれを使い、その他はデフォルトのlocalhost:4566を使う
+# # torch使うためにx86_64を使いたい場合はコメントアウト (macの場合はrosetta2を使えるようにしておく必要がある)
+# MISE_PYTHON_PRECOMPILED_ARCH = "x86_64"
+# # miseのインデックスがおかしくなる場合があるのfalse. エラー出た場合は~/.cache/miseを消すと治る事がある
+# MISE_PYTHON_COMPILE = "false"
+
+# devcontainerなどでLOCALSTACK_HOSTが設定されていればそれを使い、その他はデフォルトのlocalhost:4566を使うという設定
 LOCALSTACK_HOST = "{{ get_env(name='LOCALSTACK_HOST', default='localhost:4566') }}"
 
 [tools]
 node = "24"
 pnpm = "10"
-"npm:turbo" = "2.5.4"
-python = "3.10.18"
-uv = "0.7"
+"npm:turbo" = "2.5"
+python = "3.12"
+uv = "0.8"

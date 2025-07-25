@@ -122,6 +122,27 @@ const sandbox3Params: EnvParameters = {
   },
 };
 
+const sandboxFukudaParams: EnvParameters = {
+  account: "730335519063",
+  stackParams: {
+    vpc: {
+      maxAzs: 2,
+      natGateways: 1,
+      cidrBlock: "10.104.0.0/16",
+    },
+    demoApi: {
+      domainName: "chat-sandbox4.dev.toyota-kt-ui.com",
+      ...devApiCommonParams,
+    },
+    dns: {
+      zoneName: "dev.toyota-kt-ui.com",
+      reuseHostedZone: true,
+    },
+    oidcProviderArn: "arn:aws:iam::730335519063:oidc-provider/token.actions.githubusercontent.com",
+    destroyAllResourcesOnRemove: true,
+  },
+};
+
 /**
  * 社内確認やデプロイ前に確認する環境
  * mainブランチに紐づける, mainからprodへは自動的にPRが発行される
@@ -187,6 +208,7 @@ export const envParameters = {
   sandbox: sandboxParams,
   sandbox2: sandbox2Params,
   sandbox3: sandbox3Params,
+  sandbox4: sandboxFukudaParams,
   dev: devParams,
   prod: prodParams,
 };
