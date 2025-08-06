@@ -12,7 +12,7 @@ jobs:
           cache-name: test
       - run: pnpm install
       - run: pnpm exec playwright install --with-deps chromium
-        working-directory: apps/front
+        working-directory: packages/front
       - run: pnpm turbo run build
       - run: pnpm turbo run test --concurrency=1
         env:

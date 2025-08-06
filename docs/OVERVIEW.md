@@ -86,6 +86,7 @@ turbo build --filter @repo/core
 
 ```
 ├── packages/                   # アプリケーションパッケージ
+│   ├── cdk/                    # AWS CDK インフラコード
 │   ├── core/                   # Typescript コアビジネスロジック: docs/CODING_CONVENSIONS.md
 │   │   ├── src/domain/         #   ドメイン層
 │   │   ├── src/usecase/        #   ユースケース層
@@ -97,7 +98,6 @@ turbo build --filter @repo/core
 │
 ├── published/                  # 外部公開パッケージ, @pkshatechnology/<name> で利用する
 │
-├── infra/                      # AWS CDK インフラコード
 │
 ├── docs/                       # プロジェクトドキュメント
 │   ├── OVERVIEW.md             # このファイル
