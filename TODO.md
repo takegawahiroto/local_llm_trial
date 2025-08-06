@@ -20,6 +20,9 @@
 - [ ] バックエンド関連
   - [ ] DynamoDBで実装したリポジトリのサンプル入れる
 
+- [ ] AI関連
+  - [ ] どこかにIAMロール作ってClaudeCodeAction使えるようにする
+
 - [ ] その他アイディア
   - packages/以下は全部packages/sample/とかにして参照させてAIにコード生成させたほうが捗る？
   - 

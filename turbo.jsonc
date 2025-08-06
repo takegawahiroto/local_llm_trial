@@ -19,7 +19,6 @@
       "persistent": true,
       "cache": false,
       "dependsOn": [
-        "//#gen-env",
         "//#prepare-dev",
         "build"
       ]
@@ -31,8 +30,7 @@
     },
     "build": {
       "dependsOn": [
-        "^build",
-        "gen"
+        "^build"
       ],
       "outputs": [
         "dist/**"
@@ -42,11 +40,6 @@
       "dependsOn": [
         "check-types",
         "lint"
-      ]
-    },
-    "check-fix": {
-      "dependsOn": [
-        "//#biome-check:fix"
       ]
     },
     "lint": {
@@ -81,9 +74,6 @@
         ".env.gen"
       ]
     },
-    "//#biome-check": {},
-    "//#biome-check:fix": {
-      "cache": false
-    }
+    "//#biome-check": {}
   }
 }

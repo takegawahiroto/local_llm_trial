@@ -60,6 +60,9 @@ catalogs:
     pg:
       specifier: ^8.16.3
       version: 8.16.3
+    playwright:
+      specifier: ^1.54.2
+      version: 1.54.2
     typescript:
       specifier: ^5.8.3
       version: 5.8.3
@@ -227,6 +230,9 @@ importers:
       hono:
         specifier: 'catalog:'
         version: 4.8.5
+      playwright:
+        specifier: 'catalog:'
+        version: 1.54.2
       react:
         specifier: ^19.0.0
         version: 19.1.0
