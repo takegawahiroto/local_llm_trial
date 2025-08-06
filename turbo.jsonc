@@ -12,7 +12,8 @@
     "AWS_REGION",
     "AWS_SESSION_TOKEN",
     "LOG_FORMAT",
-    "LOG_LEVEL"
+    "LOG_LEVEL",
+    "NPM_TOKEN"
   ],
   "tasks": {
     "dev": {
