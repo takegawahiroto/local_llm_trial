@@ -5,6 +5,7 @@ import { type UserId, UserModel } from "../../domain/user/model.js";
 import type { UserRepository } from "../../domain/user/repository.js";
 import { users } from "./schema.js";
 
+/** Drizzle ORMを使用したユーザーリポジトリの実装 */
 export class DrizzleUserRepository implements UserRepository {
   private readonly transactionAdapter: TransactionAdapter<DrizzlePgTransaction>;
 

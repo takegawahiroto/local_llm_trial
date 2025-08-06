@@ -14,14 +14,10 @@ export type TransactionHandle = {
   readonly _brand: symbol;
 };
 
-/**
- * TransactionHandleの短縮形
- */
+/** TransactionHandleの短縮形 */
 export type Tx = TransactionHandle;
 
-/**
- * トランザクション内での実行を抽象化するインターフェース
- */
+/** トランザクション内での実行を抽象化するインターフェース */
 export interface TransactionManager {
   /**
    * トランザクション内で関数を実行
@@ -65,9 +61,7 @@ export interface TransactionAdapter<NativeTx> {
   toNative(handle: TransactionHandle): NativeTx;
 }
 
-/**
- * トランザクション対応データベースインターフェース
- */
+/** トランザクション対応データベースインターフェース */
 export type TransactionalDatabase<NativeTx> = {
   /**
    * トランザクション内で関数を実行
@@ -153,7 +147,6 @@ export class AsyncLocalStorageTransactionManager<NativeTx>
  *
  * ハンドル管理はAsyncLocalStorageが利用されるが、型変換以外の機能は存在しない。
  * ネイティブトランザクション型は`unknown`で、一切の機能を持たない。
- *
  */
 export class NoopTransactionManager implements TransactionManager, TransactionAdapter<unknown> {
   public readonly marker: symbol | undefined;

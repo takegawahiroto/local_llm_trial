@@ -1,5 +1,6 @@
 import type { PasswordHasher } from "../types.js";
 
+/** Argon2を使用したパスワードハッシュ化実装 */
 export const argon2PasswordHasher: PasswordHasher = {
   hashPassword: async (password: string) => {
     const argon2 = await import("argon2");

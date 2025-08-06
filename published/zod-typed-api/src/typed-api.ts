@@ -10,30 +10,38 @@ import type { z } from "zod";
 import type { JsonSchema7Type } from "zod-to-json-schema";
 
 /* ========= 型定義 ========= */
+/** エンドポイントスキーマの定義 */
 export interface EndpointSchema {
   description?: string;
   input: z.AnyZodObject;
   output: z.AnyZodObject;
 }
+/** エンドポイントスキーマのコレクション */
 export interface EndpointSchemas {
   [key: string]: EndpointSchema;
 }
+/** エンドポイントハンドラーの型 */
 export type Handler<TInput, TOutput> = (input: TInput) => Promise<TOutput>;
+/** エンドポイントスキーマに対応するハンドラーの型 */
 export type HandlersFor<T extends EndpointSchemas> = {
   [K in keyof T]: Handler<z.infer<T[K]["input"]>, z.infer<T[K]["output"]>>;
 };
 
+/** RPCリクエストボディの型 */
 export type RequestBody = {
   functionName: string;
   params: Record<string, unknown>;
 };
 
+/** RPCレスポンスボディの型 */
 export type ResponseBody = {
   data: Record<string, unknown>;
 };
 
+/** TypedApiからクライアント型を推論するユーティリティ型 */
 export type InferApiClient<T> = T extends TypedApi<infer S> ? TypedAPIClient<S> : never;
 
+/** 型安全なAPI定義インターフェース */
 export interface TypedApi<T extends EndpointSchemas> {
   schemas: () => T;
 
@@ -82,6 +90,12 @@ export interface TypedApi<T extends EndpointSchemas> {
   toServerGenerator(handlers: HandlersFor<T>): ServerGenerator<T>;
 }
 
+/** 
+RPCエンドポイントを作成します。
+
+@param schemas - エンドポイントスキーマの定義
+@returns TypedApiインスタンス
+ */
 export function createRpcEndpoint<T extends EndpointSchemas>(schemas: T): TypedApi<T> {
   return {
     /** Python APIクライアントを生成 */
@@ -119,6 +133,7 @@ export function createRpcEndpoint<T extends EndpointSchemas>(schemas: T): TypedA
 }
 
 /* ========= 公開 API インターフェイス ========= */
+/** サーバージェネレーターインターフェース */
 export interface ServerGenerator<T extends EndpointSchemas> {
   schemas: T;
 
@@ -168,6 +183,7 @@ class ServerGeneratorImpl<T extends EndpointSchemas> implements ServerGenerator<
   }
 }
 
+/** 型安全なAPIクライアントインターフェース */
 export interface TypedAPIClient<T extends EndpointSchemas> {
   request<K extends keyof T>(
     functionName: K,
@@ -176,6 +192,7 @@ export interface TypedAPIClient<T extends EndpointSchemas> {
   ): Promise<z.output<T[K]["output"]>>;
 }
 
+/** 型安全なAPIクライアントの実装 */
 export class TypedAPIClientImpl<T extends EndpointSchemas> implements TypedAPIClient<T> {
   private endpoint: string;
 
@@ -215,6 +232,7 @@ export class TypedAPIClientImpl<T extends EndpointSchemas> implements TypedAPICl
   }
 }
 
+/** モックAPIクライアントの実装 */
 export class MockTypedApiClientImpl<T extends EndpointSchemas> implements TypedAPIClient<T> {
   constructor(
     private schemas: T,
@@ -248,6 +266,7 @@ export class MockTypedApiClientImpl<T extends EndpointSchemas> implements TypedA
 }
 
 /* ========= Python クライアント生成 ========= */
+/** Pythonコードジェネレーター */
 export class PythonGenerator {
   private clientName: string;
   constructor(
@@ -441,6 +460,7 @@ ${cliMethods}
 }
 
 /* ========= 内蔵 HTTP サーバー (1 エンドポイント) ========= */
+/** シンプルHTTPサーバーの実装 */
 export class SimpleHttpServer<T extends EndpointSchemas> {
   private server: http.Server | null = null;
   constructor(
@@ -534,6 +554,7 @@ export class SimpleHttpServer<T extends EndpointSchemas> {
 }
 
 /* ========= CLI ランナー (1 引数 = env json) ========= */
+/** CLIランナーの実装 */
 export class CLIRunner<T extends EndpointSchemas> {
   constructor(
     private schemas: T,

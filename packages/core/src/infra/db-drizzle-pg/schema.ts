@@ -13,5 +13,7 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+/** ユーザーテーブルの選択型 */
 export type User = typeof users.$inferSelect;
+/** ユーザーテーブルの挿入型 */
 export type NewUser = typeof users.$inferInsert;

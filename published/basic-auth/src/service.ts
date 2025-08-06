@@ -13,6 +13,7 @@ import {
 
 const logger = createLogger("BasicAuthService");
 
+/** Basic認証を管理するサービスクラス */
 export class BasicAuthService {
   private transactionManager: TransactionManager;
   private repository: BasicAuthInfoRepository;
@@ -134,7 +135,7 @@ export class BasicAuthService {
 
 // usecase style functions
 
-/** ユーザー認証の入力スキーマ */
+/** ユーザー認証の入力Zodスキーマ */
 export const AuthenticateUserInputSchema = z.object({
   username: z.string().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
@@ -155,7 +156,7 @@ export const authenticateUser = async ({
   return await basicAuthService.authenticate(username, password);
 };
 
-/** ユーザー認証情報登録の入力スキーマ */
+/** ユーザー認証情報登録の入力Zodスキーマ */
 export const RegisterUserAuthInfoInputSchema = z.object({
   userId: z.string().min(1, "User ID is required"),
   username: z.string().min(1, "Username is required"),
@@ -177,7 +178,7 @@ export const registerUserAuthInfo = async ({
   await basicAuthService.register(userId, username, password);
 };
 
-/** ユーザー認証情報削除の入力スキーマ */
+/** ユーザー認証情報削除の入力Zodスキーマ */
 export const DeleteUserAuthInfoInputSchema = z.object({
   username: z.string().min(1, "Username is required"),
 });

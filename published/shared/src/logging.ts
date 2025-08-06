@@ -10,14 +10,10 @@
  *   - AWS等で運用する場合、ファイル出力は使わないため
  */
 
-/**
- * ログ出力時のオプション
- */
+/** ログ出力時のオプション */
 export type LogOptions = Error | Record<string, unknown>;
 
-/**
- * ログオブジェクトの型
- */
+/** ログオブジェクトの型 */
 export type LogObject = {
   name: string;
   message: string;
@@ -25,6 +21,7 @@ export type LogObject = {
   error?: unknown;
 };
 
+/** ロガーインターフェース */
 export interface Logger {
   /**
    * トレースレベルのログ出力
@@ -280,6 +277,14 @@ function createWinstonLogger(name: string): Logger {
   };
 }
 
+/** 
+キャプチャされたログを取得します。
+LOG_CAPTURE環境変数がtrueの場合のみ使用可能です。
+
+@param name - ロガーの名前
+@returns キャプチャされたログオブジェクトの配列
+@throws {Error} ログキャプチャが有効でない場合
+ */
 export const getCapturedLogs = (name: string): LogObject[] => {
   if (!enableCapture) {
     throw new Error(
@@ -289,6 +294,7 @@ export const getCapturedLogs = (name: string): LogObject[] => {
   return captures.get(name) || [];
 };
 
+/** キャプチャされたすべてのログをクリアします */
 export const resetLoggerCaptures = () => {
   captures.clear();
 };

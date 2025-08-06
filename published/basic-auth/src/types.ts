@@ -1,6 +1,7 @@
 import type { TransactionHandle } from "@pkshatechnology/ags-swe-shared";
 import { z } from "zod";
 
+/** 認証結果を表すZodスキーマ */
 export const authResultSchema = z.union([
   z.object({
     isAuthenticated: z.literal(true).describe("認証成功"),
@@ -12,8 +13,10 @@ export const authResultSchema = z.union([
   }),
 ]);
 
+/** 認証結果の型 */
 export type AuthResult = z.infer<typeof authResultSchema>;
 
+/** ユーザー認証情報を表すZodスキーマ */
 export const userAuthInfoSchema = z.object({
   userId: z.string().describe("ユーザーID"),
   username: z.string().describe("ユーザー名"),
@@ -21,6 +24,7 @@ export const userAuthInfoSchema = z.object({
   salt: z.string().describe("ソルト"),
 });
 
+/** ユーザー認証情報の型 */
 export type UserAuthInfo = z.infer<typeof userAuthInfoSchema>;
 
 /** パスワードポリシー関数の型 */

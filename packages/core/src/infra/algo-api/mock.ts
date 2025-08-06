@@ -1,5 +1,10 @@
 import { type AlgoApiClient, algoRcpEndpoint } from "../../ports/algo-api.js";
 
+/**
+ * モックのアルゴリズムAPIクライアントを作成します。
+ *
+ * @returns モックAPIクライアント
+ */
 export const createMockAlgoApiClient = (): AlgoApiClient => {
   return algoRcpEndpoint.toMockApiClient({
     search: async (input) => {

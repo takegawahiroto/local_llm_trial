@@ -355,7 +355,7 @@ export const bindPartial = <D extends Record<string, unknown>, T, R>(
 };
 
 /**
- * 関数の一部引数をバインドした結果の関数方を返却するユーティリティ
+ * 関数の一部引数をバインドした結果の関数型を返却するユーティリティ
  */
 export type BoundedFunction<
   // biome-ignore lint/suspicious/noExplicitAny: 型推論に利用

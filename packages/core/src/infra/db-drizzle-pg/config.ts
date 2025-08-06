@@ -2,6 +2,7 @@ import { createDrizzlePgTransaction } from "@pkshatechnology/ags-swe-shared/tran
 import { z } from "zod";
 import { DrizzleUserRepository } from "./user.js";
 
+/** Drizzle PostgreSQL接続設定のZodスキーマ */
 export const drizzlePgConfigSchema = z.union([
   z.object({
     type: z.literal("node-pg-dsql"),
@@ -18,6 +19,12 @@ export const drizzlePgConfigSchema = z.union([
   }),
 ]);
 
+/**
+ * Drizzle PostgreSQLの依存関係を作成します。
+ *
+ * @param input - データベース接続設定
+ * @returns データベース依存関係オブジェクト
+ */
 export const createDrizzlePgDeps = async (input: z.input<typeof drizzlePgConfigSchema>) => {
   const config = drizzlePgConfigSchema.parse(input);
   const tx = await createTx(config);

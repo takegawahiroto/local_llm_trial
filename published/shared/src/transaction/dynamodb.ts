@@ -11,11 +11,13 @@ import {
   type TransactionManager,
 } from "../transaction.js";
 
+/** DynamoDBテーブル作成に必要な部分的な入力型 */
 export type PartialCreateTableCommandInput = Pick<
   CreateTableCommandInput,
   "KeySchema" | "AttributeDefinitions" | "LocalSecondaryIndexes" | "GlobalSecondaryIndexes"
 >;
 
+/** DynamoDBテーブル定義型 */
 export type DynamoDBTable = {
   PK: {
     name: string;
@@ -30,6 +32,7 @@ export type DynamoDBTable = {
   input: PartialCreateTableCommandInput;
   createTestTable: (ddbClient: DynamoDBClient, tableName: string) => Promise<() => Promise<void>>;
 };
+/** ソートキーを持つDynamoDBテーブル定義型 */
 export type DynamoDBTableWithSK = {
   PK: DynamoDBTable["PK"];
   SK: NonNullable<DynamoDBTable["SK"]>;
@@ -39,6 +42,13 @@ export type DynamoDBTableWithSK = {
   createTestTable: DynamoDBTable["createTestTable"];
 };
 
+/** 
+ソートキーを持つDynamoDBテーブル定義を作成します。
+
+@param input - テーブル作成の部分的な入力
+@returns ソートキーを持つテーブル定義
+@throws {Error} ソートキーが定義されていない場合
+ */
 export const defineDynamoDBTableWithSK = (
   input: PartialCreateTableCommandInput,
 ): DynamoDBTableWithSK => {
@@ -49,6 +59,13 @@ export const defineDynamoDBTableWithSK = (
   return table as DynamoDBTableWithSK;
 };
 
+/** 
+DynamoDBテーブル定義を作成します。
+
+@param input - テーブル作成の部分的な入力
+@returns テーブル定義
+@throws {Error} 必須の属性定義やキーが不足している場合
+ */
 export const defineDynamoDBTable = (input: PartialCreateTableCommandInput): DynamoDBTable => {
   const { KeySchema, AttributeDefinitions } = input;
   const PK = KeySchema?.find((key) => key.KeyType === "HASH")?.AttributeName;
@@ -130,6 +147,7 @@ export const defineDynamoDBTable = (input: PartialCreateTableCommandInput): Dyna
   };
 };
 
+/** DynamoDBトランザクション対応データベース実装 */
 export class TransactionalDynamoDB implements TransactionalDatabase<DynamoDBTransaction> {
   constructor(private readonly client: DynamoDBDocumentClient) {}
 
@@ -146,20 +164,17 @@ export class TransactionalDynamoDB implements TransactionalDatabase<DynamoDBTran
   }
 }
 
-/**
- * DynamoDB transaction type
- */
+/** DynamoDBトランザクションインターフェース */
 export interface DynamoDBTransaction {
   client: DynamoDBDocumentClient;
   addItem: (item: TransactionItem) => void;
   items: TransactionItem[];
 }
 
+/** DynamoDBトランザクションアイテム型 */
 export type TransactionItem = NonNullable<TransactWriteCommandInput["TransactItems"]>[0];
 
-/**
- * DynamoDB transaction implementation
- */
+/** DynamoDBトランザクション実装 */
 class DynamoDBTransactionImpl implements DynamoDBTransaction {
   public items: TransactionItem[] = [];
   private committed = false;
@@ -216,6 +231,13 @@ class DynamoDBTransactionImpl implements DynamoDBTransaction {
   }
 }
 
+/** 
+DynamoDB用のトランザクションマネージャーとアダプターを作成します。
+
+@param config - DynamoDBクライアント設定
+@param config.endpoint - オプションのエンドポイントURL（LocalStackなどのローカル使用時）
+@returns トランザクションマネージャー、アダプター、DocumentClientのオブジェクト
+ */
 export const createDynamodbTransaction = async (config: { endpoint?: string }) => {
   const { DynamoDBClient } = await import("@aws-sdk/client-dynamodb");
   const { DynamoDBDocumentClient } = await import("@aws-sdk/lib-dynamodb");

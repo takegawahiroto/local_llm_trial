@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createRpcEndpoint } from "@pkshatechnology/ags-swe-zod-typed-api";
 import { z } from "zod";
 
+/** アルゴリズムAPIのRPCエンドポイント定義 */
 export const algoRcpEndpoint = createRpcEndpoint({
   search: {
     input: z.object({
@@ -24,6 +25,7 @@ export const algoRcpEndpoint = createRpcEndpoint({
   },
 });
 
+/** アルゴリズムAPIクライアントの型 */
 export type AlgoApiClient = ReturnType<typeof algoRcpEndpoint.toApiClient>;
 
 (() => {

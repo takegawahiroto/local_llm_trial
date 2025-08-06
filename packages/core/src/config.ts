@@ -10,14 +10,23 @@ import { createDrizzlePgDeps, drizzlePgConfigSchema } from "./infra/db-drizzle-p
 import { JdenticonGenerator } from "./infra/icon-generator/jdenticon-generator.js";
 import type { IconGeneratorPort } from "./ports/index.js";
 
+/** コアパッケージの設定スキーマ */
 export const coreConfigSchema = z.object({
   s3EndpointUrl: z.string().optional(),
   db: drizzlePgConfigSchema,
   algoApiEndpoint: z.string(),
 });
 
+/** コアパッケージの秘密情報スキーマ */
 export const coreSecretsSchema = z.object({});
 
+/**
+ * コアパッケージの依存関係を作成します。
+ *
+ * @param configInput - 設定の入力値
+ * @param secretsInput - 秘密情報の入力値
+ * @returns 依存関係オブジェクト
+ */
 export const createCoreDeps = async (
   configInput: z.input<typeof coreConfigSchema>,
   secretsInput: z.input<typeof coreSecretsSchema>,
@@ -41,6 +50,7 @@ export const createCoreDeps = async (
   const authService = new BasicAuthService({
     repository: basicAuthInfoRepository,
     transactionManager: new NoopTransactionManager(),
+    hasher: argon2PasswordHasher,
   });
 
   const algoApiClient = createAlgoApiClient(config.algoApiEndpoint);
@@ -57,14 +67,15 @@ export const createCoreDeps = async (
   };
 };
 
+/** コア設定の型 */
 export type CoreConfig = z.output<typeof coreConfigSchema>;
+/** コア秘密情報の型 */
 export type CoreSecrets = z.output<typeof coreSecretsSchema>;
+/** コア依存関係の型 */
 export type CoreDeps = Awaited<ReturnType<typeof createCoreDeps>>;
 
 /**
  * ローカル開発環境用の依存関係を上書きする
- * @param container DIコンテナ
- * @param config CoreConfig
- * @return 依存を取得するためのトークン
+ * @param coreDeps 依存関係
  * */
 export const overrideCoreLocalDeps = (_coreDeps: CoreDeps) => {};
