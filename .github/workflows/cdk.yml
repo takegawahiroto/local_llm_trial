@@ -1,9 +1,12 @@
 on:
-  pull_request:
-    branches: [main, prod]
+  # 使う場合はコメントアウトを外す
+  #pull_request:
+  #  branches: [main, prod]
 
-  push:
-    branches: [main, prod]
+  #push:
+  #  branches: [main, prod]
+  
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,10 +14,10 @@ permissions:
   pull-requests: write
 
 env:
+  # ブランチとcdk envの紐づけ設定, roleに各環境のGithub OICDで利用できるロールを指定, argsにcdk deploy時の引数を指定
   branches: |
     {
-      "main": { "role": "arn:aws:iam::730335519063:role/DevToyota-kt-chat-CicdGitHubRole872752F6-zKm8EdMYRfhJ", "args": "-c env=dev" },
-      "prod": { "role": "arn:aws:iam::211125570638:role/ProdToyota-kt-chat-CicdGitHubRole872752F6-iXvW6bFnZdjo", "args": "-c env=prod" }
+      "main": { "role": "<ROLE_ARN>", "args": "-c env=dev" },
     }
 
 jobs:
@@ -22,16 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: 'recursive'
-          token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+        # サブモジュールの更新が必要な場合はコメントアウトを外す
+        #with:
+        #  submodules: 'recursive'
+        #  token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
 
       - uses: ./.github/actions/branch-switch
         id: branch-switch
         with:
           input-json: ${{ env.branches }}
-
-      - run: echo "Using branch ${{ steps.branch-switch.outputs.value }}"
 
       - uses: ./.github/actions/setup
         with:
@@ -41,6 +43,7 @@ jobs:
       - run: pnpm install --filter=infra...
       - run: pnpm turbo run build --filter=infra...
 
+      # pull_requestイベントの場合はcdk diffを実行
       - if: ${{ github.event_name == 'pull_request' }}
         uses: ./.github/actions/cdk-diff
         id: cdk-diff
@@ -49,6 +52,7 @@ jobs:
           args: ${{ fromJson(steps.branch-switch.outputs.value).args }}
           issue-number: ${{ github.event.number }}
 
+      # pushイベントの場合はcdk deployを実行
       - if: ${{ github.event_name == 'push' }}
         uses: ./.github/actions/cdk-deploy
         id: cdk-deploy

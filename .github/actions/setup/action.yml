@@ -3,19 +3,23 @@ description: setup project common dependencies
 
 inputs:
   cache-name:
-    description: cache name
+    description: キャッシュ識別に使う名称。別々のパッケージセットのキャッシュを使い分ける場合は指定する
     default: ''
 
   uv-cache-dir:
-    description: uv cache directory
-    default: /tmp/.uv-cache
+    description: UVのキャッシュディレクトリ, 指定しない場合はデフォルトの ~/.cache/uv を使用する
+    default: '~/.cache/uv'
+
+  enable-uv-cache:
+    description: falseを指定するとキャッシュを無効にする。pytorchなど巨大なパッケージを使う場合は無効にすること
+    default: 'true'
 
   aws-role-to-assume:
-    description: AWS role to assume
+    description: Role ARNを指定した場合、configure-aws-credentialsアクションを使ってAWS認証情報を設定する
     default: ''
 
   aws-region:
-    description: AWS region to use
+    description: AWSリージョン, aws-role-to-assumeを指定した場合に必要. Defaultはap-northeast-1
     default: ap-northeast-1
 
 runs:
@@ -40,13 +44,14 @@ runs:
         restore-keys: |
           ${{ runner.os }}-pnpm-${{ inputs.cache-name }}-
 
-    # - uses: actions/cache@v4
-    #   with:
-    #     path: ${{ inputs.uv-cache-dir }}
-    #     key: uv-${{ runner.os }}-${{ hashFiles('**/uv.lock') }}
-    #     restore-keys: |
-    #       uv-${{ runner.os }}-${{ hashFiles('**/uv.lock') }}
-    #       uv-${{ runner.os }}-
+    - uses: actions/cache@v4
+      if: inputs.enable-uv-cache != 'false'
+      with:
+        path: ${{ inputs.uv-cache-dir }}
+        key: uv-${{ runner.os }}-${{ hashFiles('**/uv.lock') }}
+        restore-keys: |
+          uv-${{ runner.os }}-${{ hashFiles('**/uv.lock') }}
+          uv-${{ runner.os }}-
 
     - uses: actions/cache@v4
       with:
