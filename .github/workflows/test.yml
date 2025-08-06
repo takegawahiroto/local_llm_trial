@@ -13,6 +13,11 @@ jobs:
       - run: pnpm install
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: packages/front
+
+      # workaround for 'gen' task depends on publushed packages
+      - run: pnpm turbo run build --filter=@pkshatechnology/*
+
+      - run: pnpm turbo run gen
       - run: pnpm turbo run build
       - run: pnpm turbo run test --concurrency=1
         env:

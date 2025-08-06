@@ -42,7 +42,6 @@
   "peerDependencies": {
     "@anatine/zod-mock": "^3.14.0",
     "@aws-sdk/client-dynamodb": "^3.0.0",
-    "@aws-sdk/client-ssm": "^3.0.0",
     "@aws-sdk/lib-dynamodb": "^3.0.0",
     "drizzle-orm": "^0.43.0",
     "hono": "^4.0.0",
@@ -50,9 +49,6 @@
   },
   "peerDependenciesMeta": {
     "@anatine/zod-mock": {
-      "optional": true
-    },
-    "@aws-sdk/client-ssm": {
       "optional": true
     },
     "drizzle-orm": {
