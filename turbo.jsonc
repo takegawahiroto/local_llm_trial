@@ -31,7 +31,8 @@
     },
     "build": {
       "dependsOn": [
-        "^build"
+        "^build",
+        "gen"
       ],
       "outputs": [
         "dist/**"
@@ -40,7 +41,8 @@
     "check": {
       "dependsOn": [
         "check-types",
-        "lint"
+        "lint",
+        "//#biome-check"
       ]
     },
     "lint": {
@@ -54,7 +56,6 @@
       ]
     },
     "gen": {},
-    "install-python": {},
     "@repo/front#build": {
       "inputs": [
         "$TURBO_DEFAULT$",

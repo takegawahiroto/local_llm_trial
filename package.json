@@ -1,5 +1,4 @@
 {
-  "name": "@repo/monorepo",
   "packageManager": "pnpm@10.11.0",
   "type": "module",
   "scripts": {
@@ -9,7 +8,7 @@
     "docker-prepare": "bash scripts/prepare-docker.sh"
   },
   "devDependencies": {
-    "@pkshatechnology/ags-swe-shared": "workspace:^",
+    "@pkshatechnology/ags-swe-shared": "catalog:",
     "@biomejs/biome": "~2.1.1",
     "@types/node": "catalog:",
     "tsx": "^4.20.3",

@@ -24,6 +24,15 @@ catalogs:
     '@electric-sql/pglite':
       specifier: ^0.3.5
       version: 0.3.5
+    '@pkshatechnology/ags-swe-basic-auth':
+      specifier: 1.0.0
+      version: 1.0.0
+    '@pkshatechnology/ags-swe-shared':
+      specifier: 1.0.0
+      version: 1.0.0
+    '@pkshatechnology/ags-swe-zod-typed-api':
+      specifier: 1.0.0
+      version: 1.0.0
     '@types/node':
       specifier: ^22.15.23
       version: 22.16.5
@@ -81,8 +90,8 @@ importers:
         specifier: ~2.1.1
         version: 2.1.2
       '@pkshatechnology/ags-swe-shared':
-        specifier: workspace:^
-        version: link:published/shared
+        specifier: 'catalog:'
+        version: 1.0.0(@anatine/zod-mock@3.14.0(@faker-js/faker@9.9.0)(zod@3.25.76))(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod-to-json-schema@3.24.6(zod@3.25.76))
       '@types/node':
         specifier: 'catalog:'
         version: 22.16.5
@@ -111,11 +120,11 @@ importers:
         specifier: ^0.7.0
         version: 0.7.2(hono@4.8.5)(zod@3.25.76)
       '@pkshatechnology/ags-swe-basic-auth':
-        specifier: workspace:^
-        version: link:../../published/basic-auth
+        specifier: 'catalog:'
+        version: 1.0.0(@anatine/zod-mock@3.14.0(@faker-js/faker@9.9.0)(zod@3.25.76))(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(argon2@0.43.1)(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod-to-json-schema@3.24.6(zod@3.25.76))
       '@pkshatechnology/ags-swe-shared':
-        specifier: workspace:^
-        version: link:../../published/shared
+        specifier: 'catalog:'
+        version: 1.0.0(@anatine/zod-mock@3.14.0(@faker-js/faker@9.9.0)(zod@3.25.76))(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod-to-json-schema@3.24.6(zod@3.25.76))
       '@repo/core':
         specifier: workspace:^
         version: link:../core
@@ -173,11 +182,11 @@ importers:
         specifier: workspace:^
         version: link:../../published/basic-auth
       '@pkshatechnology/ags-swe-shared':
-        specifier: workspace:^
-        version: link:../../published/shared
+        specifier: 'catalog:'
+        version: 1.0.0(@anatine/zod-mock@3.14.0(@faker-js/faker@9.9.0)(zod@3.25.76))(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod-to-json-schema@3.24.6(zod@3.25.76))
       '@pkshatechnology/ags-swe-zod-typed-api':
-        specifier: workspace:^
-        version: link:../../published/zod-typed-api
+        specifier: 'catalog:'
+        version: 1.0.0
       argon2:
         specifier: 'catalog:'
         version: 0.43.1
@@ -277,8 +286,8 @@ importers:
   packages/python-api:
     devDependencies:
       '@pkshatechnology/ags-swe-shared':
-        specifier: workspace:^
-        version: link:../../published/shared
+        specifier: 'catalog:'
+        version: 1.0.0(@anatine/zod-mock@3.14.0(@faker-js/faker@9.9.0)(zod@3.25.76))(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod-to-json-schema@3.24.6(zod@3.25.76))
       zod:
         specifier: 'catalog:'
         version: 3.25.76
@@ -1227,6 +1236,27 @@ packages:
   '@phc/format@1.0.0':
     resolution: {integrity: sha512-m7X9U6BG2+J+R1lSOdCiITLLrxm+cWlNI3HUFA92oLO77ObGNzaKdh8pMLqdZcshtkKuV84olNNXDfMc4FezBQ==}
     engines: {node: '>=10'}
+
+  '@pkshatechnology/ags-swe-basic-auth@1.0.0':
+    resolution: {integrity: sha512-S78lLdRNpkP9rPNDqnMiPm0zbDsWrefqtpwpjWtJvIT6V1VvXQHYQCp1t7w3ZVSHVcNCXZjFQrcfHPO5SNCMSQ==, tarball: https://npm.pkg.github.com/download/@pkshatechnology/ags-swe-basic-auth/1.0.0/713bf7e95c88e970b2d068758f0cff6e6efa4c0c}
+    peerDependencies:
+      argon2: ^0.43.0
+      drizzle-orm: ^0.43.0
+      hono: ^4.7.11
+
+  '@pkshatechnology/ags-swe-shared@1.0.0':
+    resolution: {integrity: sha512-NE88J3Hb95M/f+3THRkP+W3GaLVwlfqUKuWAB4nRKordvlaU2pbUluE2GSLZFqBwfE3OcxA67bfvkiTuF31okQ==, tarball: https://npm.pkg.github.com/download/@pkshatechnology/ags-swe-shared/1.0.0/9e1646839d4bf05f2ea0c530379097ae58332abc}
+    hasBin: true
+    peerDependencies:
+      '@anatine/zod-mock': ^3.14.0
+      '@aws-sdk/client-dynamodb': ^3.0.0
+      '@aws-sdk/lib-dynamodb': ^3.0.0
+      drizzle-orm: ^0.43.0
+      hono: ^4.0.0
+      zod-to-json-schema: ^3.24.6
+
+  '@pkshatechnology/ags-swe-zod-typed-api@1.0.0':
+    resolution: {integrity: sha512-oYnFQkU7a71NfryqEE/X0yQEEv91hvj7JndqfCVxwE2E212aQRYd5MBJAI92919V8Zi19P9BMehW97aQdswGnQ==, tarball: https://npm.pkg.github.com/download/@pkshatechnology/ags-swe-zod-typed-api/1.0.0/accf73f9167c1714de2bf689961aae31b3d4f014}
 
   '@playwright/test@1.54.2':
     resolution: {integrity: sha512-A+znathYxPf+72riFd1r1ovOLqsIIB0jKIoPjyK2kqEIe30/6jF6BC7QNluHuwUmsD2tv1XZVugN8GqfTMOxsA==}
@@ -4335,6 +4365,36 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.5.4
 
   '@phc/format@1.0.0': {}
+
+  '@pkshatechnology/ags-swe-basic-auth@1.0.0(@anatine/zod-mock@3.14.0(@faker-js/faker@9.9.0)(zod@3.25.76))(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(argon2@0.43.1)(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod-to-json-schema@3.24.6(zod@3.25.76))':
+    dependencies:
+      '@pkshatechnology/ags-swe-shared': 1.0.0(@anatine/zod-mock@3.14.0(@faker-js/faker@9.9.0)(zod@3.25.76))(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod-to-json-schema@3.24.6(zod@3.25.76))
+      argon2: 0.43.1
+      drizzle-orm: 0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3)
+      hono: 4.8.5
+      lru-cache: 11.1.0
+      zod: 3.25.76
+    transitivePeerDependencies:
+      - '@anatine/zod-mock'
+      - '@aws-sdk/client-dynamodb'
+      - '@aws-sdk/lib-dynamodb'
+      - zod-to-json-schema
+
+  '@pkshatechnology/ags-swe-shared@1.0.0(@anatine/zod-mock@3.14.0(@faker-js/faker@9.9.0)(zod@3.25.76))(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod-to-json-schema@3.24.6(zod@3.25.76))':
+    dependencies:
+      '@anatine/zod-mock': 3.14.0(@faker-js/faker@9.9.0)(zod@3.25.76)
+      '@aws-sdk/client-dynamodb': 3.848.0
+      '@aws-sdk/lib-dynamodb': 3.850.0(@aws-sdk/client-dynamodb@3.848.0)
+      drizzle-orm: 0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3)
+      hono: 4.8.5
+      winston: 3.17.0
+      zod: 3.25.76
+      zod-to-json-schema: 3.24.6(zod@3.25.76)
+
+  '@pkshatechnology/ags-swe-zod-typed-api@1.0.0':
+    dependencies:
+      zod: 3.25.76
+      zod-to-json-schema: 3.24.6(zod@3.25.76)
 
   '@playwright/test@1.54.2':
     dependencies:

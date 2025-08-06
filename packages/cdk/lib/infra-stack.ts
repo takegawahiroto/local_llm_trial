@@ -17,7 +17,9 @@ export class InfraStack extends cdk.Stack {
       ? cdk.RemovalPolicy.DESTROY
       : cdk.RemovalPolicy.RETAIN;
 
-    // TODO: ほぼ必須のやつだけ実装, 
+    // TODO: ほぼ必須のやつを実装 + いくつかサンプルで別ファイルに
+    // CICD, HostedZone, VPC
+    // Docker buildのビルドはサンプル入れる
   };
 
 }

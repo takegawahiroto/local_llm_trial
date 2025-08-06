@@ -5,6 +5,9 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -14,10 +17,6 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: packages/front
 
-      # workaround for 'gen' task depends on publushed packages
-      - run: pnpm turbo run build --filter=@pkshatechnology/*
-
-      - run: pnpm turbo run gen
       - run: pnpm turbo run build
       - run: pnpm turbo run test --concurrency=1
         env:

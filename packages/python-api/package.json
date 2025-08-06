@@ -12,7 +12,7 @@
     "check-types": "uv run basedpyright python_api"
   },
   "devDependencies": {
-    "@pkshatechnology/ags-swe-shared": "workspace:^",
+    "@pkshatechnology/ags-swe-shared": "catalog:",
     "zod": "catalog:"
   },
   "exports": {
