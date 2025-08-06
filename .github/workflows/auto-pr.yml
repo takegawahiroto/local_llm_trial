@@ -1,16 +1,28 @@
 name: create-release-pr
 
 on:
-  push:
-    branches:
-      - main
+  # 有効にする場合はコメントアウトを外す
+  #push:
+  #  branches:
+  #    - main
+
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'Branch to create PR from'
+        required: true
+        default: 'main'
+      to:
+        description: 'Branch to create PR to'
+        required: true
+        default: 'prod'
 
 jobs:
   create-release-pr:
     runs-on: ubuntu-latest
     steps:
-      - uses: PKSHATechnology/swe-solution-workflows/.github/actions/create-release-pr@v0.2.0
+      - uses: .github/actions/create-release-pr@v0.2.0
         with:
-          from: "main"
-          to: "prod"
+          from: ${{ inputs.from }}
+          to: ${{ inputs.to }}
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN }} # PRトリガーのワークフローを動かしたいため
