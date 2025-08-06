@@ -22,15 +22,7 @@
 		"inlineSourceMap": true,
 		"inlineSources": true,
 		"experimentalDecorators": true,
-		"strictPropertyInitialization": false,
-		"typeRoots": [
-			"./node_modules/@types"
-		],
-		"paths": {
-			"@template/*": [
-				"./solution-project-template/infra/lib/*"
-			]
-		}
+		"strictPropertyInitialization": false
 	},
 	"exclude": [
 		"node_modules",

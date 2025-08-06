@@ -17,6 +17,12 @@ catalog:
   "@aws-sdk/client-dynamodb": "^3.835.0"
   "@aws-sdk/lib-dynamodb": "^3.835.0"
   "@aws-sdk/util-dynamodb": "^3.835.0"
+
+  # CDK
+  aws-cdk-lib: "^2.209.1"
+  aws-cdk: "^2.1024.0"
+  cdk-nag: "^2.28.164"
+  constructs: ^10.3.0
   
   # Web frameworks
   hono: ^4.7.11
