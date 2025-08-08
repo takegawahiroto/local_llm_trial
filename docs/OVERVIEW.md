@@ -96,13 +96,14 @@ turbo build --filter @repo/core
 │   ├── python-api/             # Python APIアプリケーション
 │   └── tests/                  # 統合テストパッケージ
 │
-├── published/                  # 外部公開パッケージ, @pkshatechnology/<name> で利用する
-│
-│
 ├── docs/                       # プロジェクトドキュメント
 │   ├── OVERVIEW.md             # このファイル
 │   ├── CODING_CONVENSIONS.md   # コーディング規約
 │   └── PYTHON_INTEROP.md       # Python連携ドキュメント
+│
+├── docker/                     # Docker関連ファイル
+│   ├── Dockerfile              # ルートDockerfile
+│   └── docker-compose.dev.yml  # 開発用Docker Compose設定
 │
 ├── scripts/                    # 開発・運用スクリプト
 ├── .mcp.json                   # MCP サーバー設定
