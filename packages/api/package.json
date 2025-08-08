@@ -18,8 +18,8 @@
   "dependencies": {
     "@repo/core": "workspace:^",
     "hono": "catalog:",
-    "@pkshatechnology/ags-swe-basic-auth": "workspace:^",
-    "@pkshatechnology/ags-swe-shared": "workspace:^",
+    "@pkshatechnology/ags-swe-basic-auth": "catalog:",
+    "@pkshatechnology/ags-swe-shared": "catalog:",
     "@hono/node-server": "^1.17.1",
     "@hono/zod-openapi": "^0.19.9",
     "@hono/zod-validator": "^0.7.0",

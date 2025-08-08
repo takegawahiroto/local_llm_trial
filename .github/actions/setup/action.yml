@@ -1,7 +1,17 @@
 name: setup
-description: setup project common dependencies
+description: |
+  プロジェクト共通のセットアップを行うアクション
+  - mise actionによるツールインストール
+  - pnpmのキャッシュを設定
+  - uvのキャッシュを設定
+  - turborepoのキャッシュを設定
+  - AWS Role の Assume
 
 inputs:
+  mise-version:
+    description: mise actionのバージョン, デフォルトは最新
+    default: ''
+
   cache-name:
     description: キャッシュ識別に使う名称。別々のパッケージセットのキャッシュを使い分ける場合は指定する
     default: ''
@@ -26,6 +36,8 @@ runs:
   using: composite
   steps:
     - uses: jdx/mise-action@5cb1df66ed5e1fb3c670ea0b62fd17a76979826a
+      with:
+        version: ${{ inputs.mise-version }}
 
     - id: pnpm-cache
       shell: bash

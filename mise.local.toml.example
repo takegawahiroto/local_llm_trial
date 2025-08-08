@@ -1,2 +1,5 @@
 [env]
+# Github PATを払い出して設定する, classicが必要で, read:packagesが必須, ローカルからpublishする場合はwrite:packagesも必要
+NPM_TOKEN = "put-your-github-personal-access-token-here"
+
 AZURE_OPENAI_API_KEY = "put-your-azure-openai-api-key-here"

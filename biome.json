@@ -37,14 +37,11 @@
   "files": {
     "includes": [
       "packages/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
-      "published/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
-      "!published/cdk-shared/**",
       "!**/node_modules/**",
       "!**/*.gen.*",
       "!**/.venv/**",
-      "!biome.json",
-      "!turbo.jsonc",
-      "!infra/solution-project-template"
+      "biome.json",
+      "turbo.jsonc"
     ]
   }
 }

@@ -1,19 +1,17 @@
 {
-  "name": "@repo/monorepo",
   "packageManager": "pnpm@10.11.0",
   "type": "module",
   "scripts": {
-    "gen-env": "tsx scripts/generate-env.ts",
-    "prepare-dev": "pnpm gen-env && docker compose up -d --wait",
-    "biome-check": "bash scripts/biome-check.sh",
-    "docker-prepare": "bash scripts/prepare-docker.sh"
+    "prepare-dev": "tsx scripts/gen-env.ts && cd docker && docker compose up -d --wait",
+    "prepare-docker": "bash docker/prepare.sh",
+    "biome-check": "if [ -z \"$CI\" ]; then pnpm biome check --fix; else pnpm biome check; fi"
   },
   "devDependencies": {
-    "@pkshatechnology/ags-swe-shared": "workspace:^",
-    "@biomejs/biome": "~2.1.1",
+    "@biomejs/biome": "~2.1.4",
+    "@pkshatechnology/ags-swe-shared": "catalog:",
     "@types/node": "catalog:",
     "tsx": "^4.20.3",
-    "turbo": "~2.5.4",
+    "turbo": "~2.5.5",
     "vitest": "catalog:",
     "zod": "catalog:"
   }

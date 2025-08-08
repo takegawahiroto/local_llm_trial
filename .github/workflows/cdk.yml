@@ -48,7 +48,7 @@ jobs:
         uses: ./.github/actions/cdk-diff
         id: cdk-diff
         with:
-          cdk-dir: infra
+          cdk-dir: packages/cdk
           args: ${{ fromJson(steps.branch-switch.outputs.value).args }}
           issue-number: ${{ github.event.number }}
 
@@ -57,6 +57,6 @@ jobs:
         uses: ./.github/actions/cdk-deploy
         id: cdk-deploy
         with:
-          cdk-dir: infra
+          cdk-dir: packages/cdk
           args: ${{ fromJson(steps.branch-switch.outputs.value).args }}
 

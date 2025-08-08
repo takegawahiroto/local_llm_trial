@@ -3,6 +3,11 @@ packages:
   - published/*
 
 catalog:
+  # shared
+  "@pkshatechnology/ags-swe-shared": "1.0.0"
+  "@pkshatechnology/ags-swe-basic-auth": "1.0.0"
+  "@pkshatechnology/ags-swe-zod-typed-api": "1.0.0"
+
   # Core tools
   typescript: ^5.8.3
   vitest: ~3.2.0
@@ -33,11 +38,11 @@ catalog:
   "@types/pg": ^8.15.4
   "@electric-sql/pglite": ^0.3.5
   
-  # Utilities
+  # Basic Auth related
   lru-cache: ^11.1.0
   argon2: "^0.43.0"
   
-  # React ecosystem
+  # React/Frontend
   react: ^19.1.0
   react-dom: ^19.1.0
   "@types/react": ^19.1.0
