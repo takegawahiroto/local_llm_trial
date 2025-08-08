@@ -7,11 +7,11 @@
     "biome-check": "if [ -z \"$CI\" ]; then pnpm biome check --fix; else pnpm biome check; fi"
   },
   "devDependencies": {
+    "@biomejs/biome": "~2.1.4",
     "@pkshatechnology/ags-swe-shared": "catalog:",
-    "@biomejs/biome": "~2.1.1",
     "@types/node": "catalog:",
     "tsx": "^4.20.3",
-    "turbo": "~2.5.4",
+    "turbo": "~2.5.5",
     "vitest": "catalog:",
     "zod": "catalog:"
   }
