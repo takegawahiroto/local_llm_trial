@@ -2,10 +2,9 @@
   "packageManager": "pnpm@10.11.0",
   "type": "module",
   "scripts": {
-    "gen-env": "tsx scripts/generate-env.ts",
-    "prepare-dev": "pnpm gen-env && docker compose up -d --wait",
-    "biome-check": "bash scripts/biome-check.sh",
-    "docker-prepare": "bash scripts/prepare-docker.sh"
+    "prepare-dev": "tsx scripts/gen-env.ts && cd docker && docker compose up -d --wait",
+    "prepare-docker": "bash docker/prepare.sh",
+    "biome-check": "if [ -z \"$CI\" ]; then pnpm biome check --fix; else pnpm biome check; fi"
   },
   "devDependencies": {
     "@pkshatechnology/ags-swe-shared": "catalog:",

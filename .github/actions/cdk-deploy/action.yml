@@ -8,7 +8,7 @@ inputs:
 
   command:
     description: 実行するコマンド. デフォルトは'npx cdk deploy --require-approval never'
-    default: ''
+    default: 'npx cdk deploy --require-approval never'
 
   args:
     description: 実行するコマンドに与える追加の引数
@@ -32,7 +32,7 @@ runs:
       id: cdk-deploy
       run: |
         echo "log<<EOF" >> $GITHUB_OUTPUT
-        ${{ inputs.command || 'npx cdk deploy --require-approval never' }} ${{ inputs.args }} --outputs-file __outputs.json 2>&1 | tee -a $GITHUB_OUTPUT
+        ${{ inputs.command }} ${{ inputs.args }} --outputs-file __outputs.json 2>&1 | tee -a $GITHUB_OUTPUT
         echo "EOF" >> $GITHUB_OUTPUT
 
         echo "outputs<<EOF" >> $GITHUB_OUTPUT

@@ -11,7 +11,7 @@ inputs:
 
   command:
     description: 実行するコマンド. デフォルトはnpx cdk diff --no-change-set
-    default: ''
+    default: 'npx cdk diff --no-change-set'
 
   args:
     description: 実行するコマンドに与える追加の引数
@@ -33,7 +33,8 @@ runs:
       working-directory: ${{ inputs.cdk-dir }}
       id: cdk-diff
       run: |
-        cmd='${{ inputs.command || 'npx cdk diff --no-change-set' }} ${{ inputs.args }}'
+        cmd='${{ inputs.command }} ${{ inputs.args }}'
+
         echo "log<<EOF" >> $GITHUB_OUTPUT
         $cmd 2>&1 | tee -a $GITHUB_OUTPUT
         echo "EOF" >> $GITHUB_OUTPUT

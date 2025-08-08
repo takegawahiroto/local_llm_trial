@@ -2,10 +2,7 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "tui",
   "envMode": "strict",
-  "globalEnv": [
-    "PROJECT_ROOT",
-    "LOCALSTACK_HOST"
-  ],
+  "globalEnv": ["PROJECT_ROOT", "LOCALSTACK_HOST"],
   "globalPassThroughEnv": [
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
@@ -19,63 +16,27 @@
     "dev": {
       "persistent": true,
       "cache": false,
-      "dependsOn": [
-        "//#prepare-dev",
-        "build"
-      ]
+      "dependsOn": ["//#prepare-dev", "build"]
     },
     "test": {
-      "dependsOn": [
-        "build"
-      ]
+      "dependsOn": ["build", "check"]
     },
     "build": {
-      "dependsOn": [
-        "^build",
-        "gen"
-      ],
-      "outputs": [
-        "dist/**"
-      ]
+      "dependsOn": ["^build", "gen"],
+      "outputs": ["dist/**"]
     },
     "check": {
-      "dependsOn": [
-        "check-types",
-        "lint",
-        "//#biome-check"
-      ]
+      "dependsOn": ["check-types", "lint", "//#biome-check"]
     },
-    "lint": {
-      "with": [
-        "//#biome-check"
-      ]
-    },
+    "lint": {},
     "check-types": {
-      "dependsOn": [
-        "^check-types"
-      ]
+      "dependsOn": ["^check-types"]
     },
     "gen": {},
     "@repo/front#build": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "./public/**",
-        "./index.html"
-      ],
-      "outputs": [
-        "../api/dist/front/**",
-        "./dist/**"
-      ]
+      "outputs": ["../api/dist/front/**", "./dist/**"]
     },
     "//#prepare-dev": {},
-    "//#gen-env": {
-      "inputs": [
-        "scripts/generate-env.ts"
-      ],
-      "outputs": [
-        ".env.gen"
-      ]
-    },
     "//#biome-check": {}
   }
 }

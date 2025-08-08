@@ -28,7 +28,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "catalog:",
     "@aws-sdk/dsql-signer": "catalog:",
-    "@pkshatechnology/ags-swe-basic-auth": "workspace:^",
+    "@pkshatechnology/ags-swe-basic-auth": "catalog:",
     "@pkshatechnology/ags-swe-shared": "catalog:",
     "@pkshatechnology/ags-swe-zod-typed-api": "catalog:",
     "argon2": "catalog:",
