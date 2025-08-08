@@ -10,7 +10,7 @@ description: |
 inputs:
   mise-version:
     description: mise actionのバージョン, デフォルトは最新
-    default: latest
+    default: ''
 
   cache-name:
     description: キャッシュ識別に使う名称。別々のパッケージセットのキャッシュを使い分ける場合は指定する
