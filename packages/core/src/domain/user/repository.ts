@@ -1,4 +1,4 @@
-import type { Tx } from "@pkshatechnology/ags-swe-shared";
+import type { Tx } from "@ags-swe/shared";
 import type { UserId, UserModel } from "./model.js";
 
 /**

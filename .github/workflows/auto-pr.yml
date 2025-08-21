@@ -21,7 +21,7 @@ jobs:
   create-release-pr:
     runs-on: ubuntu-latest
     steps:
-      - uses: .github/actions/create-release-pr@v0.2.0
+      - uses: PKSHATechnology/ags-swe-packages/.github/actions/create-release-pr@v1
         with:
           from: ${{ inputs.from }}
           to: ${{ inputs.to }}

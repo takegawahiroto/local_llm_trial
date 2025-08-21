@@ -15,7 +15,7 @@ vi.mock(import("@repo/core"), async (importOriginal) => {
 });
 
 // ログ機能をモック化
-vi.mock(import("@pkshatechnology/ags-swe-shared"), async (importOriginal) => {
+vi.mock(import("@ags-swe/shared"), async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,

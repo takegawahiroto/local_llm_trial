@@ -56,8 +56,10 @@ async def rpc_endpoint(request: RpcRequest) -> RpcResponse:
                 return RpcResponse(data=validated.model_dump())
 
     except ValidationError as e:
+        log.error(f"Validation error: {e.errors()}", exc_info=True)
         raise HTTPException(status_code=400, detail=f"Validation error: {e.errors()}")
     except Exception as e:
+        log.error(f"Error processing request: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
     raise HTTPException(status_code=500, detail="Unknown error occurred")

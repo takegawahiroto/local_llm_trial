@@ -66,8 +66,26 @@ graph TB
 ```bash
 curl https://mise.run | sh # miseのインストール（まだの場合）
 mise install
-pnpm install
+
+pnpm npm-login # CodeArtifactの認証が必要です。AGS-SWE以外の方はこの後説明する追加手順が必要です
+pnpm install   # @ags-swe/xxx パッケージがpnpmのキャッシュに入れば、バージョンを変えない限り`pnpm npm-login`は不要です
 ```
+
+#### AGS-SWE以外の方が利用する場合
+AGS SWE以外のユーザがローカル環境を利用する場合、.aws/credentialsに以下の設定を追加して下さい
+```ini
+[profile pksha-step]
+region     = ap-northeast-1
+mfa_serial = arn:aws:iam::737467457753:mfa/<your-iam-user-name>
+aws_access_key_id = <your_access_key_id>
+aws_secret_access_key = <your_secret_access_key>
+
+[profile ags-shared-packages]
+source_profile = pksha-step
+mfa_serial = arn:aws:iam::737467457753:mfa/<your-iam-user-name>
+role_arn       = arn:aws:iam::039612869228:role/read-package-only
+```
+
 
 ### 主な開発タスク
 依存関係が適切に実行されるturboコマンドを使用すること

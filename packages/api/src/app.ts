@@ -1,13 +1,13 @@
 import fs from "node:fs/promises";
 
-import { serveStatic } from "@hono/node-server/serve-static";
-import { zValidator } from "@hono/zod-validator";
 import {
   type BasicAuthVariables,
   basicAuthMiddleware,
   basicAuthUserIdKey,
-} from "@pkshatechnology/ags-swe-basic-auth/hono";
-import { createLogger } from "@pkshatechnology/ags-swe-shared";
+} from "@ags-swe/basic-auth/hono";
+import { createLogger } from "@ags-swe/shared";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { zValidator } from "@hono/zod-validator";
 import type { CoreDeps } from "@repo/core";
 import { getUser, search, searchInputSchema, UpsertUserInputSchema, upsertUser } from "@repo/core";
 import { Hono } from "hono";

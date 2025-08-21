@@ -1,4 +1,4 @@
-import { createDrizzlePgTransaction } from "@pkshatechnology/ags-swe-shared/transaction/drizzle-pg";
+import { createDrizzlePgTransaction } from "@ags-swe/shared/transaction/drizzle-pg";
 import { z } from "zod";
 import { DrizzleUserRepository } from "./user.js";
 

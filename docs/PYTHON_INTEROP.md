@@ -52,7 +52,7 @@ PythonAPIをそのまま公開する場合は、通常のPythonアプリケー�
 ### 実装方法
 
 APIの数が少なく・IF変更頻度が低い場合は、上記のアーキテクチャを手動で実装することも可能です。
-数が多い場合やパラメータの変更頻度が高い場合は、共通ライブラリ `@pkshatechnology/ags-swe-zod-typed-api` を使用することで、型安全なAPI定義とクライアント・サーバーの自動生成が可能です。このライブラリは以下の機能を提供します：
+数が多い場合やパラメータの変更頻度が高い場合は、共通ライブラリ `@ags-swe/zod-typed-api` を使用することで、型安全なAPI定義とクライアント・サーバーの自動生成が可能です。このライブラリは以下の機能を提供します：
 
 - zodスキーマからTypeScript型の自動生成
 - HTTPクライアントの自動生成
@@ -64,7 +64,7 @@ APIの数が少なく・IF変更頻度が低い場合は、上記のアーキテ
 
 1. **ポート定義** (`packages/core/src/ports/algo-api.ts`)
    ```typescript
-   import { createRpcEndpoint, type TypedAPIClient } from "@pkshatechnology/ags-swe-zod-typed-api";
+   import { createRpcEndpoint, type TypedAPIClient } from "@ags-swe/zod-typed-api";
    import { z } from "zod";
 
    export const algoApiEndpoint = createRpcEndpoint({
@@ -168,7 +168,7 @@ Python側からNode.js APIを呼び出す場合、Node.js側でAPIを定義し�
 
 1. **API定義** (`packages/core/src/api-for-python.ts`)
    ```typescript
-   import { createRpcEndpoint } from "@pkshatechnology/ags-swe-zod-typed-api";
+   import { createRpcEndpoint } from "@ags-swe/zod-typed-api";
    import { z } from "zod";
 
    export const apiForPython = createRpcEndpoint({

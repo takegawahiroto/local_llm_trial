@@ -8,7 +8,8 @@
     "dev": "NODE_ENV=development tsx watch --env-file ../../.env.gen src/main.ts",
     "check-types": "tsc --noEmit --skipLibCheck",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "clean": "rm -rf dist node_modules .turbo"
   },
   "exports": {
     ".": {
@@ -18,8 +19,8 @@
   "dependencies": {
     "@repo/core": "workspace:^",
     "hono": "catalog:",
-    "@pkshatechnology/ags-swe-basic-auth": "catalog:",
-    "@pkshatechnology/ags-swe-shared": "catalog:",
+    "@ags-swe/basic-auth": "catalog:",
+    "@ags-swe/shared": "catalog:",
     "@hono/node-server": "^1.17.1",
     "@hono/zod-openapi": "^0.19.9",
     "@hono/zod-validator": "^0.7.0",

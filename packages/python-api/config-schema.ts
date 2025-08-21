@@ -12,7 +12,7 @@ export const pythonApiSecretSchema = z.object({
 
 (async () => {
   if ((import.meta as unknown as { main: boolean }).main) {
-    const { zodToPydanticSettings } = await import("@pkshatechnology/ags-swe-shared");
+    const { zodToPydanticSettings } = await import("@ags-swe/shared");
 
     // api
     await zodToPydanticSettings(pythonApiEnvSchema.merge(pythonApiSecretSchema), { outputFile: "./python_api/generated/settings.py", });

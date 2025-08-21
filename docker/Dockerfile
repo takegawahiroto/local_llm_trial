@@ -4,7 +4,7 @@
 
 FROM node:24-bookworm-slim AS node-base
 RUN npm install -g pnpm@10.11.0
-COPY --from=ghcr.io/astral-sh/uv:0.7 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /uvx /bin/
 
 ARG UID=1000
 ARG GID=1000
@@ -37,19 +37,28 @@ USER $UID:$GID
 # ------------------------------------------------
 FROM node-base AS api-builder
 
+# 一部コード生成でuvxを使っているため
+COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /uvx /bin/
+
 WORKDIR /build
 ENV PROJECT_ROOT=/build
 
 COPY --chown=$UID:$GID json/ .
-RUN --mount=type=cache,id=pnpm,target=/pnpm,uid=$UID,gid=$GID \
+
+# @ags-sweパッケージの依存関係を解決するために、.npmrcが必要
+# CDKやdockerコマンドでのビルド時に、id=npmrcとして、ホストの$HOME/.npmrcをマウントすること
+RUN \
+  --mount=type=secret,id=npmrc,target=/build/.npmrc,uid=$UID,gid=$GID \
+  --mount=type=cache,id=pnpm,target=/pnpm,uid=$UID,gid=$GID \
   PNPM_HOME=/pnpm pnpm install --frozen-lockfile
 
 COPY --chown=$UID:$GID full/. .
-RUN pnpm turbo build --filter=@pkshatechnology/*
-RUN pnpm turbo build
+RUN pnpm turbo build --filter=@repo/api...
 
-# --legacy は turborepoのバグ改修待ち, see: https://github.com/vercel/turborepo/issues/10584
-RUN pnpm deploy --filter=@repo/api --legacy --prod /app/packages/api
+# '--legacy' は turborepoのバグ改修待ち, see: https://github.com/vercel/turborepo/issues/10584
+RUN \
+  --mount=type=secret,id=npmrc,target=/build/.npmrc,uid=$UID,gid=$GID \
+  pnpm deploy --filter=@repo/api --legacy --prod /app/packages/api
 RUN mv /build/packages/front/dist /app/packages/api/dist/front
 
 # ------------------------------------------------
