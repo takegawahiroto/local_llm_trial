@@ -2,15 +2,22 @@
   "packageManager": "pnpm@10.11.0",
   "type": "module",
   "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "check": "turbo run check",
+    "clean": "turbo run clean",
     "prepare-dev": "tsx scripts/gen-env.ts && cd docker && docker compose -f docker-compose.dev.yml up -d --wait",
     "prepare-docker": "bash docker/prepare.sh",
-    "biome-check": "if [ -z \"$CI\" ]; then pnpm biome check --fix; else pnpm biome check; fi"
+    "biome-check": "if [ -z \"$CI\" ]; then pnpm biome check --fix; else pnpm biome check; fi",
+    "clean-root": "rm -rf node_modules .turbo dist .env.gen",
+    "npm-login": "bash scripts/npm-login.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "~2.1.4",
-    "@pkshatechnology/ags-swe-shared": "catalog:",
+    "@ags-swe/shared": "catalog:",
     "@types/node": "catalog:",
-    "tsx": "^4.20.3",
+    "tsx": "^4.20.4",
     "turbo": "~2.5.5",
     "vitest": "catalog:",
     "zod": "catalog:"

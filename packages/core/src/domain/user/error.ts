@@ -2,7 +2,7 @@
  * Userコンテキストで使用するエラー定義
  */
 
-import { CustomErrorBase } from "@pkshatechnology/ags-swe-shared";
+import { CustomErrorBase } from "@ags-swe/shared";
 
 /**
  * ユーザーのバリデーションエラー

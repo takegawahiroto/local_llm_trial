@@ -30,7 +30,7 @@ jobs:
         #  submodules: 'recursive'
         #  token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
 
-      - uses: ./.github/actions/branch-switch
+      - uses: PKSHATechnology/ags-swe-packages/.github/actions/branch-switch@v1.0.0
         id: branch-switch
         with:
           input-json: ${{ env.branches }}
@@ -45,7 +45,7 @@ jobs:
 
       # pull_requestイベントの場合はcdk diffを実行
       - if: ${{ github.event_name == 'pull_request' }}
-        uses: ./.github/actions/cdk-diff
+        uses: PKSHATechnology/ags-swe-packages/.github/actions/cdk-diff@v1.0.0
         id: cdk-diff
         with:
           cdk-dir: packages/cdk
@@ -54,7 +54,7 @@ jobs:
 
       # pushイベントの場合はcdk deployを実行
       - if: ${{ github.event_name == 'push' }}
-        uses: ./.github/actions/cdk-deploy
+        uses: PKSHATechnology/ags-swe-packages/.github/actions/cdk-deploy@v1.0.0
         id: cdk-deploy
         with:
           cdk-dir: packages/cdk

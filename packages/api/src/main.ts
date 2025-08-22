@@ -1,5 +1,5 @@
+import { createLogger } from "@ags-swe/shared";
 import { serve } from "@hono/node-server";
-import { createLogger } from "@pkshatechnology/ags-swe-shared";
 import type { CoreDeps } from "@repo/core";
 import { createHonoApp } from "./app.js";
 import { createApiDeps } from "./config.js";

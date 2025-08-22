@@ -8,7 +8,8 @@
     "build": "rm -fr dist && tsc",
     "dev": "tsc --watch",
     "check-types": "tsc --noEmit --skipLibCheck",
-    "gen": "tsx src/ports/algo-api.ts"
+    "gen": "tsx src/ports/algo-api.ts",
+    "clean": "rm -rf dist node_modules .turbo"
   },
   "imports": {},
   "exports": {
@@ -28,9 +29,9 @@
   "dependencies": {
     "@aws-sdk/client-s3": "catalog:",
     "@aws-sdk/dsql-signer": "catalog:",
-    "@pkshatechnology/ags-swe-basic-auth": "catalog:",
-    "@pkshatechnology/ags-swe-shared": "catalog:",
-    "@pkshatechnology/ags-swe-zod-typed-api": "catalog:",
+    "@ags-swe/basic-auth": "catalog:",
+    "@ags-swe/shared": "catalog:",
+    "@ags-swe/zod-typed-api": "catalog:",
     "argon2": "catalog:",
     "drizzle-orm": "catalog:",
     "jdenticon": "^3.3.0",

@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 
+import { createDrizzlePgTransaction } from "@ags-swe/shared/transaction/drizzle-pg";
 import { PGlite } from "@electric-sql/pglite";
-import { createDrizzlePgTransaction } from "@pkshatechnology/ags-swe-shared/transaction/drizzle-pg";
 import { drizzle } from "drizzle-orm/pglite";
 import * as schemas from "./schema.js";
 

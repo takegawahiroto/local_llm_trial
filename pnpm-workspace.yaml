@@ -4,9 +4,9 @@ packages:
 
 catalog:
   # shared
-  "@pkshatechnology/ags-swe-shared": "1.0.0"
-  "@pkshatechnology/ags-swe-basic-auth": "1.0.0"
-  "@pkshatechnology/ags-swe-zod-typed-api": "1.0.0"
+  "@ags-swe/shared": "1.0.0-rc.0"
+  "@ags-swe/basic-auth": "1.0.0-rc.3"
+  "@ags-swe/zod-typed-api": "1.0.0-rc.3"
 
   # Core tools
   typescript: ^5.8.3

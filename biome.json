@@ -37,9 +37,9 @@
   "files": {
     "includes": [
       "packages/*/src/**/*.{ts,tsx,js,jsx,json,yml,yaml,md}",
-      "!**/node_modules/**",
+      "!**/node_modules/",
       "!**/*.gen.*",
-      "!**/.venv/**",
+      "!**/.venv/",
       "biome.json",
       "turbo.jsonc"
     ]

@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "cdk": "cdk"
+    "cdk": "cdk",
+    "clean": "rm -rf cdk.out node_modules .turbo"
   },
   "devDependencies": {
     "@types/node": "catalog:",

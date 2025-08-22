@@ -69,7 +69,7 @@ packages/core/
 - **Vitest**: 高速なテストランナー
 
 ### 依存パッケージの主要なもの
-- `@pkshatechnology/ags-swe-*`: 内部共有パッケージ群
+- `@ags-swe/*`: 内部共有パッケージ群
 - `@aws-sdk/client-s3`, `@aws-sdk/dsql-signer`: AWS SDK
 - `argon2`: パスワードハッシュ化
 - `jdenticon`: アイコン生成ライブラリ

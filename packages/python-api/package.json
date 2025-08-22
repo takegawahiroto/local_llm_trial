@@ -9,10 +9,11 @@
     "install-python": "uv sync",
     "gen": "tsx config-schema.ts",
     "lint": "uv run ruff check",
-    "check-types": "uv run basedpyright python_api"
+    "check-types": "uv run basedpyright python_api",
+    "clean": "rm -rf node_modules .turbo .venv .ruff_cache .pytest_cache"
   },
   "devDependencies": {
-    "@pkshatechnology/ags-swe-shared": "catalog:",
+    "@ags-swe/shared": "catalog:",
     "zod": "catalog:"
   },
   "exports": {

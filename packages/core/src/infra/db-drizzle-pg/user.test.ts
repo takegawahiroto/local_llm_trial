@@ -1,5 +1,5 @@
-import type { TransactionAdapter, TransactionManager } from "@pkshatechnology/ags-swe-shared";
-import type { DrizzlePgTransaction } from "@pkshatechnology/ags-swe-shared/transaction/drizzle-pg";
+import type { TransactionAdapter, TransactionManager } from "@ags-swe/shared";
+import type { DrizzlePgTransaction } from "@ags-swe/shared/transaction/drizzle-pg";
 import { beforeEach, describe, expect, it } from "vitest";
 import { UserId, UserModel } from "../../domain/user/model.js";
 import { users } from "./schema.js";

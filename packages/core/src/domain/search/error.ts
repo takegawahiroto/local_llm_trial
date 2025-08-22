@@ -1,4 +1,4 @@
-import { CustomErrorBase } from "@pkshatechnology/ags-swe-shared";
+import { CustomErrorBase } from "@ags-swe/shared";
 
 /** 検索バリデーションエラー */
 export class SearchValidationError extends CustomErrorBase {}

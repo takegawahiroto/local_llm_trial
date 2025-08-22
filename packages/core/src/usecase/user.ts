@@ -1,4 +1,4 @@
-import { type TransactionManager, throwIfCustomError } from "@pkshatechnology/ags-swe-shared";
+import { type TransactionManager, throwIfCustomError } from "@ags-swe/shared";
 import { z } from "zod";
 import { UserId, UserModel } from "../domain/user/index.js";
 import type { UserRepository } from "../domain/user/repository.js";

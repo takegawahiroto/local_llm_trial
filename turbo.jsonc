@@ -26,15 +26,21 @@
       "outputs": ["dist/**"]
     },
     "check": {
-      "dependsOn": ["check-types", "lint", "//#biome-check"]
+      "dependsOn": ["check-types", "lint"]
     },
-    "lint": {},
+    "lint": {
+      "with": ["//#biome-check"]
+    },
     "check-types": {
       "dependsOn": ["^check-types"]
     },
     "gen": {},
-    "@repo/front#build": {
-      "outputs": ["../api/dist/front/**", "./dist/**"]
+    "clean": {
+      "cache": false,
+      "with": ["//#clean-root"]
+    },
+    "//#clean-root": {
+      "cache": false
     },
     "//#prepare-dev": {},
     "//#biome-check": {}

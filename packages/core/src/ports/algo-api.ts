@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import { join } from "node:path";
 
-import { createRpcEndpoint } from "@pkshatechnology/ags-swe-zod-typed-api";
+import { createRpcEndpoint } from "@ags-swe/zod-typed-api";
 import { z } from "zod";
 
 /** アルゴリズムAPIのRPCエンドポイント定義 */

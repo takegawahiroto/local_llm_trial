@@ -1,9 +1,6 @@
-import {
-  BasicAuthService,
-  FixedBasicAuthInfoRepository,
-} from "@pkshatechnology/ags-swe-basic-auth";
-import { argon2PasswordHasher } from "@pkshatechnology/ags-swe-basic-auth/infra/password-hasher-argon2";
-import { NoopTransactionManager } from "@pkshatechnology/ags-swe-shared";
+import { BasicAuthService, FixedBasicAuthInfoRepository } from "@ags-swe/basic-auth";
+import { argon2PasswordHasher } from "@ags-swe/basic-auth/infra/password-hasher-argon2";
+import { NoopTransactionManager } from "@ags-swe/shared";
 import { z } from "zod";
 import { createAlgoApiClient } from "./infra/algo-api/api.js";
 import { createDrizzlePgDeps, drizzlePgConfigSchema } from "./infra/db-drizzle-pg/config.js";

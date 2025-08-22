@@ -1,5 +1,5 @@
-import type { TransactionAdapter, Tx } from "@pkshatechnology/ags-swe-shared";
-import type { DrizzlePgTransaction } from "@pkshatechnology/ags-swe-shared/transaction/drizzle-pg";
+import type { TransactionAdapter, Tx } from "@ags-swe/shared";
+import type { DrizzlePgTransaction } from "@ags-swe/shared/transaction/drizzle-pg";
 import { eq } from "drizzle-orm";
 import { type UserId, UserModel } from "../../domain/user/model.js";
 import type { UserRepository } from "../../domain/user/repository.js";

@@ -15,7 +15,7 @@ export class InfraStack extends cdk.Stack {
 
     const defaultRemovalPolicy = props.params.destroyAllResourcesOnRemove
       ? cdk.RemovalPolicy.DESTROY
-      : cdk.RemovalPolicy.RETAIN;
+      : cdk.RemovalPolicy.RETAIN_ON_UPDATE_OR_DELETE;
 
     // TODO: ほぼ必須のやつを実装 + いくつかサンプルで別ファイルに
     // CICD, HostedZone, VPC

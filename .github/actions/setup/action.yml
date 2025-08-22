@@ -44,6 +44,9 @@ runs:
       run: |
         echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
 
+    - name: Login to CodeArtifact
+      uses: PKSHATechnology/ags-swe-packages/.github/actions/npm-login@v1.0.0-rc.0
+
     - name: Set UV_CACHE_DIR
       shell: bash
       run: |
