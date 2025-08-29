@@ -9,86 +9,111 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SearchRouteImport } from './routes/search'
-import { Route as EditRouteImport } from './routes/edit'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as appRouteRouteImport } from './routes/(app)/route'
+import { Route as appIndexRouteImport } from './routes/(app)/index'
+import { Route as appSearchIndexRouteImport } from './routes/(app)/search/index'
+import { Route as appEditIndexRouteImport } from './routes/(app)/edit/index'
 
-const SearchRoute = SearchRouteImport.update({
-  id: '/search',
-  path: '/search',
+const appRouteRoute = appRouteRouteImport.update({
+  id: '/(app)',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EditRoute = EditRouteImport.update({
-  id: '/edit',
-  path: '/edit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IndexRoute = IndexRouteImport.update({
+const appIndexRoute = appIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appSearchIndexRoute = appSearchIndexRouteImport.update({
+  id: '/search/',
+  path: '/search/',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appEditIndexRoute = appEditIndexRouteImport.update({
+  id: '/edit/',
+  path: '/edit/',
+  getParentRoute: () => appRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/edit': typeof EditRoute
-  '/search': typeof SearchRoute
+  '/': typeof appIndexRoute
+  '/edit': typeof appEditIndexRoute
+  '/search': typeof appSearchIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/edit': typeof EditRoute
-  '/search': typeof SearchRoute
+  '/': typeof appIndexRoute
+  '/edit': typeof appEditIndexRoute
+  '/search': typeof appSearchIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/edit': typeof EditRoute
-  '/search': typeof SearchRoute
+  '/(app)': typeof appRouteRouteWithChildren
+  '/(app)/': typeof appIndexRoute
+  '/(app)/edit/': typeof appEditIndexRoute
+  '/(app)/search/': typeof appSearchIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths: '/' | '/edit' | '/search'
   fileRoutesByTo: FileRoutesByTo
   to: '/' | '/edit' | '/search'
-  id: '__root__' | '/' | '/edit' | '/search'
+  id: '__root__' | '/(app)' | '/(app)/' | '/(app)/edit/' | '/(app)/search/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  EditRoute: typeof EditRoute
-  SearchRoute: typeof SearchRoute
+  appRouteRoute: typeof appRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/search': {
-      id: '/search'
-      path: '/search'
-      fullPath: '/search'
-      preLoaderRoute: typeof SearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/edit': {
-      id: '/edit'
-      path: '/edit'
-      fullPath: '/edit'
-      preLoaderRoute: typeof EditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/': {
-      id: '/'
+    '/(app)': {
+      id: '/(app)'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof appRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/(app)/': {
+      id: '/(app)/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof appIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/search/': {
+      id: '/(app)/search/'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof appSearchIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/edit/': {
+      id: '/(app)/edit/'
+      path: '/edit'
+      fullPath: '/edit'
+      preLoaderRoute: typeof appEditIndexRouteImport
+      parentRoute: typeof appRouteRoute
     }
   }
 }
 
+interface appRouteRouteChildren {
+  appIndexRoute: typeof appIndexRoute
+  appEditIndexRoute: typeof appEditIndexRoute
+  appSearchIndexRoute: typeof appSearchIndexRoute
+}
+
+const appRouteRouteChildren: appRouteRouteChildren = {
+  appIndexRoute: appIndexRoute,
+  appEditIndexRoute: appEditIndexRoute,
+  appSearchIndexRoute: appSearchIndexRoute,
+}
+
+const appRouteRouteWithChildren = appRouteRoute._addFileChildren(
+  appRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  EditRoute: EditRoute,
-  SearchRoute: SearchRoute,
+  appRouteRoute: appRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
