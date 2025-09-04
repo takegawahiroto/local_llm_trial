@@ -1,0 +1,40 @@
+name: Security Review
+
+permissions:
+  pull-requests: write  # Needed for leaving PR comments
+  contents: read
+  id-token: write  # Needed for OIDC authentication
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
+
+
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: "arn:aws:iam::540334333030:role/github-actions-claude-code" # __CRELATE_CLAUDE_CODE_ROLE_MARKER__
+          aws-region: ap-northeast-1
+
+      # パラメータではサポートされてないがclaudecode呼び出してるだけなので、環境変数指定でBedrockを利用する
+      - uses: anthropics/claude-code-security-review@68982a6bf10d545e94dd0390af08306d94ef684c
+        env:
+          CLAUDE_CODE_USE_BEDROCK: "1"
+          ANTHROPIC_MODEL: "apac.anthropic.claude-sonnet-4-20250514-v1:0"
+          ANTHROPIC_SMALL_FAST_MODEL: "anthropic.claude-3-haiku-20240307-v1:0"
+        with:
+          comment-pr: true
+          claude-api-key: "dummy"
+          # run-every-commit: true # 毎回実行する場合はコメントアウトを外す, commitが多いとfalse positiveが多くなるとのこと
+          claude-model: "apac.anthropic.claude-sonnet-4-20250514-v1:0"
+
