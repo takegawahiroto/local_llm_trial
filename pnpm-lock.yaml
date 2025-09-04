@@ -12,6 +12,9 @@ catalogs:
     '@ags-swe/shared':
       specifier: 1.0.0-rc.0
       version: 1.0.0-rc.0
+    '@ags-swe/shared-cdk':
+      specifier: 1.0.0-rc.2
+      version: 1.0.0-rc.2
     '@ags-swe/zod-typed-api':
       specifier: 1.0.0-rc.3
       version: 1.0.0-rc.3
@@ -138,6 +141,9 @@ importers:
 
   packages/cdk:
     dependencies:
+      '@ags-swe/shared-cdk':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.2(@ags-swe/shared@1.0.0-rc.0(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod@3.25.76))(aws-cdk-lib@2.209.1(constructs@10.4.2))(cdk-nag@2.36.44(aws-cdk-lib@2.209.1(constructs@10.4.2))(constructs@10.4.2))(constructs@10.4.2)
       aws-cdk-lib:
         specifier: 'catalog:'
         version: 2.209.1(constructs@10.4.2)
@@ -316,6 +322,17 @@ packages:
       drizzle-orm:
         optional: true
       hono:
+        optional: true
+
+  '@ags-swe/shared-cdk@1.0.0-rc.2':
+    resolution: {integrity: sha512-W0lFqqz6PZAOuE00h6q3CkECppZV2y+c2MtvDm5F2v7tAmSYsVrjrb25cjtU3BNlKJ3drwFXujMN3wA17wsDvg==}
+    peerDependencies:
+      '@ags-swe/shared': ^1.0.0-rc.1
+      aws-cdk-lib: '>=2.162.0'
+      cdk-nag: ^2.0.0
+      constructs: ^10.0.0
+    peerDependenciesMeta:
+      '@ags-swe/shared':
         optional: true
 
   '@ags-swe/shared@1.0.0-rc.0':
@@ -3568,6 +3585,14 @@ snapshots:
       argon2: 0.43.1
       drizzle-orm: 0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3)
       hono: 4.8.5
+
+  '@ags-swe/shared-cdk@1.0.0-rc.2(@ags-swe/shared@1.0.0-rc.0(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod@3.25.76))(aws-cdk-lib@2.209.1(constructs@10.4.2))(cdk-nag@2.36.44(aws-cdk-lib@2.209.1(constructs@10.4.2))(constructs@10.4.2))(constructs@10.4.2)':
+    dependencies:
+      aws-cdk-lib: 2.209.1(constructs@10.4.2)
+      cdk-nag: 2.36.44(aws-cdk-lib@2.209.1(constructs@10.4.2))(constructs@10.4.2)
+      constructs: 10.4.2
+    optionalDependencies:
+      '@ags-swe/shared': 1.0.0-rc.0(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod@3.25.76)
 
   '@ags-swe/shared@1.0.0-rc.0(@aws-sdk/client-dynamodb@3.848.0)(@aws-sdk/lib-dynamodb@3.850.0(@aws-sdk/client-dynamodb@3.848.0))(drizzle-orm@0.43.1(@electric-sql/pglite@0.3.5)(@types/pg@8.15.4)(pg@8.16.3))(hono@4.8.5)(zod@3.25.76)':
     dependencies:

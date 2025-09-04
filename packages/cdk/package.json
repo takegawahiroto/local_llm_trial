@@ -12,6 +12,7 @@
     "typescript": "catalog:"
   },
   "dependencies": {
+    "@ags-swe/shared-cdk": "catalog:",
     "aws-cdk-lib": "catalog:",
     "cdk-nag": "catalog:",
     "constructs": "catalog:",

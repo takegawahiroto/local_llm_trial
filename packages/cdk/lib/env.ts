@@ -7,6 +7,7 @@ export interface StackParams {
   dns: {
     zoneName: string;
   };
+  createOidcProvider?: boolean;
   destroyAllResourcesOnRemove?: boolean;
   oidcProviderArn?: string;
 }
@@ -24,13 +25,14 @@ const devParams: EnvParameters = {
   account: "TODO",
   stackParams: {
     vpc: {
-      maxAzs: 2,
+      maxAzs: 3,
       natGateways: 1,
     },
     dns: {
       zoneName: "TODO",
     },
     destroyAllResourcesOnRemove: true,
+    createOidcProvider: false, // 専用のアカウントを使う場合はtrueにする
   },
 };
 
