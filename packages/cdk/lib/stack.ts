@@ -26,15 +26,14 @@ export class MainStack extends cdk.Stack {
 
   private setupCicd(props: Pick<MainStackProps, "params" | "envName">) {
 
-    const [org, repo] = String(
+    const repo = String(
       execSync("basename -s .git `git config --get remote.origin.url`"),
-    ).split("/")
+    ).trim();
 
     const cicd = new CicdConstruct(this, "Cicd", {
       env: props.envName,
       infra: {
         repositoryName: repo,
-        repositoryOwner: org,
         oidcProvider:
           props.params.createOidcProvider === true
             ? undefined
