@@ -1,0 +1,58 @@
+name: claude-code
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [opened, assigned]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  check-permission:
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))
+    runs-on: ubuntu-latest
+    outputs:
+      has-permission: ${{ steps.check-permission.outputs.has-permission }}
+    steps:
+      - uses: PKSHATechnology/ags-swe-packages/.github/actions/check-github-user-permission@v1.0.0
+        id: check-permission
+
+  claude-code-action:
+    needs: check-permission
+    if: ${{ needs.check-permission.outputs.has-permission == 'true' }}
+
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/setup
+      - run: pnpm install --frozen-lockfile
+
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: "arn:aws:iam::540334333030:role/github-actions-claude-code" # __CRELATE_CLAUDE_CODE_ROLE_MARKER__
+          aws-region: ap-northeast-1
+
+      - uses: anthropics/claude-code-action@0b138d9d491aac05f09b58c13bcdf46888a7d08c # v0.0.57
+        with:
+          model: "apac.anthropic.claude-sonnet-4-20250514-v1:0"
+          use_bedrock: "true"
+          timeout_minutes: "60"
+        env:
+          ANTHROPIC_BEDROCK_BASE_URL: "https://bedrock-runtime.ap-northeast-1.amazonaws.com"
+          MAX_THINKING_TOKENS: "2048"
+
