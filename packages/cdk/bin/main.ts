@@ -2,7 +2,7 @@
 import 'source-map-support/register';
 import { App, Tags } from 'aws-cdk-lib';
 import { type EnvParameters, envParameters } from '../lib/env.js';
-import { InfraStack } from "../lib/infra-stack.js";
+import { MainStack } from "../lib/stack.js";
 
 const app = new App();
 
@@ -29,7 +29,7 @@ const systemNamePascal =
   systemName.charAt(0).toUpperCase() + systemName.slice(1);
 const stackName = `${envPascal}${systemNamePascal}`;
 
-const stack = new InfraStack(app, stackName, {
+const stack = new MainStack(app, stackName, {
   env: { account: params.account, region: 'ap-northeast-1' },
   systemName: systemName,
   envName: envName,
