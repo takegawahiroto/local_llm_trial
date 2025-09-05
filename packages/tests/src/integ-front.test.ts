@@ -32,14 +32,14 @@ describe("E2E Tests", () => {
 
   it("should show a index page", async () => {
     console.log("API_URL", API_URL);
-    await page.goto(API_URL, { waitUntil: 'networkidle' });
+    await page.goto(API_URL, { waitUntil: "networkidle" });
     expect(page.url()).toBe(API_URL);
     const heading = page.getByRole("heading", { name: "ユーザー情報" });
     await expect(heading).toBeVisible();
   }, 20000); // CI環境を考慮して20秒のタイムアウトを設定
 
   it("should show search result", async () => {
-    await page.goto(`${API_URL}search`, { waitUntil: 'networkidle' });
+    await page.goto(`${API_URL}search`, { waitUntil: "networkidle" });
     const input = page.getByLabel("検索クエリ");
     await input.fill("test");
     await page.getByRole("button", { name: "検索" }).click();
