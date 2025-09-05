@@ -1,8 +1,10 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { userApi } from "@/api-client";
 import { Header } from "@/components/Header";
 
 export const Route = createFileRoute("/(app)")({
   component: RouteComponent,
+  loader: () => userApi.getUser(),
 });
 
 function RouteComponent() {
