@@ -4,10 +4,10 @@ packages:
 
 catalog:
   # shared
-  "@ags-swe/shared": "1.0.0-rc.0"
-  "@ags-swe/basic-auth": "1.0.0-rc.3"
-  "@ags-swe/zod-typed-api": "1.0.0-rc.3"
-  "@ags-swe/shared-cdk": "1.0.0-rc.2"
+  "@ags-swe/shared": "1.0.0"
+  "@ags-swe/basic-auth": "1.0.0"
+  "@ags-swe/zod-typed-api": "1.0.0"
+  "@ags-swe/shared-cdk": "1.0.0"
 
   # Core tools
   typescript: ^5.8.3
@@ -30,7 +30,7 @@ catalog:
   constructs: ^10.3.0
   
   # Web frameworks
-  hono: ^4.7.11
+  hono: ">=4.9.6"
   
   # Database
   drizzle-orm: ^0.43.0
