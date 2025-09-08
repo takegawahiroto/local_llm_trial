@@ -136,22 +136,32 @@ if [[ "$NEEDS_OIDC_PROVIDER" == "true" ]]; then
         --client-id-list sts.amazonaws.com
 fi
 
-# Create the IAM role
-echo "Creating IAM role..."
-aws iam create-role \
-    --role-name "github-actions-claude-code" \
-    --assume-role-policy-document "$TRUST_POLICY" \
-    --description "Role for GitHub Actions to use Claude Code via AWS Bedrock"
+# if role already exists, skip creation
 
-# Add inline policy
-aws iam put-role-policy \
-    --role-name "github-actions-claude-code" \
-    --policy-name "bedrockPolicy" \
-    --policy-document "$BEDROCK_POLICY"
+role_exists=$(aws iam get-role --role-name "github-actions-claude-code" >/dev/null 2>&1 && echo "true" || echo "false")
+
+if [[ "$role_exists" == "true" ]]; then
+    echo "Role github-actions-claude-code already exists. Skipping creation."
+    echo
+else
+    # Create the IAM role
+    echo "Creating IAM role..."
+    aws iam create-role \
+        --role-name "github-actions-claude-code" \
+        --assume-role-policy-document "$TRUST_POLICY" \
+        --description "Role for GitHub Actions to use Claude Code via AWS Bedrock" \
+        || echo "Role already exists, proceeding to attach policy."
+    
+    # Add inline policy
+    aws iam put-role-policy \
+        --role-name "github-actions-claude-code" \
+        --policy-name "bedrockPolicy" \
+        --policy-document "$BEDROCK_POLICY" \
+    echo "✓ Role created: $ROLE_ARN"
+fi
 
 # Output role ARN
 ROLE_ARN=$(aws iam get-role --role-name "github-actions-claude-code" --query 'Role.Arn' --output text)
-echo "✓ Role created: $ROLE_ARN"
 
 # Function to update role ARN in workflow files
 update_role_arn_in_files() {
@@ -162,7 +172,7 @@ update_role_arn_in_files() {
     
     # Search for files containing MARKER in .github directories
     while IFS= read -r -d '' file; do
-        if grep -q "__CRELATE_CLAUDE_CODE_ROLE_MARKER__\|MARKER" "$file" 2>/dev/null; then
+        if grep -q "__CRELATE_CLAUDE_CODE_ROLE_MARKER__" "$file" 2>/dev/null; then
             echo "Found MARKER in: $file"
             
             # Create backup
@@ -178,7 +188,7 @@ update_role_arn_in_files() {
                 mv "$file.backup" "$file"
             fi
         fi
-    done < <(find .github -name "*.yml" -o -name "*.yaml" -print0 2>/dev/null)
+    done < <(find .github \( -name "*.yml" -o -name "*.yaml" \) -print0 2>/dev/null)
     
     # Display updated files
     if [ ${#updated_files[@]} -gt 0 ]; then
