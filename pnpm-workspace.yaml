@@ -2,6 +2,11 @@ packages:
   - packages/*
   - published/*
 
+# サプライチェーン攻撃対策, 7日間経過するまで新規バージョンをインストールしない
+minimumReleaseAge: 10080 # 7days in minutes
+# minimumReleaseAgeExclude: # 緊急パッチなどで新規バージョンをインストールしたい場合に利用
+#  - 'packages/some-package'
+
 catalog:
   # shared
   "@ags-swe/shared": "1.0.0"
