@@ -51,8 +51,94 @@ jobs:
       - uses: anthropics/claude-code-action@ac1a3207f3f00b4a37e2f3a6f0935733c7c64651 # v1.0.11
         with:
           use_bedrock: "true"
-          claude_args:
+          claude_args: |
             --model jp.anthropic.claude-sonnet-4-5-20250929-v1:0
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Read,Grep,Glob,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+          prompt: |
+            リポジトリ: ${{ github.repository }}
+            PR番号: ${{ github.event.issue.number || github.event.pull_request.number }}
+
+            以下の観点で包括的なコードレビューを実施してください：
+
+            ## 1. コード品質
+            - クリーンコード原則とベストプラクティスの遵守
+            - 適切なエラーハンドリングとエッジケースの考慮
+            - コードの可読性と保守性
+
+            ## 2. セキュリティ
+            - 潜在的なセキュリティ脆弱性のチェック
+            - 入力検証とサニタイゼーション
+            - 認証・認可ロジックのレビュー
+
+            ## 3. パフォーマンス
+            - パフォーマンスボトルネックの特定
+            - データベースクエリの効率性
+            - メモリリークやリソース問題のチェック
+
+            ## 4. テスト
+            - 適切なテストカバレッジの確認
+            - テスト品質とエッジケースのレビュー
+            - 不足しているテストシナリオの指摘
+
+            ## 5. ドキュメント
+            - コードの適切なドキュメント化
+            - 新機能のREADME更新確認
+            - APIドキュメントの正確性
+
+            ## レビューコメントの投稿方法
+
+            ### インラインコメント（具体的な問題）
+            `mcp__github_inline_comment__create_inline_comment`ツールを使用してください。
+
+            **修正可能な問題の場合、commit suggestionを含めてください：**
+            ```markdown
+            ⚠️ **問題の説明**
+
+            **修正提案：**
+            \`\`\`suggestion
+            修正後のコード（該当行のみ）
+            \`\`\`
+            ```
+
+            **commit suggestionの重要なルール：**
+            1. 単一行の場合：その行の修正後のコードのみを記述
+            2. 複数行の場合：選択範囲全体の修正後のコードを記述
+            3. インデントや空白も完全に一致させる
+            4. 修正不要な行は含めない
+
+            **単一行の例：**
+            ```markdown
+            🔴 **セキュリティ**: パスワードがプレーンテキストで保存されています
+
+            **修正提案：**
+            \`\`\`suggestion
+            const hashedPassword = await bcrypt.hash(password, 10);
+            \`\`\`
+            ```
+
+            **複数行の例：**
+            ```markdown
+            ⚠️ **エラーハンドリング**: try-catchが不十分です
+
+            **修正提案：**
+            \`\`\`suggestion
+            try {
+              const result = await fetchData();
+              return result;
+            } catch (error) {
+              logger.error('Failed to fetch data:', error);
+              throw new Error('Data fetch failed');
+            }
+            \`\`\`
+            ```
+
+            **重要**: commit suggestionを提供する前に、`Read`ツールで該当ファイルを読み取り、
+            インデントやコードスタイルを正確に一致させてください。
+
+            ### 全体コメント（所感や称賛）
+            `gh pr comment`を使用してください。
+
+            注意: PRブランチは既にチェックアウトされています。
         env:
           ANTHROPIC_BEDROCK_BASE_URL: "https://bedrock-runtime.ap-northeast-1.amazonaws.com"
           MAX_THINKING_TOKENS: "2048"
