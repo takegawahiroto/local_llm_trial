@@ -1,9 +1,5 @@
 name: claude-code
 
-# 使い方:
-# - @claude /review - コードレビューを実施
-# - @claude Issue作成して... - 自由形式の指示（コメント本文がそのままプロンプトとして使われます）
-
 on:
   issue_comment:
     types: [created]
@@ -28,37 +24,9 @@ jobs:
       - uses: PKSHATechnology/ags-swe-packages/.github/actions/check-github-user-permission@v1.0.0
         id: check-permission
 
-  extract-command:
-    needs: check-permission
-    if: ${{ needs.check-permission.outputs.has-permission == 'true' }}
-    runs-on: ubuntu-latest
-    outputs:
-      command: ${{ steps.extract.outputs.command }}
-    steps:
-      - name: Extract command from comment
-        id: extract
-        run: |
-          # コメント本文を取得
-          if [ "${{ github.event_name }}" = "issue_comment" ]; then
-            COMMENT_BODY="${{ github.event.comment.body }}"
-          elif [ "${{ github.event_name }}" = "pull_request_review_comment" ]; then
-            COMMENT_BODY="${{ github.event.comment.body }}"
-          elif [ "${{ github.event_name }}" = "pull_request_review" ]; then
-            COMMENT_BODY="${{ github.event.review.body }}"
-          elif [ "${{ github.event_name }}" = "issues" ]; then
-            COMMENT_BODY="${{ github.event.issue.body }}"
-          fi
-
-          # @claude の後のコマンドを抽出（例: @claude /review）
-          # コマンドが見つからない場合は空文字列（自由形式の指示として扱われる）
-          COMMAND=$(echo "$COMMENT_BODY" | grep -oP '@claude\s+/\K\w+' || echo "")
-
-          echo "Extracted command: $COMMAND"
-          echo "command=$COMMAND" >> $GITHUB_OUTPUT
-
   claude-code-action:
     timeout-minutes: 60
-    needs: [check-permission, extract-command]
+    needs: check-permission
     if: ${{ needs.check-permission.outputs.has-permission == 'true' }}
 
     runs-on: ubuntu-latest
@@ -80,65 +48,25 @@ jobs:
           role-to-assume: "arn:aws:iam::540334333030:role/github-actions-claude-code" # __CRELATE_CLAUDE_CODE_ROLE_MARKER__
           aws-region: ap-northeast-1
 
-      - name: Prepare prompt based on command
-        id: prompt
+      - name: Set allowed tools
+        id: tools
         env:
-          REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
           COMMENT_BODY: ${{ github.event.comment.body || github.event.review.body || github.event.issue.body }}
         run: |
-          COMMAND="${{ needs.extract-command.outputs.command }}"
-
-          # プロンプトファイルの内容とallowedToolsを生成
-          case "$COMMAND" in
-            "review")
-              cat > /tmp/prompt.txt << 'EOF'
-          リポジトリ: ${REPOSITORY}
-          PR番号: ${PR_NUMBER}
-
-          このPRのコードレビューを実施してください。
-          問題点があれば、該当箇所にインラインコメントで指摘してください。
-          修正提案がある場合は、commit suggestionを含めてください。
-          EOF
-
-              # /review の場合：閲覧+インラインコメントのみ許可
-              ALLOWED_TOOLS="mcp__github_inline_comment__create_inline_comment,Read,Grep,Glob,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"
-              ;;
-            *)
-              # /review以外は全てコメント本文をそのまま使用
-              cat > /tmp/prompt.txt << 'EOF'
-          ${COMMENT_BODY}
-          EOF
-
-              # 通常の開発作業を許可（インラインコメントツールは除外）
-              ALLOWED_TOOLS="Read,Write,Edit,Grep,Glob,Bash,TodoWrite,Task"
-              ;;
-          esac
-
-          # 環境変数を展開
-          if ! command -v envsubst &> /dev/null; then
-            echo "Installing gettext-base for envsubst..."
-            sudo apt-get update && sudo apt-get install -y gettext-base
+          if echo "$COMMENT_BODY" | grep -q '@claude /review'; then
+            # /review の場合: インラインコメントツールを許可
+            echo "allowed_tools=mcp__github_inline_comment__create_inline_comment" >> $GITHUB_OUTPUT
+          else
+            # それ以外: インラインコメントツールを除外
+            echo "allowed_tools=" >> $GITHUB_OUTPUT
           fi
-
-          envsubst < /tmp/prompt.txt > /tmp/prompt_final.txt
-          mv /tmp/prompt_final.txt /tmp/prompt.txt
-
-          echo "Using command: $COMMAND"
-          echo "Allowed tools: $ALLOWED_TOOLS"
-          echo "Generated prompt:"
-          cat /tmp/prompt.txt
-
-          # allowedTools を output に設定
-          echo "allowed_tools=$ALLOWED_TOOLS" >> $GITHUB_OUTPUT
 
       - uses: anthropics/claude-code-action@ac1a3207f3f00b4a37e2f3a6f0935733c7c64651 # v1.0.11
         with:
           use_bedrock: "true"
           claude_args: |
             --model jp.anthropic.claude-sonnet-4-5-20250929-v1:0
-            --allowedTools "${{ steps.prompt.outputs.allowed_tools }}"
-          prompt_file: /tmp/prompt.txt
+            ${{ steps.tools.outputs.allowed_tools && format('--allowedTools "{0}"', steps.tools.outputs.allowed_tools) || '' }}
         env:
           ANTHROPIC_BEDROCK_BASE_URL: "https://bedrock-runtime.ap-northeast-1.amazonaws.com"
           MAX_THINKING_TOKENS: "2048"
