@@ -14,22 +14,20 @@ function SearchPage() {
   const { query, setQuery, limit, setLimit, results, loading, error, handleSubmit } = useSearch(10);
 
   return (
-    <>
-      <div className="bg-white shadow-sm rounded-lg p-6">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">検索</h2>
+    <div className="bg-white shadow-sm rounded-lg p-6">
+      <h2 className="text-2xl font-bold text-gray-900 mb-6">検索</h2>
 
-        <SearchForm
-          query={query}
-          onQueryChange={setQuery}
-          limit={limit}
-          onLimitChange={setLimit}
-          loading={loading}
-          onSubmit={handleSubmit}
-        />
+      <SearchForm
+        query={query}
+        onQueryChange={setQuery}
+        limit={limit}
+        onLimitChange={setLimit}
+        loading={loading}
+        onSubmit={handleSubmit}
+      />
 
-        {error && <ErrorAlert message={error} />}
-        {results && <SearchResults results={results} />}
-      </div>
-    </>
+      {error && <ErrorAlert message={error} />}
+      {results && <SearchResults results={results} />}
+    </div>
   );
 }
