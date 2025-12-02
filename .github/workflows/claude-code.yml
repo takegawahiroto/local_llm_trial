@@ -48,11 +48,25 @@ jobs:
           role-to-assume: "arn:aws:iam::540334333030:role/github-actions-claude-code" # __CRELATE_CLAUDE_CODE_ROLE_MARKER__
           aws-region: ap-northeast-1
 
+      - name: Set allowed tools
+        id: tools
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body || github.event.review.body || github.event.issue.body }}
+        run: |
+          if echo "$COMMENT_BODY" | grep -qP '@claude\s+/review(\s|$)'; then
+            # /review の場合: インラインコメントツールを許可
+            echo "allowed_tools=mcp__github_inline_comment__create_inline_comment" >> $GITHUB_OUTPUT
+          else
+            # それ以外: インラインコメントツールを除外
+            echo "allowed_tools=" >> $GITHUB_OUTPUT
+          fi
+
       - uses: anthropics/claude-code-action@ac1a3207f3f00b4a37e2f3a6f0935733c7c64651 # v1.0.11
         with:
           use_bedrock: "true"
-          claude_args:
+          claude_args: |
             --model jp.anthropic.claude-sonnet-4-5-20250929-v1:0
+            ${{ steps.tools.outputs.allowed_tools && format('--allowedTools "{0}"', steps.tools.outputs.allowed_tools) || '' }}
         env:
           ANTHROPIC_BEDROCK_BASE_URL: "https://bedrock-runtime.ap-northeast-1.amazonaws.com"
           MAX_THINKING_TOKENS: "2048"
