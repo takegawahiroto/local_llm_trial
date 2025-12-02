@@ -7,7 +7,7 @@
     "test": "turbo run test",
     "check": "turbo run check",
     "clean": "turbo run clean",
-    "prepare-dev": "tsx scripts/gen-env.ts && cd docker && docker compose -f docker-compose.dev.yml up -d --wait",
+    "prepare-dev": "tsx scripts/gen-env.ts && cd docker && docker compose -f docker-compose.dev.yml up -d",
     "prepare-docker": "bash docker/prepare.sh",
     "biome-check": "if [ -z \"$CI\" ]; then pnpm biome check --fix; else pnpm biome check; fi",
     "clean-root": "rm -rf node_modules .turbo dist .env.gen",
