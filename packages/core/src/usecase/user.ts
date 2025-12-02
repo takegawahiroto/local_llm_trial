@@ -47,7 +47,11 @@ export const UpsertUserInputSchema = z.object({
   name: z.string().min(1, "Name is required").optional(),
   department: z.string().min(1, "Department is required").optional(),
   roles: z.string().array().optional(),
-  icon: z.string().optional(), // base64エンコードされたアイコン画像
+  icon: z
+    .string()
+    .max(7_000_000, "The image data is too large") // 約5MBのBase64データに相当
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, "Invalid Base64 string")
+    .optional(),
   generateIcon: z.boolean().optional().default(false),
 });
 

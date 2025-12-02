@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { User } from "@/api-client";
 
 export interface UserInfoCardProps {
@@ -5,6 +6,16 @@ export interface UserInfoCardProps {
 }
 
 export function UserInfoCard({ user }: UserInfoCardProps) {
+  const hasValidIcon = useMemo(() => {
+    const isValidBase64 = (str: string | undefined | null): boolean => {
+      if (!str) return false;
+      const base64Regex = /^[A-Za-z0-9+/]+={0,2}$/;
+      return base64Regex.test(str);
+    };
+
+    return user && isValidBase64(user.icon);
+  }, [user]);
+
   return (
     <div className="bg-white shadow-sm rounded-lg p-6">
       <h2 className="text-2xl font-bold text-gray-900 mb-6">ユーザー情報</h2>
@@ -12,7 +23,7 @@ export function UserInfoCard({ user }: UserInfoCardProps) {
       {!user ? null : (
         <div className="space-y-4">
           <div className="flex items-center space-x-4">
-            {user.icon ? (
+            {hasValidIcon ? (
               <img
                 src={`data:image/png;base64,${user.icon}`}
                 alt="User avatar"
