@@ -31,14 +31,15 @@ describe("E2E Tests", () => {
   });
 
   it("should show a index page", async () => {
-    await page.goto(API_URL);
+    console.log("API_URL", API_URL);
+    await page.goto(API_URL, { waitUntil: "networkidle" });
     expect(page.url()).toBe(API_URL);
     const heading = page.getByRole("heading", { name: "ユーザー情報" });
     await expect(heading).toBeVisible();
-  });
+  }, 20000); // CI環境を考慮して20秒のタイムアウトを設定
 
   it("should show search result", async () => {
-    await page.goto(`${API_URL}search`);
+    await page.goto(`${API_URL}search`, { waitUntil: "networkidle" });
     const input = page.getByLabel("検索クエリ");
     await input.fill("test");
     await page.getByRole("button", { name: "検索" }).click();
@@ -46,5 +47,5 @@ describe("E2E Tests", () => {
     const header = page.getByText("検索結果", { exact: false });
     await header.waitFor({ state: "visible" });
     expect(header).toBeVisible();
-  });
+  }, 15000); // CI環境を考慮して15秒のタイムアウトを設定
 });

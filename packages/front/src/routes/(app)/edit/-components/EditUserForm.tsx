@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import type { User, UserInput } from "../api-client.js";
+import type { User, UserInput } from "@/api-client";
 
 interface FormData {
   name?: string;

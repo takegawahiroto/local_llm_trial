@@ -10,7 +10,8 @@
     "AWS_SESSION_TOKEN",
     "LOG_FORMAT",
     "LOG_LEVEL",
-    "NPM_TOKEN"
+    "NPM_TOKEN",
+    "XDG_RUNTIME_DIR"
   ],
   "tasks": {
     "dev": {
